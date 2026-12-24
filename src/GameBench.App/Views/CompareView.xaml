@@ -99,6 +99,20 @@
                         </DockPanel>
                         <local:TimeChart Height="240" Data="{Binding Chart}" AutomationProperties.Name="{Binding Headline, StringFormat=Frame rate of both recordings. {0}}"/>
 
+                        <Border Style="{StaticResource Hairline}" Padding="0,14,0,0" Margin="0,12,0,0"
+                                Visibility="{Binding HasPcUse, Converter={StaticResource BoolToVis}}">
+                            <StackPanel>
+                                <TextBlock Text="Your PC during the recordings" Style="{StaticResource Section}"/>
+                                <TextBlock Text="Averages. Memory counts every program, not only the game." Style="{StaticResource Subtle}" Margin="0,0,0,8"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="1" Text="Before" Style="{StaticResource Th}"/>
+                                    <TextBlock Grid.Column="2" Text="After" Style="{StaticResource Th}"/>
+                                </Grid>
+                                <ItemsControl ItemsSource="{Binding PcUse}" IsTabStop="False" ItemTemplate="{StaticResource Difference}"/>
+                            </StackPanel>
+                        </Border>
+
                         <Border Style="{StaticResource Hairline}" Padding="0,14,0,0" Margin="0,12,0,0">
                             <StackPanel>
                                 <TextBlock Text="What changed" Style="{StaticResource Section}" Margin="0,0,0,4"/>
