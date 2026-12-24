@@ -29,12 +29,13 @@ public static class ShareCard
         }
         stack.Children.Add(figures);
 
-        var chart = new TimeChart { Data = report.FpsChart, Height = 170, Margin = new Thickness(0, 20, 0, 0), Focusable = false };
+        // the whole recording, whatever stretch the report happens to be zoomed to
+        var chart = new TimeChart { Data = report.Data is { } data ? ReportViewModel.BuildFpsChart(data) : null, Height = 170, Margin = new Thickness(0, 20, 0, 0), Focusable = false };
         stack.Children.Add(chart);
 
-        stack.Children.Add(Text($"What's holding it back: {report.LimitBadge}", 20, "Text", FontWeights.SemiBold, 20));
-        stack.Children.Add(new ShareBar { Segments = report.Segments, Height = 14, Margin = new Thickness(0, 10, 0, 8) });
-        stack.Children.Add(Text(string.Join("     ", report.Legend.Select(l => $"{l.Name} {l.Percent}")), 16, "Text2", FontWeights.Normal, 0));
+        stack.Children.Add(Text($"{report.LimitName}: {report.LimitDetail}", 20, "Text", FontWeights.SemiBold, 20));
+        stack.Children.Add(new PaceRuler { Low = report.LowValue, Average = report.AvgValue, Refresh = report.RefreshValue, BrushKey = report.RulerBrush,
+                                           Size = RulerSize.Large, Labels = RulerLabels.Values, Margin = new Thickness(0, 10, 0, 0) });
 
         var footer = new DockPanel();
         var brand = Text("GameBench", 18, "AccentText", FontWeights.SemiBold, 0);

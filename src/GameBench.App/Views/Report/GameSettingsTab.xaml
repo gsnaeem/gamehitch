@@ -1,0 +1,82 @@
+<UserControl x:Class="GameBench.App.GameSettingsTab"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:GameBench.App">
+    <Grid Margin="0,12,0,14">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition x:Name="SideColumn" Width="320"/></Grid.ColumnDefinitions>
+
+        <StackPanel Margin="0,24,20,0" MaxWidth="540" HorizontalAlignment="Left" VerticalAlignment="Top" Visibility="{Binding NoSettings, Converter={StaticResource BoolToVis}}">
+            <TextBlock Text="{Binding NoSettingsTitle}" Style="{StaticResource PageTitle}" FontSize="19"/>
+            <TextBlock Text="{Binding SettingsNote}" Style="{StaticResource Muted}" Margin="0,8,0,16"/>
+            <Button Style="{StaticResource Primary}" Content="Find my settings" HorizontalAlignment="Left" Height="38" Padding="18,0" Visibility="{Binding CanFind, Converter={StaticResource BoolToVis}}"
+                    Command="{Binding DataContext.FindSettingsCommand, RelativeSource={RelativeSource AncestorType=local:ReportView}}"/>
+            <TextBlock Text="{Binding FindUnavailable}" Style="{StaticResource Muted}" Visibility="{Binding FindUnavailable.Length, Converter={StaticResource CountToVis}}"/>
+        </StackPanel>
+
+        <Border Style="{StaticResource Card}" Visibility="{Binding HasSettings, Converter={StaticResource BoolToVis}}">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="Settings at the time" Style="{StaticResource Section}"/>
+                <TextBlock DockPanel.Dock="Top" Text="{Binding SettingsNote}" Style="{StaticResource Subtle}" Margin="0,3,0,0"/>
+                <TextBlock DockPanel.Dock="Top" Text="Some settings are shown as written in the game's file." Style="{StaticResource Subtle}" Visibility="{Binding HasAsWritten, Converter={StaticResource BoolToVis}}"/>
+                <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,4,-8,0" Padding="0,0,8,0"
+                              Focusable="True" FocusVisualStyle="{StaticResource Focus}" AutomationProperties.Name="Settings list">
+                    <ItemsControl x:Name="Sections" ItemsSource="{Binding SettingSections}" IsTabStop="False">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><local:ColumnsPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,0,24,0">
+                                    <TextBlock Text="{Binding Title}" Style="{StaticResource Strong}" FontSize="12.5" Margin="0,10,0,4"/>
+                                    <ItemsControl ItemsSource="{Binding Lines}" IsTabStop="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Style="{StaticResource Hairline}" Padding="0,6">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                                        <TextBlock Text="{Binding Name}" Style="{StaticResource Muted}" Margin="0,0,10,0"/>
+                                                        <TextBlock Grid.Column="1" Text="{Binding Value}" Style="{StaticResource Strong}" FontSize="13" TextAlignment="Right"/>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <ScrollViewer x:Name="SideScroll" Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Margin="16,0,0,0">
+            <StackPanel>
+                <Border x:Name="ChangedCard" Style="{StaticResource Card}" Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="Changed since your last recording" Style="{StaticResource Section}"/>
+                        <TextBlock Text="{Binding ChangedWhen}" Style="{StaticResource Subtle}" Margin="0,2,0,6" Visibility="{Binding ChangedWhen.Length, Converter={StaticResource CountToVis}}"/>
+                        <TextBlock Text="{Binding ChangedNote}" Style="{StaticResource Muted}" Visibility="{Binding ChangedNote.Length, Converter={StaticResource CountToVis}}"/>
+                        <ItemsControl ItemsSource="{Binding Changed}" IsTabStop="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource Hairline}" Padding="0,7">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}" Style="{StaticResource Muted}"/>
+                                            <TextBlock Style="{StaticResource Body}" FontSize="13"><Run Text="{Binding Before, Mode=OneWay}"/><Run Text=" to " Foreground="{DynamicResource Text3}"/><Run Text="{Binding After, Mode=OneWay}" FontWeight="SemiBold"/></TextBlock>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+                <StackPanel Visibility="{Binding HasSettings, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="Missing or wrong settings?" Style="{StaticResource Strong}" FontSize="13"/>
+                    <StackPanel Visibility="{Binding CanFind, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="Change one setting in the game while GameBench looks for the file." Style="{StaticResource Muted}" Margin="0,4,0,10"/>
+                        <Button Content="Find my settings" HorizontalAlignment="Left" Command="{Binding DataContext.FindSettingsCommand, RelativeSource={RelativeSource AncestorType=local:ReportView}}"/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding FindUnavailable}" Style="{StaticResource Muted}" Margin="0,4,0,0" Visibility="{Binding FindUnavailable.Length, Converter={StaticResource CountToVis}}"/>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>
