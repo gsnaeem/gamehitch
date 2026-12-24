@@ -57,7 +57,7 @@ Use `Segoe UI Variable Text` (UI) and `Segoe UI Variable Display` (headings), fa
 - **Spacing (4px base):** `4, 8, 12, 16, 20, 24, 32, 44px`.
 - **Radii:** `4px` segments/badges, `6px` buttons/inputs/nav, `8px` keycaps/cards, `12px` modals/latest-result bar, `999px` pills and overlay.
 - **Shell:** `208px` left rail (`184px` below `1020px`; the window cannot be narrower than `900px`), fluid main pane with content capped at `1080px`. Centred content at `2560x1440`, zero horizontal scroll from `900x600` and at `150%` scaling.
-- **Report fold (`1280x800`):** Header, verdict, hairline strip (avg, 1% low, stutters, CPU vs. GPU bar), FPS-over-time chart, "Try next", and collapsed "Details" button fit in one viewport.
+- **Report fold (`1280x800`):** Header, verdict, hairline strip (avg, 1% low, stutters, CPU vs. GPU bar), FPS-over-time chart, "Your PC during the recording", "Try next", and collapsed "Details" button fit in one viewport.
 
 ## Motion
 
@@ -81,6 +81,10 @@ Very little, on purpose: the progress bar while starting and saving is the only 
 - **Stutter marks:** diamonds in their own lane above the plot, at the time they happened; marks closer than `16px`
   merge into one larger diamond. Faint full-height lines are drawn only when there are 12 marks or fewer.
 - **Left out stretches:** hatched, labelled with the reason, and the lines break there.
+- **PC readings:** graphics card use, processor use, video memory and memory, average large and highest small, over the
+  same part of the recording as the FPS. Neutral ink, also in Compare: higher use is neither good nor bad. A reading that
+  wasn't taken is hidden, never shown as 0; with none at all the section is hidden. In Details, graphics card (amber,
+  solid) and processor (blue, dashed) use share one 0 to 100 axis.
 
 ## Copy rules
 

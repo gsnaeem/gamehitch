@@ -103,6 +103,15 @@ public static class RecordingFiles
         return settings;
     }
 
+    /// <summary>The hardware readings in a recording's folder; null when there are none or the file can't be read.</summary>
+    public static IReadOnlyList<TelemetrySample>? ReadTelemetry(string dir, Action<string> log)
+    {
+        List<TelemetrySample>? telemetry = null;
+        var csv = Path.Combine(dir, "telemetry.csv");
+        if (File.Exists(csv)) Attempt("telemetry", log, () => telemetry = TelemetryCsv.Parse(ReadShared(csv).Split('\n')));
+        return telemetry;
+    }
+
     private static (RecordingSummary Summary, List<FrameRow> Frames, RecordingAnalysis Analysis) Read(RecordingStore store, string dir, Action<string> log)
     {
         var meta = JsonSerializer.Deserialize<RecordingMeta>(ReadShared(Path.Combine(dir, "recording.json")), Json)
@@ -115,9 +124,7 @@ public static class RecordingFiles
         var analysis = RecordingAnalyzer.Analyze(process.Frames, set.PresentModes, meta.RefreshHz > 0 ? meta.RefreshHz : 60, OptimizeMode.Balanced,
                                                  meta.RangeFrom, meta.RangeTo > 0 ? meta.RangeTo : double.PositiveInfinity);
 
-        List<TelemetrySample>? telemetry = null;
-        var csv = Path.Combine(dir, "telemetry.csv");
-        if (File.Exists(csv)) Attempt("telemetry", log, () => telemetry = TelemetryCsv.Parse(ReadShared(csv).Split('\n')));
+        var telemetry = ReadTelemetry(dir, log);
 
         var m = meta.Machine;
         var settings = ShortSettings(meta, CapturedSettings.Read(dir, meta.Process), log);

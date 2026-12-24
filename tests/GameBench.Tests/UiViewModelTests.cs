@@ -96,6 +96,26 @@ public class UiViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task NoFramesIsSaidOnHomeAndAFailureIsLoggedOnce()
+    {
+        var services = Services(capture: _ => Task.FromResult<ICaptureHost>(new ScriptHost { Standby = true, Write = csv => File.WriteAllText(csv, Synth.Header + "\n") }));
+        services.Recorder.NoFramesAfter = TimeSpan.FromMilliseconds(30);
+        services.Recorder.PollEvery = TimeSpan.FromMilliseconds(10);
+        var pill = new Pill();
+        var home = new ShellViewModel(services, pill, new FactsCache(_cache)).Home;
+        await home.PrepareAsync();
+        await home.ToggleAsync();
+        Assert.Equal("Waiting for frames", home.RecordingTitle);
+        await Wait.Until(() => home.HasFrameWarning);
+        Assert.Contains(Cue.Error, _heard.Cues);
+        Assert.Contains(pill.Shown, p => p.Kind == NoticeKind.NoFrames);
+
+        await home.ToggleAsync();
+        await Wait.Until(() => home.HasError);
+        Assert.Single(services.LogText.Split('\n'), l => l.Contains("Recording failed"));
+    }
+
+    [Fact]
     public void TheHotkeyNeverAsksForPermission()
     {
         bool connected = false;

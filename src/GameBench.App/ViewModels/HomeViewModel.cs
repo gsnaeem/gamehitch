@@ -39,7 +39,9 @@ public sealed class HomeViewModel : Observable
         s.Recorder.StateChanged += st => Ui.Post(() => OnState(st));
         s.Recorder.Live += (live, elapsed) => Ui.Post(() => OnLive(live, elapsed));
         s.Recorder.Saved += m => Ui.Post(() => OnSaved(m));
-        s.Recorder.Failed += ex => Ui.Post(() => OnFailed(ex.Message));
+        s.Recorder.Failed += ex => Ui.Post(() => OnFailed(ex.Message));        // the recorder has logged it already
+        s.Recorder.NoFrames += () => Ui.Post(OnNoFrames);
+        s.Recorder.EndedEarly += why => Ui.Post(() => Error = why);
         s.Recorder.Log += line => { if (line.Contains("could not start", StringComparison.OrdinalIgnoreCase) && line.Contains("access denied", StringComparison.OrdinalIgnoreCase)) Ui.Post(() => { _antiCheat = true; Refresh(); }); };
         s.Hotkey.Pressed += () => Ui.Post(() => _ = OnHotkeyAsync());
         library.Changed += () => Ui.Post(Refresh);
@@ -202,7 +204,7 @@ public sealed class HomeViewModel : Observable
                 _starting = true; Refresh();
                 try
                 {
-                    LiveFpsHistory.Clear(); Live = null;
+                    LiveFpsHistory.Clear(); Live = null; _noFrames = false;
                     _s.Play(Cue.Started);
                     // the notice is gone before the first frame is kept, so it can't change what is measured
                     await ShowNotice(NoticeKind.Recording, $"{Words.Hotkey(_s.Settings.Hotkey).Replace(" ", "")} to stop");
@@ -219,7 +221,16 @@ public sealed class HomeViewModel : Observable
                 await _s.Recorder.StopAsync();
             }
         }
-        catch (Exception ex) { OnFailed(ex.Message); }
+        catch (Exception ex) { _s.Log("Recording failed: " + ex.Message); OnFailed(ex.Message); }
+    }
+
+    private void OnNoFrames()
+    {
+        if (State != RecorderState.Recording || Live is not null) return;
+        _noFrames = true;
+        _s.Play(Cue.Error);
+        _ = ShowNotice(NoticeKind.NoFrames, "GameBench isn't receiving frames");
+        Refresh();
     }
 
     private void OnState(RecorderState state)
@@ -241,7 +252,6 @@ public sealed class HomeViewModel : Observable
 
     private void OnFailed(string message)
     {
-        _s.Log("Recording failed: " + message);
         _s.Play(Cue.Error);
         Error = Plain.Error(message);
         if (message.Contains("access denied", StringComparison.OrdinalIgnoreCase)) _antiCheat = true;
@@ -259,7 +269,10 @@ public sealed class HomeViewModel : Observable
     public string LiveFps => Live is null ? "–" : Words.Num(Live.Fps);
     public string LiveLowest => LiveFpsHistory.Count == 0 ? "–" : Words.Num(LiveFpsHistory.Min());
     public string RecordingTitle => Live is { } l && _s.Games.FirstOrDefault(g => g.ExeNames.Contains(l.Process, StringComparer.OrdinalIgnoreCase)) is { } game
-        ? $"Recording {game.Name}" : "Recording";
+        ? $"Recording {game.Name}" : Live is null ? "Waiting for frames" : "Recording";
+    private bool _noFrames;
+    /// <summary>Shown once a recording has gone a while without a frame.</summary>
+    public bool HasFrameWarning => _noFrames && Live is null;
     public ChartData? LiveChart { get; private set; }
     /// <summary>False while the window is hidden or minimised: nothing is redrawn then.</summary>
     public bool Visible { get; set; } = true;
@@ -275,7 +288,7 @@ public sealed class HomeViewModel : Observable
             XFrom = 0, XTo = LiveSeconds - 1, YMax = Math.Max(60, Math.Ceiling(LiveFpsHistory.Max() / 30) * 30 + 10),
             Series = new[] { new ChartSeries("FPS", LiveFpsHistory.Select((v, i) => new Point(LiveSeconds - LiveFpsHistory.Count + i, v)).ToList(), "Accent", 2.2) },
         };
-        foreach (var n in new[] { nameof(Elapsed), nameof(LiveFps), nameof(LiveLowest), nameof(LiveChart), nameof(RecordingTitle) }) Raise(n);
+        foreach (var n in new[] { nameof(Elapsed), nameof(LiveFps), nameof(LiveLowest), nameof(LiveChart), nameof(RecordingTitle), nameof(HasFrameWarning) }) Raise(n);
     }
 
     public void Refresh()

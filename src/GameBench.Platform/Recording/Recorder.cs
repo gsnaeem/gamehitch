@@ -44,6 +44,23 @@ public sealed class Recorder : IAsyncDisposable
     private long _standbySince;
     private int _restarts, _restarting;
 
+    // is the always-on trace session still delivering? Each started capture has a number; only one seen healthy can be called broken
+    private int _capture, _healthyCapture;
+    private string? _captureLost;                   // why this recording can get no frames
+    private string? _endedEarly;                    // why this recording was stopped for the player
+    private const string LostMessage = "GameBench stopped receiving frames. Close the game, restart GameBench, then start the game.";
+    private const string EndedMessage = "GameBench stopped receiving frames, so the recording ended early. What was captured is saved.";
+
+    /// <summary>A recording without a single frame row for this long raises <see cref="NoFrames"/>.</summary>
+    public TimeSpan NoFramesAfter { get; set; } = TimeSpan.FromSeconds(5);
+    /// <summary>Frames that stop for this long during a recording get the capture looked at.</summary>
+    public TimeSpan StallAfter { get; set; } = TimeSpan.FromSeconds(20);
+    /// <summary>How soon after the always-on capture starts it is first looked at, and how often while idle after that.</summary>
+    public TimeSpan BaselineAfter { get; set; } = TimeSpan.FromSeconds(1);
+    public TimeSpan HealthEvery { get; set; } = TimeSpan.FromSeconds(60);
+    public TimeSpan HealthTimeout { get; set; } = TimeSpan.FromSeconds(20);
+    public TimeSpan PollEvery { get; set; } = TimeSpan.FromSeconds(1);
+
     /// <summary>Waits before each attempt to restart an always-on capture that died. When used up, the next recording tries again.</summary>
     public IReadOnlyList<TimeSpan> RestartDelays { get; set; } = new[] { 2, 10, 30, 120 }.Select(s => TimeSpan.FromSeconds(s)).ToArray();
     /// <summary>A capture that ran at least this long before dying gets the full set of restart attempts again.</summary>
@@ -53,6 +70,8 @@ public sealed class Recorder : IAsyncDisposable
 
     /// <summary>True while the always-on PresentMon is running (started when the recorder was armed).</summary>
     public bool AlwaysOn => _host?.StandbyAlive == true;
+    /// <summary>True once the running capture's trace session has been looked at and found delivering.</summary>
+    public bool CaptureSeenHealthy => AlwaysOn && Volatile.Read(ref _healthyCapture) == Volatile.Read(ref _capture);
 
     public RecorderState State { get; private set; } = RecorderState.NotArmed;
     public event Action<RecorderState>? StateChanged;
@@ -60,6 +79,10 @@ public sealed class Recorder : IAsyncDisposable
     public event Action<RecordingMeta>? Saved;
     public event Action<string>? Log;
     public event Action<Exception>? Failed;
+    /// <summary>The recording has had no frames for <see cref="NoFramesAfter"/> (raised at most once per recording).</summary>
+    public event Action? NoFrames;
+    /// <summary>The recording was stopped and saved because frames stopped coming; says so in the player's words.</summary>
+    public event Action<string>? EndedEarly;
 
     /// <summary>Hardware readings while recording (telemetry.csv).</summary>
     public bool CollectTelemetry { get; set; } = true;
@@ -144,6 +167,8 @@ public sealed class Recorder : IAsyncDisposable
             if (err is null)
             {
                 _standbySince = Environment.TickCount64;
+                var host = _host; int capture = Interlocked.Increment(ref _capture);
+                _ = Task.Run(() => MonitorAsync(host, capture));
                 Log?.Invoke("Always-on capture running: recordings start instantly, and games with strict anti-cheat (e.g. Battlefield 6) can be recorded because the trace started before the game.");
                 return true;
             }
@@ -169,8 +194,89 @@ public sealed class Recorder : IAsyncDisposable
             return;
         }
         if (State == RecorderState.Ready) Notify();                 // same state, but AlwaysOn changed: let the UI redraw
+        BeginRestart(host);
+    }
+
+    private void BeginRestart(ICaptureHost host)
+    {
         if (Environment.TickCount64 - _standbySince >= StableAfter.TotalMilliseconds) _restarts = 0;
         if (Interlocked.Exchange(ref _restarting, 1) == 0) _ = Task.Run(() => RestartStandbyAsync(host));
+    }
+
+    // ---- health of the always-on capture -----------------------------------------------------------------------------
+    /// <summary>Looks at one capture soon after it starts, then now and then while idle, until it is replaced.</summary>
+    private async Task MonitorAsync(ICaptureHost host, int capture)
+    {
+        bool Current() => !_disposed && ReferenceEquals(host, _host) && capture == Volatile.Read(ref _capture) && host.StandbyAlive;
+        try
+        {
+            await Task.Delay(BaselineAfter, _lifetime.Token);
+            if (!Current()) return;
+            var health = await ProbeAsync(host);                                  // the baseline: whatever the recorder is doing
+            while (Current())
+            {
+                if (health == CaptureHealth.Broken && State == RecorderState.Ready) { await RepairIdleAsync(host, capture); return; }
+                await Task.Delay(HealthEvery, _lifetime.Token);
+                health = Current() && State == RecorderState.Ready ? await ProbeAsync(host) : CaptureHealth.Unknown;
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { Log?.Invoke("Checking the always-on capture failed: " + ex.Message); }
+    }
+
+    /// <summary>Broken only for a capture that was seen healthy before; anything unclear is Unknown.</summary>
+    private async Task<CaptureHealth> ProbeAsync(ICaptureHost host)
+    {
+        int capture = Volatile.Read(ref _capture);
+        CaptureHealth seen;
+        try
+        {
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+            limit.CancelAfter(HealthTimeout);
+            var ct = limit.Token;
+            seen = await Task.Run(() => host.CheckStandbyAsync(ct), CancellationToken.None).WaitAsync(ct);
+        }
+        catch (Exception) { return CaptureHealth.Unknown; }
+        if (_disposed || capture != Volatile.Read(ref _capture) || !host.StandbyAlive) return CaptureHealth.Unknown;
+        if (seen == CaptureHealth.Healthy) Volatile.Write(ref _healthyCapture, capture);
+        return seen == CaptureHealth.Broken && Volatile.Read(ref _healthyCapture) != capture ? CaptureHealth.Unknown : seen;
+    }
+
+    private async Task RepairIdleAsync(ICaptureHost host, int capture)
+    {
+        await _standbyGate.WaitAsync(_lifetime.Token);
+        try
+        {
+            if (_disposed || State != RecorderState.Ready || !ReferenceEquals(host, _host) || capture != Volatile.Read(ref _capture)) return;
+            Log?.Invoke("The always-on capture is no longer receiving frames. Restarting it.");
+            await host.StopStandbyAsync(_lifetime.Token);
+        }
+        finally { _standbyGate.Release(); }
+        Notify();
+        BeginRestart(host);
+    }
+
+    /// <summary>Replaces a broken capture under a recording that has no frames yet. False: it could not be, so the recording must end.</summary>
+    private async Task<bool> RepairRecordingAsync(ICaptureHost host)
+    {
+        await _standbyGate.WaitAsync();
+        try
+        {
+            if (_disposed || State != RecorderState.Recording || PresentMonCsv.HasFrameRows(_csv)) return true;
+            Log?.Invoke("The capture is receiving no frames. Restarting it and carrying on with this recording.");
+            await host.StopStandbyAsync(CancellationToken.None);
+            if (await StartStandbyLockedAsync())
+            {
+                await host.BeginSegmentAsync(_csv, CancellationToken.None);
+                _tail = new CsvTail(_csv);
+                return true;
+            }
+            if (_disposed) return true;
+        }
+        catch (Exception ex) { Log?.Invoke("Restarting the capture failed: " + ex.Message); }
+        finally { _standbyGate.Release(); }
+        _captureLost = LostMessage;
+        return false;
     }
 
     private async Task RestartStandbyAsync(ICaptureHost host)
@@ -211,6 +317,7 @@ public sealed class Recorder : IAsyncDisposable
             _starting = starting;
             _done = new TaskCompletionSource<RecordingMeta?>(TaskCreationOptions.RunContinuationsAsynchronously);
             _stopping = 0;
+            _captureLost = _endedEarly = null;
         }
         Notify();
         try
@@ -326,9 +433,14 @@ public sealed class Recorder : IAsyncDisposable
         catch (Exception ex) { Log?.Invoke("Safety stop failed: " + ex.Message); }
     }
 
+    /// <summary>Feeds the live numbers and watches that frames keep arriving.</summary>
     private async Task PollAsync(CancellationToken ct)
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        using var timer = new PeriodicTimer(PollEvery);
+        long rows = 0, rowsAtCheck = 0, since = Environment.TickCount64;           // since: the last new row, or the start
+        bool warned = false, stallChecked = false;
+        var host = _host!;
+        var check = _segment ? ProbeAsync(host) : null;                            // on its own: the start is not held up
         try
         {
             while (await timer.WaitForNextTickAsync(ct))
@@ -344,6 +456,39 @@ public sealed class Recorder : IAsyncDisposable
                     _ = StopAsync();
                     return;
                 }
+
+                long now = _tail?.Accumulator?.Rows ?? 0;
+                var quiet = TimeSpan.FromMilliseconds(Environment.TickCount64 - since);
+                if (now > rows) { rows = now; since = Environment.TickCount64; stallChecked = false; }
+                else if (rows == 0 && !warned && quiet >= NoFramesAfter)
+                {
+                    warned = true;
+                    Log?.Invoke($"No frames after {NoFramesAfter.TotalSeconds:0.#} s of recording.");
+                    try { NoFrames?.Invoke(); }
+                    catch (Exception ex) { Log?.Invoke("Showing the warning failed: " + ex.Message); }
+                    if (_segment) check ??= ProbeAsync(host);
+                }
+                else if (rows > 0 && !stallChecked && _segment && check is null && quiet >= StallAfter)
+                {
+                    stallChecked = true; rowsAtCheck = rows;
+                    Log?.Invoke($"No new frames for {StallAfter.TotalSeconds:0.#} s.");
+                    check = ProbeAsync(host);
+                }
+
+                if (check is not { IsCompleted: true }) continue;
+                var health = await check; check = null;
+                if (health != CaptureHealth.Broken || rows != rowsAtCheck || ct.IsCancellationRequested) continue;
+                if (rows == 0)
+                {
+                    if (await RepairRecordingAsync(host)) { since = Environment.TickCount64; continue; }
+                }
+                else
+                {
+                    Log?.Invoke("The capture is receiving no frames; saving what was recorded.");
+                    _endedEarly = EndedMessage;
+                }
+                _ = StopAsync();
+                return;
             }
         }
         catch (OperationCanceledException) { }
@@ -367,8 +512,10 @@ public sealed class Recorder : IAsyncDisposable
         {
             // the always-on PresentMon keeps running; only this recording's slice is closed
             _safetyCts?.Cancel();
+            await _standbyGate.WaitAsync();                         // not in the middle of the capture being replaced
             try { await _host!.EndSegmentAsync(CancellationToken.None); }
             catch (Exception ex) { _writeError = ex.Message; Log?.Invoke("Closing the recording file failed: " + ex.Message); }
+            finally { _standbyGate.Release(); }
             _ = Task.Run(() => FinalizeAsync(new CaptureExit(0, "")));
         }
         else
@@ -407,7 +554,7 @@ public sealed class Recorder : IAsyncDisposable
             if (!PresentMonCsv.HasFrameRows(_csv))
             {
                 if (_segment)
-                    throw new InvalidOperationException(_writeError ?? "No frames were captured between the two hotkey presses. Make sure the game was running and showing frames.");
+                    throw new InvalidOperationException(_captureLost ?? _writeError ?? "No frames were captured between the two hotkey presses. Make sure the game was running and showing frames.");
                 if (exit.ExitCode == 6 && !_diagnosed && _host is not null)
                 {
                     // "failed to start trace session: access denied": find out WHY, once, and put it in the log
@@ -432,6 +579,9 @@ public sealed class Recorder : IAsyncDisposable
             if (_writeError is not null) Log?.Invoke("That recording is incomplete. " + _writeError);
             try { Saved?.Invoke(meta); }
             catch (Exception ex) { Log?.Invoke("Showing the saved recording failed: " + ex.Message); }
+            if (_endedEarly is { } why)
+                try { EndedEarly?.Invoke(why); }
+                catch (Exception ex) { Log?.Invoke("Showing the warning failed: " + ex.Message); }
             _ = RecordingFiles.Queue(_store, meta.Id, m => Log?.Invoke(m));       // in the background: Saved is not held up
             Settings(() => session?.Complete(built));                            // likewise; writes the files again when done
         }
@@ -450,6 +600,13 @@ public sealed class Recorder : IAsyncDisposable
             if (_host is { Connected: false }) Disarm();                // helper connection died
             else Set(RecorderState.Ready);
             _done?.TrySetResult(meta);
+            if (_endedEarly is not null && _host is { } broken)         // repair it now, before the next recording
+                _ = Task.Run(async () =>
+                {
+                    try { await RepairIdleAsync(broken, Volatile.Read(ref _capture)); }
+                    catch (OperationCanceledException) { }
+                    catch (Exception ex) { Log?.Invoke("Restarting the capture failed: " + ex.Message); }
+                });
         }
     }
 
