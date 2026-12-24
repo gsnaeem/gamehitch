@@ -272,7 +272,7 @@
               },
               "pathTemplate": {
                 "type": "string",
-                "description": "Tokens: %LOCALAPPDATA% %APPDATA% %USERPROFILE% {InstallDir} {ProjectName} {ConfigPlatform} {SteamUserId}. ConfigPlatform for Unreal = Windows (UE5) | WindowsNoEditor (UE4) | WinGDK (Xbox/MS Store)."
+                "description": "Tokens: %LOCALAPPDATA% %APPDATA% %USERPROFILE% {Documents} (the known folder, wherever it is redirected) {SavedGames} {InstallDir} {Project} {ProjectName} {ConfigPlatform} {SteamUserId}. ConfigPlatform for Unreal = Windows (UE5) | WindowsNoEditor (UE4) | WinGDK (Xbox/MS Store)."
               },
               "format": {
                 "enum": [
