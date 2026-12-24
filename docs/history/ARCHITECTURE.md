@@ -2,17 +2,17 @@
 
 Windows auto-benchmarking and settings optimiser. Closed loop: **apply config → run → measure with PresentMon → diagnose bottleneck → adjust only what relieves it**, capped at 5 measured runs.
 
-> **Implementation status:** the shipped app took a different direction from this design: instead of launching games and auto-tuning them (Tiers 1–3 below), it is a **one-hotkey recorder + analyser** — record a whole session, then explore FPS / frame-time / CPU-vs-GPU / stutter charts and compare recordings. See the repo [README](../README.md). The solver (§5) survives as the engine behind the model-based *settings suggestions*; the rest of this document (tiers, auto-tuning loop, roadmap) is retained as design history.
+> **Implementation status:** the shipped app took a different direction from this design: instead of launching games and auto-tuning them (Tiers 1–3 below), it is a **one-hotkey recorder + analyser** — record a whole session, then explore FPS / frame-time / CPU-vs-GPU / stutter charts and compare recordings. See the repo [README](../../README.md). The solver (§5) survives as the engine behind the model-based *settings suggestions*; the rest of this document (tiers, auto-tuning loop, roadmap) is retained as design history.
 
 Companion files (real, tested):
 
 | File | What it is |
 |---|---|
-| [`schemas/game-profile.v1.schema.json`](../schemas/game-profile.v1.schema.json) | JSON Schema (2020-12) for `GameProfile` — deliverable 4 |
-| [`profiles/ue-generic.json`](../profiles/ue-generic.json) | Example profile: generic Unreal `GameUserSettings.ini` adapter. Validates against the schema |
-| [`prototype/solver_sim.py`](../prototype/solver_sim.py) | Runnable reference of the solver in §5 against a synthetic game with a *deliberately mis-authored* profile |
-| [`prototype/oracle_eval.py`](../prototype/oracle_eval.py) | Scores the solver against an exhaustive-search oracle (needs numpy) |
-| [`schemas/test_schema.py`](../schemas/test_schema.py) | Validates the example and proves the anti-cheat rules reject bad profiles (needs `jsonschema`) |
+| [`schemas/game-profile.v1.schema.json`](../../schemas/game-profile.v1.schema.json) | JSON Schema (2020-12) for `GameProfile` — deliverable 4 |
+| [`profiles/ue-generic.json`](../../profiles/ue-generic.json) | Example profile: generic Unreal `GameUserSettings.ini` adapter. Validates against the schema |
+| [`prototype/solver_sim.py`](prototype/solver_sim.py) | Runnable reference of the solver in §5 against a synthetic game with a *deliberately mis-authored* profile |
+| [`prototype/oracle_eval.py`](prototype/oracle_eval.py) | Scores the solver against an exhaustive-search oracle (needs numpy) |
+| [`schemas/test_schema.py`](../../schemas/test_schema.py) | Validates the example and proves the anti-cheat rules reject bad profiles (needs `jsonschema`) |
 
 ## 0. Decisions in one screen
 
@@ -223,7 +223,7 @@ public interface IVlmClient   // swappable: cloud API or local VLM (e.g. via Oll
 
 ## 5. Optimisation algorithm
 
-Implemented and run in [`prototype/solver_sim.py`](../prototype/solver_sim.py); the pseudocode below is that file condensed. Thresholds live in a config file, not in code.
+Implemented and run in [`prototype/solver_sim.py`](prototype/solver_sim.py); the pseudocode below is that file condensed. Thresholds live in a config file, not in code.
 
 ### 5.1 Targets and measurement protocol
 
@@ -361,7 +361,7 @@ The sim is a synthetic game with independent per-setting costs and Gaussian nois
 
 ## 6. Data schema
 
-Full JSON Schema: [`schemas/game-profile.v1.schema.json`](../schemas/game-profile.v1.schema.json). Example: [`profiles/ue-generic.json`](../profiles/ue-generic.json).
+Full JSON Schema: [`schemas/game-profile.v1.schema.json`](../../schemas/game-profile.v1.schema.json). Example: [`profiles/ue-generic.json`](../../profiles/ue-generic.json).
 
 Shape, abridged:
 
@@ -459,6 +459,6 @@ Each milestone ends with something demonstrable. Durations assume 1–2 engineer
 
 ## 9. What was verified vs. assumed
 
-**Verified here:** the profile schema validates the example profile; negative tests confirm that anti-cheat/unknown-AC + tier 1, anti-cheat + install-dir write, tier 3 without `vision`, and tier 1 + manual-play are all rejected, while anti-cheat + tier 2 is accepted. The solver logic runs and converges as reported in §5.4 (`python prototype/solver_sim.py`, `python prototype/oracle_eval.py`); schema tests: `python schemas/test_schema.py`.
+**Verified here:** the profile schema validates the example profile; negative tests confirm that anti-cheat/unknown-AC + tier 1, anti-cheat + install-dir write, tier 3 without `vision`, and tier 1 + manual-play are all rejected, while anti-cheat + tier 2 is accepted. The solver logic runs and converges as reported in §5.4 (`python docs/history/prototype/solver_sim.py`, `python docs/history/prototype/oracle_eval.py`); schema tests: `python schemas/test_schema.py`.
 
 **Assumed, to be checked in M1 week 1:** exact PresentMon 2.x CLI flags and CSV column names; that `GPUBusy` is populated on all three GPU vendors; UE benchmark CLI flags (`-benchmark`, `-seconds`, `-ExecCmds`) on the chosen engine version; anti-cheat behaviour with an ETW consumer running (lab test per title).
