@@ -13,7 +13,7 @@
     <Grid>
         <StackPanel Margin="0,36,0,0" MaxWidth="520" HorizontalAlignment="Left" Visibility="{Binding NoHardware, Converter={StaticResource BoolToVis}}">
             <TextBlock Text="No hardware readings" Style="{StaticResource PageTitle}" FontSize="19"/>
-            <TextBlock Text="No readings saved for this recording." Style="{StaticResource Muted}" Margin="0,6,0,16"/>
+            <TextBlock Text="Frame rate and stutters are not affected." Style="{StaticResource Muted}" Margin="0,6,0,16"/>
             <Button Style="{StaticResource Primary}" Content="Check what's wrong" HorizontalAlignment="Left" AutomationProperties.HelpText="Opens Settings, where GameBench can test recording"
                     Command="{Binding DataContext.GoCommand, RelativeSource={RelativeSource AncestorType=local:ReportView}}" CommandParameter="Settings"/>
         </StackPanel>

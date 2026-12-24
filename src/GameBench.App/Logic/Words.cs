@@ -92,6 +92,7 @@ public static class Words
     }
 
     // ---- smoothness --------------------------------------------------------------------------------------------------
+    public const string AsWrittenNote = "Some settings are shown as written in the game's file.";
     public const double SomePerMin = 0.5, ManyPerMin = 3;
 
     public static Smoothness Smooth(HitchReport h, double avgFps, double p1Fps)
