@@ -42,7 +42,7 @@ public class PcReadingsTests : IDisposable
     private static TelemetrySample Sample(int t) => new()
     {
         T = t, GpuUtilPct = t, CpuPct = 30, BusiestCorePct = 80, VramUsedMb = 4096, VramTotalMb = 12288, RamUsedMb = 8192, RamTotalMb = 32768,
-        GpuTempC = 60, GpuCoreMhz = 1800, GpuPowerW = 200,
+        GpuTempC = 60, GpuCoreMhz = 1800, GpuPowerW = 200, GpuPowerLimitW = 350,
     };
 
     private RecordingMeta Saved(RecordingStore store, IEnumerable<string>? telemetry)
@@ -89,25 +89,38 @@ public class PcReadingsTests : IDisposable
     }
 
     [Fact]
-    public async Task FourMetersAndACardForEachKindOfReading()
+    public async Task BusiestCoreMeterFollowsProcessorAndAllSevenHardwareRowsAlign()
     {
         var services = Services();
         var shell = Shell(services);
         await shell.Report.Open(Saved(services.Store, Rows()));
 
-        Assert.Equal(new[] { PcReadings.GraphicsUse, PcReadings.ProcessorUse, PcReadings.VideoMemory, PcReadings.Ram }, shell.Report.Meters.Select(r => r.Name));
-        Assert.Contains("Busiest core: 80%", shell.Report.MetersNote);
+        Assert.Equal(
+            new[] { PcReadings.GraphicsUse, PcReadings.ProcessorUse, PcReadings.BusiestCoreName, PcReadings.VideoMemory, PcReadings.Ram },
+            shell.Report.Meters.Select(r => r.Name));
+        Assert.Equal("80%", Reading(shell.Report, PcReadings.BusiestCoreName).Value);
         Assert.Equal($"{Words.Num(4, "0.0")} of 12 GB", Reading(shell.Report, PcReadings.VideoMemory).Value);
         Assert.Equal($"{Words.Num(8, "0.0")} of 32 GB", Reading(shell.Report, PcReadings.Ram).Value);
-        var cards = shell.Report.Hardware;
-        Assert.Equal(6, cards.Count);
-        Assert.All(cards, c => Assert.Equal((shell.Report.FpsChart!.XFrom, shell.Report.FpsChart.XTo), (c.Chart.XFrom, c.Chart.XTo)));
-        Assert.Equal(100, cards[0].Chart.YMax);
-        Assert.Equal(2, cards[0].Chart.Series.Count);
+
+        var rows = shell.Report.Hardware;
+        Assert.Equal(7, rows.Count);
+        Assert.Equal(
+            new[] { PcReadings.GraphicsUse, PcReadings.ProcessorUse, PcReadings.Temperature, PcReadings.Power, PcReadings.ClockSpeed, PcReadings.VideoMemory, PcReadings.Ram },
+            rows.Select(r => r.Title));
+        Assert.True(rows[0].IsFirst);
+        Assert.All(rows.Skip(1), r => Assert.False(r.IsFirst));
+        Assert.True(rows[^1].IsLast);
+        Assert.All(rows.SkipLast(1), r => Assert.False(r.IsLast));
+        Assert.All(rows, r => Assert.Equal((shell.Report.FpsChart!.XFrom, shell.Report.FpsChart.XTo), (r.Chart.XFrom, r.Chart.XTo)));
+        Assert.Equal(100, rows[0].Chart.YMax);
+        Assert.Equal("of 350 W", rows.Single(r => r.Title == PcReadings.Power).Detail);
+        Assert.Equal("of 12 GB", rows.Single(r => r.Title == PcReadings.VideoMemory).Detail);
+        Assert.Equal("of 32 GB", rows.Single(r => r.Title == PcReadings.Ram).Detail);
+        Assert.Equal("", shell.Report.UnreadNote);
     }
 
     [Fact]
-    public async Task WhatWasNotReadIsSaidNotShownAsZero()
+    public async Task WhatWasNotReadIsSaidShortAndOmittedFromRows()
     {
         var services = Services();
         var shell = Shell(services);
@@ -117,9 +130,15 @@ public class PcReadingsTests : IDisposable
         Assert.Null(Reading(shell.Report, PcReadings.GraphicsUse).Share);
         Assert.Equal($"{Words.Num(2, "0.0")} GB", Reading(shell.Report, PcReadings.VideoMemory).Value);
         Assert.Equal(PcReadings.NotRead, Reading(shell.Report, PcReadings.Ram).Value);
+        Assert.DoesNotContain(shell.Report.Meters, m => m.Name == PcReadings.BusiestCoreName);
+
         Assert.Equal(2, shell.Report.Hardware.Count);
-        Assert.Single(shell.Report.Hardware[0].Chart.Series);
-        Assert.NotEqual("", shell.Report.UnreadNote);
+        Assert.Equal(new[] { PcReadings.ProcessorUse, PcReadings.VideoMemory }, shell.Report.Hardware.Select(r => r.Title));
+        Assert.True(shell.Report.Hardware[0].IsFirst);
+        Assert.True(shell.Report.Hardware[^1].IsLast);
+        Assert.StartsWith("Not read: ", shell.Report.UnreadNote);
+        Assert.Contains("graphics card use", shell.Report.UnreadNote);
+        Assert.Contains("memory", shell.Report.UnreadNote);
     }
 
     [Theory]
@@ -135,6 +154,7 @@ public class PcReadingsTests : IDisposable
         Assert.True(shell.Report.Has);
         Assert.True(shell.Report.NoHardware);
         Assert.Empty(shell.Report.Hardware);
+        Assert.Equal("", shell.Report.UnreadNote);
         Assert.All(shell.Report.Meters, m => Assert.Equal(PcReadings.NotRead, m.Value));
     }
 
@@ -147,7 +167,7 @@ public class PcReadingsTests : IDisposable
         var line = PcReadings.UseChart(samples, axis)!.Series[0].Points;
 
         Assert.InRange(line.Count, 500, 700);
-        Assert.DoesNotContain(line, p => p.Y > 50);                                    // nothing from inside the stretch
+        Assert.DoesNotContain(line, p => p.Y > 50);
         Assert.Contains(line, p => p.X is > 1000 and < 2000 && double.IsNaN(p.Y));
     }
 

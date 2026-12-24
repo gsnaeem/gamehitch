@@ -19,24 +19,22 @@ The build is not code-signed yet, so Windows SmartScreen may say "Windows protec
 1. Open GameBench and wait for **Ready to record** on the Home page. GameBench can stay in the tray while you play.
 2. Start your game however you like. GameBench does not launch games.
 3. In the scene you want to measure, press **Ctrl+Shift+F9**. You hear a sound and a small notice appears in a corner of the screen. Press it again to stop. The report is then ready in GameBench. You can change the hotkey in Settings. A recording stops by itself after 2 hours unless you stop it sooner.
-4. Open **Recordings** and pick a recording to read its report. The buttons at the top compare it or copy it for an AI assistant; **More** renames it, saves it as an image, shows its files or deletes it.
+4. Open **Recordings** and pick a recording to read its report. The buttons at the top compare it, copy it for an AI assistant or delete it.
 5. To compare two settings, change one setting, record the same kind of play again, then open **Compare** and choose the two recordings.
 
 **Games with strict anti-cheat** (Battlefield 6, for example): start GameBench and wait for **Ready to record** *before* you start the game. Some anti-cheat systems stop Windows from starting a frame-timing session once the game is running. If the game opened before GameBench was ready, GameBench shows a message saying so.
 
 ## What you get
 
-- **The report.** The top of every report says what held the frame rate back (graphics card, processor, a frame-rate limit, or unclear) and how sure GameBench is, with the average FPS, the 1% low (the frame rate over the slowest 1% of the time) and the number of stutters. Below it are five tabs:
+- **The report.** The top of every report says what held the frame rate back (graphics card, processor, a frame-rate limit, or unclear) and how sure GameBench is, with the average FPS, the 1% low (the frame rate over the slowest 1% of the time) and the number of stutters. Below it are four tabs:
   - **Overview:** frame rate over time, how busy your PC was, and one thing to try next.
-  - **Smoothness:** frame times, the list of stutters, any one of them drawn frame by frame, and how long frames took.
-  - **Hardware:** graphics card and processor use, graphics card temperature, clock speed and power, video memory and memory over time.
-  - **Game settings:** the settings at the time where GameBench could read them, and what changed since your last recording of the game.
-  - **Notes and trim:** your notes, what was left out of the numbers, and trimming menus or loading screens off the ends.
+  - **Stutters:** every stutter on a timeline, the chosen one frame by frame, and what the PC was waiting on during them.
+  - **Hardware:** graphics card and processor use, temperature, power, clock speed and memory on one shared timeline.
+  - **Settings:** the game's settings at the time, with what changed since your last recording first, and your notes.
 
-  Drag across a chart to zoom. Zooming changes only what the charts show; trimming changes the numbers.
+  Drag across a chart to zoom. Zooming changes only what the charts show; **Trim to this** makes the numbers use that part only.
 - **Compare.** One page with the two recordings side by side (the older run is **Before**): the change in FPS and stutters with any cautions, both runs' numbers next to real frame strips on the same time scale, frame rate over time in real minutes, what changed in the game's settings (first few, with **Show all** to expand the rest in place), and PC use and stutters before and after. For example: [docs/images/compare-light-1280x800.png](docs/images/compare-light-1280x800.png) (made-up sample data).
 - **Copy for AI.** Copies the report as text, ready to paste into a chat assistant.
-- **Save as image.** A PNG card with the game, the numbers, the verdict and your PC parts.
 - **AI agents.** Connect Claude Code, Codex CLI, Gemini CLI, Cursor or Claude Desktop from **Settings > AI agents** (with **Copy setup** for other apps). They read and compare your recordings through a local, read-only MCP server. See [docs/MCP.md](docs/MCP.md).
 - **Files.** Each recording is a folder in `%LOCALAPPDATA%\GameBench\recordings\`, named by its start time:
 

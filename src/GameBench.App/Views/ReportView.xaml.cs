@@ -1,16 +1,13 @@
-using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Input;
-using Microsoft.Win32;
 
 namespace GameBench.App;
 
 public partial class ReportView : UserControl
 {
     public static readonly DependencyProperty IsCompactProperty = DependencyProperty.Register(nameof(IsCompact), typeof(bool), typeof(ReportView));
-    /// <summary>A narrow window: the header loses the pace ruler and the tabs take less room.</summary>
+    /// <summary>A narrow window: tighter margins and tab padding.</summary>
     public bool IsCompact { get => (bool)GetValue(IsCompactProperty); private set => SetValue(IsCompactProperty, value); }
 
     public ReportView()
@@ -21,7 +18,7 @@ public partial class ReportView : UserControl
         {
             if (e.NewValue is ShellViewModel shell) shell.Report.Opened += () =>
             {
-                Overview.ScrollToTop(); Smoothness.ScrollToTop(); HardwarePage.ScrollToTop(); GameSettings.ScrollToTop(); NotesPage.ScrollToTop();
+                Overview.ScrollToTop(); Smoothness.ScrollToTop(); HardwarePage.ScrollToTop(); GameSettings.ScrollToTop();
             };
         };
         PreviewKeyDown += TabKey;
@@ -32,8 +29,6 @@ public partial class ReportView : UserControl
     private void Arrange(double width)
     {
         IsCompact = width < 900;
-        Ruler.Visibility = IsCompact ? Visibility.Collapsed : Visibility.Visible;
-        Ruler.Width = width >= 1400 ? 360 : 300;
         Page.Margin = IsCompact ? new Thickness(18, 12, 18, 0) : new Thickness(28, 16, 28, 0);
     }
 
@@ -72,35 +67,9 @@ public partial class ReportView : UserControl
         }
     }
 
-    private void MoreClick(object sender, RoutedEventArgs e)
+    private void DeleteClick(object sender, RoutedEventArgs e)
     {
-        if (Shell is not { Report.Meta: { } meta } shell) return;
-        if (shell.Library.Rows.FirstOrDefault(r => r.Meta.Id == meta.Id) is not { } row) return;
-        var menu = new ContextMenu { PlacementTarget = (UIElement)sender, Placement = PlacementMode.Bottom };
-        menu.Items.Add(Menus.Item("Rename", () => shell.RenameCommand.Execute(row)));
-        menu.Items.Add(Menus.Item("Save as image", () => SaveImage(shell)));
-        menu.Items.Add(Menus.Item("Show files", () => Process.Start("explorer.exe", $"\"{shell.Services.Store.Dir(meta.Id)}\"")));
-        menu.Items.Add(new Separator());
-        menu.Items.Add(Menus.Item("Delete", () => shell.DeleteCommand.Execute(row)));
-        menu.IsOpen = true;
-    }
-
-    /// <summary>Asks where, then writes the picture there.</summary>
-    private async void SaveImage(ShellViewModel shell)
-    {
-        if (shell.Report.Data is null) return;
-        var dialog = new SaveFileDialog { Filter = "PNG image|*.png", FileName = $"{Sharing.FileName(shell.Report.GameName)}-gamebench.png" };
-        if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
-        try
-        {
-            var card = ShareCard.For(shell.Report, await shell.Services.HardwareAsync);
-            ShareCard.Save(ShareCard.Render(card), dialog.FileName);
-            shell.ShowToast("Saved");
-        }
-        catch (Exception ex)
-        {
-            shell.Services.Log("Save as image failed: " + ex.Message);
-            shell.ShowToast("Couldn't save the image.");
-        }
+        if (Shell is { Report.Meta: { } meta } shell)
+            shell.DeleteCommand.Execute(shell.Library.Rows.FirstOrDefault(r => r.Meta.Id == meta.Id));
     }
 }
