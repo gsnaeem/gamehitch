@@ -1,0 +1,23 @@
+using System.Windows;
+
+namespace GameBench.App;
+
+/// <param name="Points">X is time in seconds, Y the value; a NaN value breaks the line.</param>
+public sealed record ChartSeries(string Name, IReadOnlyList<Point> Points, string BrushKey, double Thickness = 2, bool Dashed = false);
+public sealed record ChartShade(double From, double To, string Label);
+
+public sealed record ChartData
+{
+    public double XFrom { get; init; }
+    public double XTo { get; init; }
+    public double YMax { get; init; } = 100;
+    /// <summary>A dashed horizontal line, e.g. the screen's refresh rate.</summary>
+    public double? Reference { get; init; }
+    public IReadOnlyList<ChartSeries> Series { get; init; } = Array.Empty<ChartSeries>();
+    public IReadOnlyList<ChartShade> Shades { get; init; } = Array.Empty<ChartShade>();
+    /// <summary>Stutters: when, and how long the worst frame took.</summary>
+    public IReadOnlyList<(double Time, double Ms)> Stutters { get; init; } = Array.Empty<(double, double)>();
+    public Func<double, string> XLabel { get; init; } = Words.Clock;
+    public string ValueFormat { get; init; } = "0";
+    public string ValueSuffix { get; init; } = "";
+}

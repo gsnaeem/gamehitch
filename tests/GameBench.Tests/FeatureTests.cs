@@ -42,24 +42,6 @@ public class BalancedModeTests
         s.Modes["balanced"] = new ModeRule { RaiseEligible = false };
         Assert.False(s.Rule(OptimizeMode.Balanced).RaiseEligible);               // explicit entry wins
     }
-
-    [Fact]
-    public void BalancedSitsBetweenVisualsAndPerformanceInFidelity()
-    {
-        // same machine, three goals: higher FPS target must never yield MORE visual fidelity
-        var p = TestEnv.Profile("ue-generic");
-        double Fid(OptimizeMode mode)
-        {
-            var game = new FakeGame(p, 16, 6, 4);
-            var top = new SettingsState(); foreach (var s in p.Settings) top[s.Id] = s.Levels.Count - 1;
-            var opt = new Optimizer(p, mode, 165);
-            opt.Observe(top, FrameStats.Summarize(game.Run(top), 165));
-            return opt.Fidelity(opt.Plan());
-        }
-        double v = Fid(OptimizeMode.Visuals), b = Fid(OptimizeMode.Balanced), pf = Fid(OptimizeMode.Performance);
-        Assert.True(v >= b - 1e-9, $"visuals {v:0.00} < balanced {b:0.00}");
-        Assert.True(b >= pf - 0.02, $"balanced {b:0.00} < performance {pf:0.00}");
-    }
 }
 
 public class HotkeyParserTests

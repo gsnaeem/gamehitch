@@ -17,6 +17,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\GameBench.Core\GameBench.Core.csproj" />
     <ProjectReference Include="..\..\src\GameBench.Platform\GameBench.Platform.csproj" />
+    <ProjectReference Include="..\..\src\GameBench.App\GameBench.App.csproj" />
   </ItemGroup>
 
   <ItemGroup>
