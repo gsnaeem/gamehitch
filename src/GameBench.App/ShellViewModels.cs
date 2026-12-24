@@ -46,7 +46,7 @@ public sealed class ShellViewModel : Observable
 
     public string RecorderBadge => Services.Recorder.State switch
     {
-        RecorderState.Recording => "● Recording", RecorderState.Ready => "Ready", RecorderState.NotArmed => "Not armed", RecorderState.Saving => "Saving…", _ => "…",
+        RecorderState.Recording => "● Recording", RecorderState.Ready => "Ready", RecorderState.NotArmed => "Not armed", RecorderState.Saving => "Saving…", RecorderState.Starting => "Starting…", _ => "…",
     };
 
     public string SystemText =>

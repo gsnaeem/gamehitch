@@ -6,7 +6,7 @@ using GameBench.Platform.Telemetry;
 
 namespace GameBench.Platform.Recording;
 
-public enum RecorderState { NotArmed, Arming, Ready, Recording, Saving, Testing }
+public enum RecorderState { NotArmed, Arming, Ready, Starting, Recording, Saving, Testing }
 
 /// <summary>
 /// Records PresentMon frame data for ALL processes from one hotkey press until the next (or a safety timeout), then picks the game's
@@ -33,6 +33,23 @@ public sealed class Recorder : IAsyncDisposable
     private bool _segment;                          // this recording is a slice of the always-on capture
     private int _stopping;
     private CancellationTokenSource? _safetyCts;
+    private FileStream? _marker;                    // held while a recording is unfinished (see RecordingStore.WriteMarker)
+    private string? _writeError;                    // the recording's file could not be written completely
+    private TaskCompletionSource? _starting;
+    private volatile bool _disposed;
+
+    // the always-on capture: one user of the host's standby commands at a time, and a bounded restart after it dies
+    private readonly SemaphoreSlim _standbyGate = new(1, 1);
+    private readonly CancellationTokenSource _lifetime = new();
+    private long _standbySince;
+    private int _restarts, _restarting;
+
+    /// <summary>Waits before each attempt to restart an always-on capture that died. When used up, the next recording tries again.</summary>
+    public IReadOnlyList<TimeSpan> RestartDelays { get; set; } = new[] { 2, 10, 30, 120 }.Select(s => TimeSpan.FromSeconds(s)).ToArray();
+    /// <summary>A capture that ran at least this long before dying gets the full set of restart attempts again.</summary>
+    public TimeSpan StableAfter { get; set; } = TimeSpan.FromMinutes(5);
+    /// <summary>How long closing the app waits for a recording to be saved. A longer one is recovered at the next start.</summary>
+    public TimeSpan ShutdownTimeout { get; set; } = TimeSpan.FromMinutes(2);
 
     /// <summary>True while the always-on PresentMon is running (started when the recorder was armed).</summary>
     public bool AlwaysOn => _host?.StandbyAlive == true;
@@ -58,17 +75,42 @@ public sealed class Recorder : IAsyncDisposable
         return host;
     };
 
-    private void Set(RecorderState s) { State = s; StateChanged?.Invoke(s); }
+    private void Set(RecorderState s) { State = s; Notify(); }
+
+    private void Notify()
+    {
+        try { StateChanged?.Invoke(State); }
+        catch (Exception ex) { Log?.Invoke("State update failed: " + ex.Message); }    // a listener must not leave a recording half-done
+    }
+
+    private bool TryMove(RecorderState from, RecorderState to)
+    {
+        lock (_gate) { if (State != from || _disposed) return false; State = to; }
+        Notify();
+        return true;
+    }
 
     /// <summary>Do the admin prompt up front (at app start), never in the middle of a game.</summary>
     public async Task ArmAsync(CancellationToken ct = default)
     {
-        if (State is not (RecorderState.NotArmed or RecorderState.Arming)) return;
-        Set(RecorderState.Arming);
+        if (!TryMove(RecorderState.NotArmed, RecorderState.Arming)) return;
         try { _host = await _connect(ct); }
         catch { _host = null; Set(RecorderState.NotArmed); throw; }
+        var host = _host;
+        host.StandbyExited += exit => OnStandbyExited(host, exit);
+        _restarts = 0;
         await TryStandbyAsync();
-        Set(RecorderState.Ready);
+        if (host.Connected) Set(RecorderState.Ready);
+        else Disarm();
+    }
+
+    /// <summary>The helper is gone. Arming again shows a UAC prompt, so only the user may ask for it.</summary>
+    private void Disarm() { DropHost(); Set(RecorderState.NotArmed); }
+
+    private void DropHost()
+    {
+        var host = _host; _host = null;
+        if (host is not null) _ = Task.Run(async () => { try { await host.DisposeAsync(); } catch { } });
     }
 
     /// <summary>
@@ -77,15 +119,23 @@ public sealed class Recorder : IAsyncDisposable
     /// </summary>
     private async Task<bool> TryStandbyAsync()
     {
-        if (_host is null) return false;
+        await _standbyGate.WaitAsync();
+        try { return await StartStandbyLockedAsync(); }
+        finally { _standbyGate.Release(); }
+    }
+
+    private async Task<bool> StartStandbyLockedAsync()
+    {
+        if (_host is null || _disposed) return false;
         if (_host.StandbyAlive) return true;
         try
         {
-            var req = new CaptureRequest("gb_" + Guid.NewGuid().ToString("N")[..12], Path.Combine(AppPaths.Captures, "standby.csv"),
+            var req = new CaptureRequest(EtwSessions.NewSessionName(), Path.Combine(AppPaths.Captures, "standby.csv"),
                                          Array.Empty<string>(), 0, AllProcesses: true, ExcludeSystem: true, Standby: true);
             var err = await _host.StartStandbyAsync(req, CancellationToken.None);
             if (err is null)
             {
+                _standbySince = Environment.TickCount64;
                 Log?.Invoke("Always-on capture running: recordings start instantly, and games with strict anti-cheat (e.g. Battlefield 6) can be recorded because the trace started before the game.");
                 return true;
             }
@@ -97,52 +147,140 @@ public sealed class Recorder : IAsyncDisposable
         return false;
     }
 
-    public async Task StartAsync(AppSettings settings)
+    private void OnStandbyExited(ICaptureHost host, CaptureExit exit)
     {
-        lock (_gate)
+        if (_disposed || !ReferenceEquals(host, _host)) return;
+        var output = string.IsNullOrWhiteSpace(exit.Log) ? "" : " Output: " + exit.Log.Trim().Replace("\r", "").Replace("\n", " | ");
+        Log?.Invoke((host.Connected ? "The always-on capture stopped" : "The elevated capture helper stopped") + $" (exit code {exit.ExitCode}).{output}");
+        // while recording, PollAsync saves what there is and FinalizeAsync sorts out the state
+        if (!host.Connected)
         {
-            if (State != RecorderState.Ready) throw new InvalidOperationException(State == RecorderState.NotArmed
-                ? "The recorder isn't armed yet (admin approval needed). Open GameBench and click “Arm recorder”."
-                : $"Can't start a recording while {State}.");
-            Set(RecorderState.Recording);
+            bool idle;
+            lock (_gate) { idle = State == RecorderState.Ready; if (idle) State = RecorderState.NotArmed; }   // no start can slip in
+            if (idle) { Log?.Invoke("Click Arm recorder to start it again."); DropHost(); Notify(); }
+            return;
         }
+        if (State == RecorderState.Ready) Notify();                 // same state, but AlwaysOn changed: let the UI redraw
+        if (Environment.TickCount64 - _standbySince >= StableAfter.TotalMilliseconds) _restarts = 0;
+        if (Interlocked.Exchange(ref _restarting, 1) == 0) _ = Task.Run(() => RestartStandbyAsync(host));
+    }
+
+    private async Task RestartStandbyAsync(ICaptureHost host)
+    {
+        bool Wanted() => !_disposed && ReferenceEquals(host, _host) && host.Connected && !host.StandbyAlive;
         try
         {
-            _id = RecordingStore.NewId(); _csv = _store.CsvPath(_id); _startedUtc = DateTime.UtcNow;
-            _done = new TaskCompletionSource<RecordingMeta?>(TaskCreationOptions.RunContinuationsAsynchronously);
-            _snapTask = _snapshots is null ? null : Task.Run(() => (Dictionary<string, SettingsSnapshot>?)_snapshots());   // read configs right now, off the hot path
-            _stopping = 0;
-            int maxMinutes = Math.Clamp(settings.MaxRecordMinutes, 1, 360);
+            while (Wanted() && _restarts < RestartDelays.Count)
+            {
+                await Task.Delay(RestartDelays[_restarts], _lifetime.Token);
+                while (Wanted() && State != RecorderState.Ready) await Task.Delay(500, _lifetime.Token);   // busy: not an attempt
+                await _standbyGate.WaitAsync(_lifetime.Token);
+                try
+                {
+                    if (!Wanted()) return;
+                    if (State != RecorderState.Ready) continue;
+                    _restarts++;
+                    if (await StartStandbyLockedAsync() && State == RecorderState.Ready) Notify();
+                }
+                finally { _standbyGate.Release(); }
+            }
+            if (Wanted()) Log?.Invoke("Gave up restarting the always-on capture; the next recording will try again.");
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { Log?.Invoke("Restarting the always-on capture failed: " + ex.Message); }
+        finally { Interlocked.Exchange(ref _restarting, 0); }
+    }
 
-            _segment = await TryStandbyAsync();
+    public async Task StartAsync(AppSettings settings)
+    {
+        var starting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        lock (_gate)
+        {
+            if (State != RecorderState.Ready || _disposed) throw new InvalidOperationException(State == RecorderState.NotArmed
+                ? "The recorder isn't armed yet (admin approval needed). Open GameBench and click “Arm recorder”."
+                : $"Can't start a recording while {State}.");
+            State = RecorderState.Starting;
+            _starting = starting;
+            _done = new TaskCompletionSource<RecordingMeta?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _stopping = 0;
+        }
+        Notify();
+        try
+        {
+            int maxMinutes;
+            try
+            {
+                _id = RecordingStore.NewId(); _csv = _store.CsvPath(_id); _startedUtc = DateTime.UtcNow;
+                _snapTask = _snapshots is null ? null : Task.Run(() => (Dictionary<string, SettingsSnapshot>?)_snapshots());   // read configs right now, off the hot path
+                _writeError = null;
+                try { _marker = _store.WriteMarker(_id, _startedUtc); }
+                catch (Exception ex) { Log?.Invoke("Could not write the recording marker: " + ex.Message); }
+                maxMinutes = Math.Clamp(settings.MaxRecordMinutes, 1, 360);
+
+                _segment = await TryStandbyAsync();
+                if (_segment)
+                {
+                    // the normal path: no new trace session, just start keeping the always-on stream
+                    await _host!.BeginSegmentAsync(_csv, CancellationToken.None);
+                    Log?.Invoke("Recording from the always-on capture.");
+                }
+                else
+                {
+                    // fallback: a trace session just for this recording (fails while e.g. Battlefield 6 runs)
+                    var req = new CaptureRequest(EtwSessions.NewSessionName(), _csv, Array.Empty<string>(),
+                                                 maxMinutes * 60, AllProcesses: true, ExcludeSystem: true);
+                    PresentMonArgs.Validate(req);
+                    Log?.Invoke("PresentMon " + string.Join(" ", PresentMonArgs.Build(req).Select(a => a.Contains(' ') ? $"\"{a}\"" : a)));
+                    await _host!.StartAsync(req, CancellationToken.None);
+                }
+            }
+            catch
+            {
+                ReleaseMarker();
+                DiscardIfEmpty();
+                _done!.TrySetResult(null);
+                if (_host is { Connected: false }) Disarm(); else Set(RecorderState.Ready);
+                throw;
+            }
+
+            // Recording before anything can finalise it, so an instant PresentMon exit can't be overwritten by this state
+            Set(RecorderState.Recording);
+            _tail = new CsvTail(_csv);
+            _pollCts = new CancellationTokenSource();
+            _ = PollAsync(_pollCts.Token);
             if (_segment)
             {
-                // the normal path: no new trace session, just start keeping the always-on stream
-                await _host!.BeginSegmentAsync(_csv, CancellationToken.None);
-                Log?.Invoke("Recording from the always-on capture.");
                 _safetyCts = new CancellationTokenSource();
                 _ = SafetyStopAsync(maxMinutes, _safetyCts.Token);
             }
             else
             {
-                // fallback: a trace session just for this recording (fails while e.g. Battlefield 6 runs)
-                var req = new CaptureRequest("gb_" + Guid.NewGuid().ToString("N")[..12], _csv, Array.Empty<string>(),
-                                             maxMinutes * 60, AllProcesses: true, ExcludeSystem: true);
-                PresentMonArgs.Validate(req);
-                Log?.Invoke("PresentMon " + string.Join(" ", PresentMonArgs.Build(req).Select(a => a.Contains(' ') ? $"\"{a}\"" : a)));
-                await _host!.StartAsync(req, CancellationToken.None);
+                var host = _host!;
+                _ = Task.Run(async () =>
+                {
+                    CaptureExit exit;
+                    try { exit = await host.WaitExitAsync(CancellationToken.None); }
+                    catch (Exception ex)
+                    {
+                        Log?.Invoke("Lost track of PresentMon: " + ex.Message);
+                        try { host.Stop(); } catch { }
+                        exit = new CaptureExit(-1, ex.Message);
+                    }
+                    await FinalizeAsync(exit);
+                });
             }
         }
-        catch { Set(RecorderState.Ready); throw; }
+        finally { starting.TrySetResult(); }
+    }
 
-        _tail = new CsvTail(_csv);
-        _pollCts = new CancellationTokenSource();
-        _ = PollAsync(_pollCts.Token);
-        if (!_segment)
-        {
-            var host = _host!;
-            _ = Task.Run(async () => { var exit = await host.WaitExitAsync(CancellationToken.None); await FinalizeAsync(exit); });
-        }
+    private void ReleaseMarker() { _marker?.Dispose(); _marker = null; }
+
+    /// <summary>Removes the current recording's folder, but only if it holds no frames.</summary>
+    private bool DiscardIfEmpty()
+    {
+        if (_id.Length == 0 || PresentMonCsv.HasFrameRows(_csv)) return false;
+        try { _store.Delete(_id); } catch (Exception ex) { Log?.Invoke("Could not remove the empty recording folder: " + ex.Message); }
+        return true;
     }
 
     private async Task SafetyStopAsync(int minutes, CancellationToken ct)
@@ -179,36 +317,58 @@ public sealed class Recorder : IAsyncDisposable
     /// <summary>Stops the recording and returns it once saved (or null if nothing was recorded).</summary>
     public async Task<RecordingMeta?> StopAsync()
     {
-        if (State != RecorderState.Recording || _done is null) return null;
-        var done = _done;
-        if (Interlocked.Exchange(ref _stopping, 1) == 1) return await done.Task.WaitAsync(TimeSpan.FromMinutes(5));   // hotkey + safety stop
+        TaskCompletionSource<RecordingMeta?> done; bool first;
+        lock (_gate)
+        {
+            if (_done is null || State is not (RecorderState.Recording or RecorderState.Saving)) return null;
+            done = _done;
+            first = State == RecorderState.Recording && _stopping == 0;                  // else: hotkey + safety stop, or already saving
+            if (first) { _stopping = 1; State = RecorderState.Saving; }
+        }
+        if (!first) return await done.Task.WaitAsync(TimeSpan.FromMinutes(5));
+        Notify();
         if (_segment)
         {
             // the always-on PresentMon keeps running; only this recording's slice is closed
             _safetyCts?.Cancel();
             try { await _host!.EndSegmentAsync(CancellationToken.None); }
-            catch (Exception ex) { Log?.Invoke("Closing the recording file failed: " + ex.Message); }
+            catch (Exception ex) { _writeError = ex.Message; Log?.Invoke("Closing the recording file failed: " + ex.Message); }
             _ = Task.Run(() => FinalizeAsync(new CaptureExit(0, "")));
         }
-        else _host?.Stop();                                         // PresentMon flushes in small chunks: losing the last few frames is harmless
+        else
+        {
+            try { _host?.Stop(); }                                  // PresentMon flushes in small chunks: losing the last few frames is harmless
+            catch (Exception ex) { Log?.Invoke("Stopping PresentMon failed: " + ex.Message); }
+        }
         return await done.Task.WaitAsync(TimeSpan.FromMinutes(5));
     }
 
-    public Task ToggleAsync(AppSettings settings) => State == RecorderState.Recording ? StopAsync() : StartAsync(settings);
+    /// <summary>The hotkey: stops a recording or starts one. A press while starting or saving is ignored.</summary>
+    public Task ToggleAsync(AppSettings settings)
+    {
+        var state = State;
+        if (state == RecorderState.Recording) return StopAsync();
+        if (state is RecorderState.Ready or RecorderState.NotArmed) return StartAsync(settings);
+        Log?.Invoke($"Hotkey ignored: the recorder is still {state.ToString().ToLowerInvariant()}.");
+        return Task.CompletedTask;
+    }
 
     private async Task FinalizeAsync(CaptureExit exit)
     {
         _pollCts?.Cancel();
-        Set(RecorderState.Saving);
+        _safetyCts?.Cancel();
+        bool announce;
+        lock (_gate) { announce = State != RecorderState.Saving; State = RecorderState.Saving; }
+        if (announce) Notify();
         RecordingMeta? meta = null;
         try
         {
             if (!_segment)
                 Log?.Invoke($"PresentMon exited with code {exit.ExitCode}." + (string.IsNullOrWhiteSpace(exit.Log) ? "" : " Output: " + exit.Log.Trim().Replace("\r", "").Replace("\n", " | ")));
-            if (!File.Exists(_csv) || new FileInfo(_csv).Length < 600)
+            if (!PresentMonCsv.HasFrameRows(_csv))
             {
                 if (_segment)
-                    throw new InvalidOperationException("No frames were captured between the two hotkey presses. Make sure the game was running and showing frames.");
+                    throw new InvalidOperationException(_writeError ?? "No frames were captured between the two hotkey presses. Make sure the game was running and showing frames.");
                 if (exit.ExitCode == 6 && !_diagnosed && _host is not null)
                 {
                     // "failed to start trace session: access denied": find out WHY, once, and put it in the log
@@ -224,38 +384,32 @@ public sealed class Recorder : IAsyncDisposable
             }
 
             var set = await Task.Run(() => PresentMonCsv.ReadAll(_csv));
-            var library = _games();
-            var pick = ProcessPicker.Pick(set, library, out var game);
-            var hw = _hardware();
-            var snaps = _snapTask is null ? null : await _snapTask;
-            meta = new RecordingMeta
-            {
-                Id = _id, CreatedUtc = _startedUtc, GameId = game?.Id ?? "", GameName = game?.Name ?? "", Process = pick.Name, Pid = pick.Pid, Swap = pick.Swap,
-                DurationSec = pick.DurationSec, Frames = pick.Frames.Count, RefreshHz = hw.Display.MaxHzAtResolution, Gpu = hw.Gpu.Name, Cpu = hw.Cpu,
-                Processes = set.Processes.Select(p => new ProcessInfo { Name = p.Name, Pid = p.Pid, Swap = p.Swap, Frames = p.Frames.Count, DurationSec = p.DurationSec }).ToList(),
-                Settings = game is not null && snaps is not null && snaps.TryGetValue(game.Id, out var snap) ? snap : null,
-            };
-            meta.Title = $"{(meta.GameName.Length > 0 ? meta.GameName : meta.Process)} · {meta.CreatedUtc.ToLocalTime():MMM d, HH:mm}";
-            try
-            {
-                var s = Core.Solver.FrameStats.Summarize(pick.Frames, meta.RefreshHz, Math.Min(3.0, pick.DurationSec / 4));
-                meta.AvgFps = s.AvgFps; meta.P1Fps = s.P1Fps;
-            }
-            catch { /* too short to summarise: the list just shows no numbers */ }
-            _store.Save(meta);
+            Dictionary<string, SettingsSnapshot>? snaps = null;
+            try { if (_snapTask is not null) snaps = await _snapTask; }
+            catch (Exception ex) { Log?.Invoke("Saving without the settings snapshot: " + ex.Message); }
+            var built = RecordingBuilder.Build(_id, _startedUtc, set, _games, _hardware, snaps, m => Log?.Invoke(m));
+            _store.Save(built);
+            meta = built;
+            ReleaseMarker();
+            _store.DeleteMarker(_id);
             Log?.Invoke($"Saved recording {meta.Id}: {meta.Process}, {meta.Frames:N0} frames, {meta.DurationSec:0} s.");
-            Saved?.Invoke(meta);
+            if (_writeError is not null) Log?.Invoke("That recording is incomplete. " + _writeError);
+            try { Saved?.Invoke(meta); }
+            catch (Exception ex) { Log?.Invoke("Showing the saved recording failed: " + ex.Message); }
         }
         catch (Exception ex)
         {
             Log?.Invoke("Recording failed: " + ex.Message);
+            ReleaseMarker();
+            if (!DiscardIfEmpty())
+                Log?.Invoke($"The captured frames were kept in {Path.GetDirectoryName(_csv)}; GameBench will try to recover them the next time it starts.");
             Failed?.Invoke(ex);
-            try { _store.Delete(_id); } catch { }
         }
         finally
         {
+            ReleaseMarker();
             _tail = null;
-            if (exit.ExitCode <= -2) { _host = null; Set(RecorderState.NotArmed); }   // helper connection died
+            if (_host is { Connected: false }) Disarm();                // helper connection died
             else Set(RecorderState.Ready);
             _done?.TrySetResult(meta);
         }
@@ -264,21 +418,31 @@ public sealed class Recorder : IAsyncDisposable
     /// <summary>Environment report from where PresentMon runs (token, trace sessions, anti-cheat, PresentMon variants). Runs only when idle.</summary>
     public async Task<string> DiagnoseAsync(CancellationToken ct = default)
     {
-        if (State != RecorderState.Ready) throw new InvalidOperationException("Arm the recorder first (State: " + State + ").");
-        Set(RecorderState.Testing);
-        try { var r = await _host!.DiagnoseAsync(ct); Log?.Invoke("DIAGNOSTICS\n" + r); return r; }
-        finally { Set(RecorderState.Ready); }
+        if (!TryMove(RecorderState.Ready, RecorderState.Testing)) throw new InvalidOperationException("Arm the recorder first (State: " + State + ").");
+        try
+        {
+            await _standbyGate.WaitAsync(ct);
+            try { var r = await _host!.DiagnoseAsync(ct); Log?.Invoke("DIAGNOSTICS\n" + r); return r; }
+            finally { _standbyGate.Release(); }
+        }
+        finally { EndTest(); }
+    }
+
+    private void EndTest()
+    {
+        if (_host is { Connected: false }) Disarm(); else Set(RecorderState.Ready);
     }
 
     /// <summary>Records every process for 6 s and reports what it saw, with no game involved: proves ETW access and the PresentMon flags work.</summary>
     public async Task<string> SelfTestAsync(CancellationToken ct = default)
     {
-        if (State != RecorderState.Ready) throw new InvalidOperationException("Arm the recorder first (State: " + State + ").");
-        Set(RecorderState.Testing);
+        if (!TryMove(RecorderState.Ready, RecorderState.Testing)) throw new InvalidOperationException("Arm the recorder first (State: " + State + ").");
+        bool locked = false;
         try
         {
+            await _standbyGate.WaitAsync(ct); locked = true;
             var csv = Path.Combine(AppPaths.Captures, $"selftest-{DateTime.Now:yyyyMMdd-HHmmss}.csv");
-            var req = new CaptureRequest("gb_" + Guid.NewGuid().ToString("N")[..12], csv, Array.Empty<string>(), 6, AllProcesses: true);
+            var req = new CaptureRequest(EtwSessions.NewSessionName(), csv, Array.Empty<string>(), 6, AllProcesses: true);
             PresentMonArgs.Validate(req);
             Log?.Invoke("PresentMon " + string.Join(" ", PresentMonArgs.Build(req)));
             await _host!.StartAsync(req, ct);
@@ -291,14 +455,26 @@ public sealed class Recorder : IAsyncDisposable
             if (counts.Count == 0) return $"PresentMon ran (exit {exit.ExitCode}) but saw no frames. Header: {File.ReadLines(csv).FirstOrDefault()}";
             return "OK — PresentMon is working. Frames seen in 6 s: " + string.Join(", ", counts.Take(6).Select(c => $"{c.app} {c.frames}"));
         }
-        finally { Set(RecorderState.Ready); }
+        finally { if (locked) _standbyGate.Release(); EndTest(); }
+    }
+
+    private async Task FinishRecordingAsync(Task? starting)
+    {
+        if (starting is not null) await starting;
+        if (State is RecorderState.Recording or RecorderState.Saving) await StopAsync();
     }
 
     public async ValueTask DisposeAsync()
     {
+        Task? starting;
+        lock (_gate) { _disposed = true; starting = State == RecorderState.Starting ? _starting?.Task : null; }
+        _lifetime.Cancel();
+        try { await FinishRecordingAsync(starting).WaitAsync(ShutdownTimeout); }
+        catch (Exception ex) { Log?.Invoke("Closing before the recording was saved; it will be recovered at the next start. " + ex.Message); }
         _pollCts?.Cancel();
-        if (State == RecorderState.Recording) { try { await StopAsync(); } catch { } }
-        if (_host is not null) await _host.DisposeAsync();
-        _host = null;
+        var host = _host; _host = null;
+        if (host is null) return;
+        try { await host.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10)); }
+        catch (Exception ex) { Log?.Invoke("Closing the capture failed: " + ex.Message); }
     }
 }
