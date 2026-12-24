@@ -73,6 +73,7 @@ internal static class Screenshot
                 // settings: nothing of this PC's is read, downloaded or picked
                 SettingsData = data, Folders = new UserFolders(null, null, null, null, null, null), PickFile = () => null,
                 CatalogueHandler = new Offline(), RunningPrograms = () => Array.Empty<string>(),
+                Agents = () => new AgentConnector(AgentRoots.Empty(), new RealProcessRunner(), @"C:\Program Files\GameBench\GameBench.exe"),
             };
             var services = new AppServices(outside);
             await services.HardwareAsync;
@@ -174,6 +175,15 @@ internal static class Screenshot
                 home.PreviewPermission = PermissionState.CanRecord;
                 shell.Go(Page.Settings);
                 shell.Settings.AdvancedOpen = screen == "settings-advanced";
+                if (screen is "settings" or "settings-advanced" or "settings-check")
+                    shell.Settings.PreviewAgents(new[]
+                    {
+                        new AgentInfo(AgentId.ClaudeCode, "Claude Code", "", AgentState.Connected, "Restart Claude Code to pick up the change.", "Restart Claude Code to pick up the change.", true),
+                        new AgentInfo(AgentId.CodexCli, "Codex CLI", "", AgentState.NotConnected, null, "Restart Codex to pick up the change.", true),
+                        new AgentInfo(AgentId.GeminiCli, "Gemini CLI", "", AgentState.ConnectedOtherCopy, null, "Restart Gemini CLI to pick up the change.", false),
+                        new AgentInfo(AgentId.Cursor, "Cursor", "", AgentState.NotConnected, null, "Restart Cursor to pick up the change.", false),
+                        new AgentInfo(AgentId.ClaudeDesktop, "Claude Desktop", "", AgentState.Connected, "Quit Claude Desktop completely and open it again.", "Quit Claude Desktop completely and open it again.", false),
+                    });
                 if (screen == "settings-check")
                     shell.Settings.Show("Recording works. GameBench saw frames from apps on your screen. If something else is wrong, copy the report and paste it where you ask for help.",
                                         attention: false, report: "GameBench report");
@@ -204,7 +214,7 @@ internal static class Screenshot
                 return await Capture(card, ShareCard.Width, ShareCard.Height, scale);
             }
             // pages that scroll are drawn whole, so everything on them can be looked at
-            int tall = screen.StartsWith("compare") ? (screen == "compare-all" ? 2300 : 1900) : screen == "settings-advanced" ? 1000 : 0;
+            int tall = screen.StartsWith("compare") ? (screen == "compare-all" ? 2300 : 1900) : screen == "settings-advanced" ? 1320 : 0;
             var view = new ShellView { DataContext = shell, Width = width, Height = Math.Max(height, tall) };
             return await Capture(view, width, (int)view.Height, scale);
         }
