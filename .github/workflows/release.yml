@@ -80,9 +80,9 @@ jobs:
                   Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
           }
           if (-not $iscc) { throw 'Inno Setup 6 is not installed after the install step' }
-          $ver = (Get-Item -LiteralPath $iscc).VersionInfo.ProductVersion
-          Write-Host "ISCC $iscc  version $ver"
-          if ($ver -notmatch '^6\.') { throw "expected Inno Setup 6, found $ver" }
+          # ISCC.exe carries no version resource (it reads 0.0.0.0), so log the version Inno Setup registered for itself.
+          $entry = Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Inno Setup 6_is1', 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Inno Setup 6_is1' -ErrorAction SilentlyContinue | Select-Object -First 1
+          Write-Host "ISCC $iscc  Inno Setup $($entry.DisplayVersion)"
 
       # Unsigned unless GAMEBENCH_SIGN_PFX is set in this job's environment (see build/package.ps1). Not set here.
       - name: Package (publish, portable zip, installer, SHA256SUMS.txt)

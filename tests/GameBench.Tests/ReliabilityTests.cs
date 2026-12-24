@@ -387,9 +387,9 @@ public class StandbyRobustnessTests : IDisposable
     private readonly string _dir = Directory.CreateDirectory(Path.Combine(AppPaths.Captures, "test-" + Guid.NewGuid().ToString("N"))).FullName;
     public void Dispose() { try { Directory.Delete(_dir, true); } catch { } }
 
-    private sealed class FullDisk : StringWriter
+    private sealed class FullDisk(TaskCompletionSource tried) : StringWriter
     {
-        public override void WriteLine(string? value) => throw new IOException("There is not enough space on the disk.");
+        public override void WriteLine(string? value) { tried.TrySetResult(); throw new IOException("There is not enough space on the disk."); }
     }
 
     [Fact]
@@ -398,16 +398,23 @@ public class StandbyRobustnessTests : IDisposable
         var src = Path.Combine(_dir, "source.txt");
         Synth.WriteCsv(src, new[] { new Synth.Segment(2, 5.0, 8.0) }, app: "bf6.exe", pid: 7);
         int lines = File.ReadAllLines(src).Length;
-        Assert.DoesNotContain(' ', src);
-        var psi = new System.Diagnostics.ProcessStartInfo("cmd.exe",
-            $"/c ping -n 4 127.0.0.1 >nul & type {src} & ping -n 4 127.0.0.1 >nul & type {src} & ping -n 4 127.0.0.1 >nul") { CreateNoWindow = true };
+        // a stand-in PresentMon that prints when the test says so (a file appears), so nothing depends on how fast the machine is
+        var bat = Path.Combine(_dir, "source.cmd");
+        File.WriteAllText(bat, string.Join("\r\n", "@echo off", "cd /d \"%~dp0\"",
+            ":a", "if not exist go1 (ping -n 2 127.0.0.1 >nul & goto a)", "echo header",
+            ":b", "if not exist go2 (ping -n 2 127.0.0.1 >nul & goto b)", "type source.txt",
+            ":c", "if not exist go3 (ping -n 2 127.0.0.1 >nul & goto c)", ""));
+        void Go(int n) => File.WriteAllText(Path.Combine(_dir, "go" + n), "");
+        var psi = new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/d /c \"\"{bat}\"\"") { CreateNoWindow = true };
 
         var (s, err) = await StandbyStream.StartProcessAsync(psi, "gb_test_disk", CancellationToken.None);
         Assert.Null(err);
         using var stream = s!;
-        stream.OpenSegment = _ => new FullDisk();
+        var tried = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        stream.OpenSegment = _ => new FullDisk(tried);
         stream.BeginSegment(Path.Combine(_dir, "full.csv"));
-        await Task.Delay(2500);                                                   // first batch arrives and cannot be written
+        Go(1);
+        await tried.Task.WaitAsync(TimeSpan.FromSeconds(30));                      // the first line arrived and could not be written
         var ex = await Assert.ThrowsAsync<IOException>(() => stream.EndSegmentAsync());
         Assert.Contains("not enough space", ex.Message);
         Assert.True(stream.Alive);
@@ -415,9 +422,17 @@ public class StandbyRobustnessTests : IDisposable
         stream.OpenSegment = null;
         var csv = Path.Combine(_dir, "next.csv");
         stream.BeginSegment(csv);
-        await Task.Delay(3000);                                                   // second batch
-        Assert.Equal(lines, await stream.EndSegmentAsync());                      // its header line reads as a row here
-        Assert.True(File.ReadAllLines(csv).Length > 100);
+        Go(2);
+        int Written()
+        {
+            using var r = new StreamReader(new FileStream(csv, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+            int n = 0; while (r.ReadLine() is not null) n++;
+            return n;
+        }
+        for (int i = 0; i < 300 && Written() < lines + 1; i++) await Task.Delay(100);
+        Assert.Equal(lines, await stream.EndSegmentAsync());                      // everything after the remembered header
+        Assert.Equal(lines + 1, File.ReadAllLines(csv).Length);
+        Go(3);
     }
 
     [Fact]
