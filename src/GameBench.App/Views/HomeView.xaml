@@ -32,10 +32,6 @@
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="TextWrapping" Value="NoWrap"/>
             <Setter Property="Foreground" Value="{DynamicResource Text}"/>
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding LatestLimitTone}" Value="Cpu"><Setter Property="Foreground" Value="{DynamicResource Cpu}"/></DataTrigger>
-                <DataTrigger Binding="{Binding LatestLimitTone}" Value="Gpu"><Setter Property="Foreground" Value="{DynamicResource Gpu}"/></DataTrigger>
-            </Style.Triggers>
         </Style>
         <Style x:Key="Readout" TargetType="TextBlock" BasedOn="{StaticResource Figure}">
             <Setter Property="Foreground" Value="{DynamicResource Text}"/>
@@ -207,10 +203,10 @@
                 <!-- latest result and other games -->
                 <StackPanel Visibility="{Binding ShowResults, Converter={StaticResource BoolToVis}}">
                     <TextBlock Text="Latest result" Style="{StaticResource Section}" Margin="0,12,0,10"/>
-                    <Button Style="{StaticResource PanelButton}" Padding="20,16" AutomationProperties.Name="{Binding LatestAccessibleName}"
+                    <Button Style="{StaticResource PanelButton}" Padding="22,18" AutomationProperties.Name="{Binding LatestAccessibleName}"
                             Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=local:HomeView}}" CommandParameter="{Binding Latest}">
                         <StackPanel>
-                            <DockPanel Margin="0,0,0,10">
+                            <DockPanel Margin="0,0,0,14">
                                 <Border DockPanel.Dock="Right" Style="{StaticResource LimitPill}" Margin="12,0,0,0">
                                     <StackPanel Orientation="Horizontal">
                                         <local:LimitGlyph Kind="{Binding LatestLimitKind}" VerticalAlignment="Center" Margin="0,0,7,0"/>
@@ -218,24 +214,64 @@
                                     </StackPanel>
                                 </Border>
                                 <WrapPanel VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding LatestGameName}" Style="{StaticResource Strong}" FontSize="15.5" Margin="0,0,12,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding LatestGameName}" Style="{StaticResource Strong}" FontSize="16" Margin="0,0,12,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                                     <TextBlock Text="{Binding LatestWhen}" Style="{StaticResource Muted}" FontSize="12.5" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular"/>
                                 </WrapPanel>
                             </DockPanel>
 
-                            <local:PaceRuler Size="Large" Labels="Detailed" TrackBgKey="Surface" Margin="0,6,0,10" HorizontalAlignment="Stretch"
-                                             Low="{Binding LatestLowValue}" Average="{Binding LatestAvgValue}" Refresh="{Binding LatestRefreshValue}"
-                                             Max="{Binding HomeRulerMax}" BrushKey="{Binding LatestRulerBrush}"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" MinWidth="168"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,28,0">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                        <TextBlock Text="{Binding LatestAvgText}" Style="{StaticResource Readout}" FontSize="40" LineHeight="40"/>
+                                        <TextBlock Text="FPS avg" Style="{StaticResource Subtle}" FontSize="13" Margin="7,0,0,6" VerticalAlignment="Bottom" TextWrapping="NoWrap"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,3">
+                                        <TextBlock Text="{Binding LatestLowText}" Style="{StaticResource Readout}" FontSize="20" Foreground="{DynamicResource Text2}"/>
+                                        <TextBlock Text="1% low" Style="{StaticResource Subtle}" FontSize="12.5" Margin="6,0,0,2" VerticalAlignment="Bottom" TextWrapping="NoWrap"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding LatestStuttersCount}" FontSize="20" Foreground="{DynamicResource Text2}" Margin="0,0,6,0">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock" BasedOn="{StaticResource Readout}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding LatestStuttersCount}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <TextBlock Text="{Binding LatestStuttersUnit}" Style="{StaticResource Subtle}" FontSize="12.5" Margin="0,0,0,2" VerticalAlignment="Bottom" TextWrapping="NoWrap"/>
+                                    </StackPanel>
+                                </StackPanel>
 
-                            <DockPanel Margin="0,2,0,0">
-                                <TextBlock DockPanel.Dock="Right" Text="Open report ›" Style="{StaticResource Strong}" FontSize="13" Foreground="{DynamicResource AccentText}" Margin="14,0,0,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding LatestSmoothness}" Style="{StaticResource Muted}" FontSize="13" VerticalAlignment="Center"/>
-                            </DockPanel>
+                                <local:TraceLine Grid.Column="1" Height="120" VerticalAlignment="Center"
+                                                 Points="{Binding LatestTrace}" Refresh="{Binding LatestRefreshValue}"
+                                                 ShowBaseline="True" ShowRefreshLabel="True"
+                                                 Thickness="1.8" FillOpacity="0.10"/>
+                            </Grid>
                         </StackPanel>
                     </Button>
 
                     <StackPanel Visibility="{Binding HasOtherGames, Converter={StaticResource BoolToVis}}" Margin="0,24,0,0">
-                        <TextBlock Text="Your other games" Style="{StaticResource Section}" Margin="0,0,0,8" ToolTip="{Binding OtherGamesCaption}"/>
+                        <DockPanel Margin="0,0,0,8">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Grid Width="22" Height="10" VerticalAlignment="Center" Margin="0,0,6,0">
+                                    <Border Height="4" CornerRadius="2" Background="{DynamicResource Surface2}" VerticalAlignment="Center"/>
+                                    <Border Width="14" Height="4" CornerRadius="1" Background="{DynamicResource Text3}" Opacity="0.6" HorizontalAlignment="Left" Margin="2,0,0,0" VerticalAlignment="Center"/>
+                                    <Border Width="2.5" Height="9" CornerRadius="1" Background="{DynamicResource Text2}" HorizontalAlignment="Left" Margin="1,0,0,0" VerticalAlignment="Center"/>
+                                    <Ellipse Width="6" Height="6" Fill="{DynamicResource Text2}" HorizontalAlignment="Left" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                                </Grid>
+                                <TextBlock Text="1% low – avg" Style="{StaticResource Subtle}" FontSize="11.5" VerticalAlignment="Center" TextWrapping="NoWrap"/>
+                                <StackPanel Orientation="Horizontal" Margin="14,0,0,0" Visibility="{Binding HasOtherGamesRefreshLegend, Converter={StaticResource BoolToVis}}">
+                                    <Line X2="14" Stroke="{DynamicResource Text2}" StrokeThickness="1.4" StrokeDashArray="2 1.6" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <TextBlock Text="{Binding OtherGamesRefreshLegend}" Style="{StaticResource Subtle}" FontSize="11.5" VerticalAlignment="Center" TextWrapping="NoWrap" Typography.NumeralAlignment="Tabular"/>
+                                </StackPanel>
+                            </StackPanel>
+                            <TextBlock Text="Your other games" Style="{StaticResource Section}" ToolTip="{Binding OtherGamesCaption}"/>
+                        </DockPanel>
                         <Border Style="{StaticResource Hairline}">
                             <ItemsControl ItemsSource="{Binding OtherGames}" IsTabStop="False">
                                 <ItemsControl.ItemTemplate>
@@ -253,7 +289,7 @@
                                                     <TextBlock Text="{Binding Name}" Style="{StaticResource Strong}" FontSize="13.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                                                     <TextBlock Text="{Binding When}" Style="{StaticResource Subtle}" FontSize="11.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                                                 </StackPanel>
-                                                <local:PaceRuler Grid.Column="1" Size="Small" Labels="None" TrackBgKey="Bg" VerticalAlignment="Center" Margin="0,0,18,0"
+                                                <local:PaceRuler Grid.Column="1" TrackBgKey="Bg" VerticalAlignment="Center" Margin="0,0,18,0"
                                                                  Low="{Binding Low}" Average="{Binding Avg}" Refresh="{Binding Refresh}" Max="{Binding RulerMax}" BrushKey="{Binding BrushKey}"/>
                                                 <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,12,0">
                                                     <TextBlock Text="{Binding AvgText}" Style="{StaticResource Strong}" FontSize="13" TextWrapping="NoWrap" Typography.NumeralAlignment="Tabular"/>

@@ -12,10 +12,11 @@
             <Setter Property="Foreground" Value="{DynamicResource Text}"/>
             <Setter Property="FontSize" Value="24"/>
         </Style>
-        <Style x:Key="ToWord" TargetType="TextBlock" BasedOn="{StaticResource Subtle}">
+        <Style x:Key="ArrowMark" TargetType="TextBlock" BasedOn="{StaticResource Subtle}">
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="HorizontalAlignment" Value="Center"/>
-            <Setter Property="Margin" Value="8,0"/>
+            <Setter Property="Margin" Value="10,0"/>
+            <Setter Property="FontSize" Value="12.5"/>
         </Style>
         <Style x:Key="ShowAllLink" TargetType="Button" BasedOn="{StaticResource Ghost}">
             <Setter Property="Height" Value="24"/>
@@ -25,34 +26,58 @@
             <Setter Property="Foreground" Value="{DynamicResource AccentText}"/>
         </Style>
         <DataTemplate x:Key="StatLine">
-            <Border Style="{StaticResource Hairline}" Padding="0,5.5">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="1.4*"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="{Binding Name}" Style="{StaticResource Muted}" FontSize="13" Margin="0,0,12,0" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                    <TextBlock Grid.Column="1" Text="{Binding Before}" Style="{StaticResource Strong}" FontSize="13" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" TextAlignment="Right" MinWidth="44"/>
-                    <TextBlock Grid.Column="2" Text="to" Style="{StaticResource ToWord}"/>
-                    <TextBlock Grid.Column="3" Text="{Binding After}" Style="{StaticResource Strong}" FontSize="13" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" TextAlignment="Right" MinWidth="44"/>
-                </Grid>
+            <Border Style="{StaticResource Hairline}" Padding="0,7" AutomationProperties.Name="{Binding AccessibleName}">
+                <StackPanel>
+                    <TextBlock Text="{Binding Name}" Style="{StaticResource Muted}" FontSize="12.5" Margin="0,0,0,5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                    <Grid Margin="0,0,0,3">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="PcVal"/>
+                        </Grid.ColumnDefinitions>
+                        <local:Meter Value="{Binding BeforeShare}" BrushKey="ChartCompareA" Height="5" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Before}" Foreground="{DynamicResource Text2}" FontSize="12" VerticalAlignment="Center" Margin="12,0,0,0" Typography.NumeralAlignment="Tabular" TextAlignment="Right" TextWrapping="NoWrap"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="PcVal"/>
+                        </Grid.ColumnDefinitions>
+                        <local:Meter Value="{Binding AfterShare}" BrushKey="Accent" Height="5" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" Text="{Binding After}" Style="{StaticResource Strong}" FontSize="12" VerticalAlignment="Center" Margin="12,0,0,0" Typography.NumeralAlignment="Tabular" TextAlignment="Right" TextWrapping="NoWrap"/>
+                    </Grid>
+                </StackPanel>
             </Border>
         </DataTemplate>
         <DataTemplate x:Key="PcChangeLine">
             <Border Style="{StaticResource Hairline}" Padding="0,6">
                 <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="1.4*"/>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="CfgName"/>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="CfgBefore"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="CfgAfter"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding Name}" Style="{StaticResource Strong}" FontSize="13" MaxWidth="220" Margin="0,0,18,0" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                    <TextBlock Grid.Column="1" Text="{Binding A}" Style="{StaticResource Muted}" FontSize="13" MaxWidth="140" VerticalAlignment="Center" TextAlignment="Right" TextWrapping="Wrap"/>
+                    <TextBlock Grid.Column="2" Text="→" Style="{StaticResource ArrowMark}"/>
+                    <TextBlock Grid.Column="3" Text="{Binding B}" Style="{StaticResource Strong}" FontSize="13" MaxWidth="140" VerticalAlignment="Center" TextAlignment="Left" TextWrapping="Wrap"/>
+                </Grid>
+            </Border>
+        </DataTemplate>
+        <DataTemplate x:Key="NoteChangeLine">
+            <Border Style="{StaticResource Hairline}" Padding="0,6">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="{Binding Name}" Style="{StaticResource Strong}" FontSize="13" Margin="0,0,12,0" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                    <TextBlock Grid.Column="1" Text="{Binding A}" Style="{StaticResource Muted}" FontSize="13" VerticalAlignment="Center" TextAlignment="Right" TextWrapping="Wrap"/>
-                    <TextBlock Grid.Column="2" Text="to" Style="{StaticResource ToWord}"/>
-                    <TextBlock Grid.Column="3" Text="{Binding B}" Style="{StaticResource Strong}" FontSize="13" VerticalAlignment="Center" TextAlignment="Right" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding Name}" Style="{StaticResource Strong}" FontSize="13" Margin="0,0,18,0" VerticalAlignment="Top" TextWrapping="NoWrap"/>
+                    <TextBlock Grid.Column="1" Text="{Binding A}" Style="{StaticResource Muted}" FontSize="13" VerticalAlignment="Top" TextAlignment="Right" TextWrapping="Wrap"/>
+                    <TextBlock Grid.Column="2" Text="→" Style="{StaticResource ArrowMark}" VerticalAlignment="Top"/>
+                    <TextBlock Grid.Column="3" Text="{Binding B}" Style="{StaticResource Strong}" FontSize="13" VerticalAlignment="Top" TextAlignment="Left" TextWrapping="Wrap"/>
                 </Grid>
             </Border>
         </DataTemplate>
@@ -215,11 +240,11 @@
                             </Grid.RowDefinitions>
 
                             <!-- What changed -->
-                            <StackPanel x:Name="SettingsPanel" ToolTip="{Binding AsWrittenNote}">
+                            <StackPanel x:Name="SettingsPanel" Grid.IsSharedSizeScope="True">
                                 <DockPanel Margin="0,0,0,6">
                                     <Button DockPanel.Dock="Right" Style="{StaticResource ShowAllLink}" Content="{Binding ShowAllText}" Command="{Binding ShowAllCommand}"
                                             Visibility="{Binding HasMore, Converter={StaticResource BoolToVis}}"/>
-                                    <TextBlock Text="What changed" Style="{StaticResource Section}" VerticalAlignment="Center"/>
+                                    <TextBlock Text="What changed" Style="{StaticResource Section}" VerticalAlignment="Center" ToolTip="{Binding WhatChangedTip}"/>
                                 </DockPanel>
 
                                 <TextBlock Text="{Binding OutcomeText}" Style="{StaticResource Muted}" FontSize="13" Margin="0,0,0,6"
@@ -235,15 +260,16 @@
                                                     <Border Style="{StaticResource Hairline}" Padding="0,5.5">
                                                         <Grid>
                                                             <Grid.ColumnDefinitions>
-                                                                <ColumnDefinition Width="1.35*"/>
-                                                                <ColumnDefinition Width="*"/>
+                                                                <ColumnDefinition Width="Auto" SharedSizeGroup="CfgName"/>
+                                                                <ColumnDefinition Width="Auto" SharedSizeGroup="CfgBefore"/>
                                                                 <ColumnDefinition Width="Auto"/>
+                                                                <ColumnDefinition Width="Auto" SharedSizeGroup="CfgAfter"/>
                                                                 <ColumnDefinition Width="*"/>
                                                             </Grid.ColumnDefinitions>
-                                                            <TextBlock Text="{Binding Name}" Style="{StaticResource Muted}" FontSize="13" Margin="0,0,10,0" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                                                            <TextBlock Grid.Column="1" Text="{Binding Before}" Style="{StaticResource Strong}" FontSize="13" VerticalAlignment="Center" TextAlignment="Right" TextWrapping="Wrap"/>
-                                                            <TextBlock Grid.Column="2" Text="to" Style="{StaticResource ToWord}"/>
-                                                            <TextBlock Grid.Column="3" Text="{Binding After}" Style="{StaticResource Strong}" FontSize="13" VerticalAlignment="Center" TextAlignment="Right" TextWrapping="Wrap"/>
+                                                            <TextBlock Text="{Binding Name}" Style="{StaticResource Muted}" FontSize="13" MaxWidth="220" Margin="0,0,18,0" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                                            <TextBlock Grid.Column="1" Text="{Binding Before}" Style="{StaticResource Muted}" FontSize="13" MaxWidth="140" VerticalAlignment="Center" TextAlignment="Right" TextWrapping="Wrap"/>
+                                                            <TextBlock Grid.Column="2" Text="→" Style="{StaticResource ArrowMark}"/>
+                                                            <TextBlock Grid.Column="3" Text="{Binding After}" Style="{StaticResource Strong}" FontSize="13" MaxWidth="140" VerticalAlignment="Center" TextAlignment="Left" TextWrapping="Wrap"/>
                                                         </Grid>
                                                     </Border>
                                                 </StackPanel>
@@ -252,7 +278,6 @@
                                     </ItemsControl>
                                 </StackPanel>
 
-                                <TextBlock Text="{Binding HowFound}" Style="{StaticResource Subtle}" Margin="0,6,0,0" Visibility="{Binding HasHowFound, Converter={StaticResource BoolToVis}}"/>
                                 <ItemsControl ItemsSource="{Binding Notices}" IsTabStop="False" Margin="0,4,0,0">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
@@ -271,13 +296,21 @@
                                     <TextBlock Text="Your PC" Style="{StaticResource Strong}" FontSize="12.5" Margin="0,0,0,2"/>
                                     <ItemsControl ItemsSource="{Binding SystemChanges}" IsTabStop="False" ItemTemplate="{StaticResource PcChangeLine}"/>
                                 </StackPanel>
-                                <ItemsControl ItemsSource="{Binding Notes}" IsTabStop="False" ItemTemplate="{StaticResource PcChangeLine}" Margin="0,10,0,0"
+                                <ItemsControl ItemsSource="{Binding Notes}" IsTabStop="False" ItemTemplate="{StaticResource NoteChangeLine}" Margin="0,10,0,0"
                                               Visibility="{Binding HasNotes, Converter={StaticResource BoolToVis}}"/>
                             </StackPanel>
 
                             <!-- PC & stutters -->
-                            <StackPanel x:Name="PcPanel" Grid.Column="2" ToolTip="Averages. Memory counts every program, not only the game.">
-                                <TextBlock Text="PC &amp; stutters" Style="{StaticResource Section}" Margin="0,0,0,6"/>
+                            <StackPanel x:Name="PcPanel" Grid.Column="2" Grid.IsSharedSizeScope="True" ToolTip="Averages. Memory counts every program, not only the game.">
+                                <DockPanel Margin="0,0,0,6">
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Border Width="12" Height="5" CornerRadius="2.5" Background="{DynamicResource ChartCompareA}" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Before" Style="{StaticResource Legend}" FontSize="11.5" Margin="5,0,12,0"/>
+                                        <Border Width="12" Height="5" CornerRadius="2.5" Background="{DynamicResource Accent}" VerticalAlignment="Center"/>
+                                        <TextBlock Text="After" Style="{StaticResource Legend}" FontSize="11.5" Margin="5,0,0,0"/>
+                                    </StackPanel>
+                                    <TextBlock Text="PC &amp; stutters" Style="{StaticResource Section}" VerticalAlignment="Center"/>
+                                </DockPanel>
                                 <ItemsControl ItemsSource="{Binding PcAndStutters}" IsTabStop="False" ItemTemplate="{StaticResource StatLine}"/>
                             </StackPanel>
                         </Grid>

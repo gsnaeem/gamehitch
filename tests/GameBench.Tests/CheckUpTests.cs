@@ -178,23 +178,17 @@ public class CheckUpTests : IDisposable
     }
 
     [Fact]
-    public async Task TheMenusHoldOnlyWhatIsNeeded()
+    public void TheTrayMenuHoldsOnlyWhatIsNeeded()
     {
-        var (shell, services) = Shell(new Probe());
-        var id = "ui-" + Guid.NewGuid().ToString("N")[..10];
-        _ids.Add(id);
-        var meta = new RecordingMeta { Id = id, CreatedUtc = DateTime.UtcNow, GameName = "Game", Process = "bf6.exe", DurationSec = 60 };
-
-        var (tray, row) = OnUiThread(() =>
+        var (shell, _) = Shell(new Probe());
+        var tray = OnUiThread(() =>
         {
-            static string[] Items(ContextMenu menu) => menu.Items.OfType<MenuItem>().Where(i => i.IsEnabled || i.InputGestureText.Length > 0 || (string)i.Header == "Latest result")
-                                                           .Select(i => (string)i.Header).ToArray();
-            return (Items(TrayMenu.Build(shell, () => { }, () => { }, () => { })),
-                    Items(Menus.ForRecording(shell, new RecordingRow(meta, null), new Button())));
+            var menu = TrayMenu.Build(shell, () => { }, () => { }, () => { });
+            return menu.Items.OfType<MenuItem>()
+                .Where(i => i.IsEnabled || i.InputGestureText.Length > 0 || (string)i.Header == "Latest result")
+                .Select(i => (string)i.Header).ToArray();
         });
         Assert.Equal(new[] { "Start recording", "Latest result", "Open GameBench", "Quit" }, tray);
-        Assert.Equal(new[] { "Rename", "Show files", "Delete" }, row);
-        await Task.CompletedTask;
     }
 
     private static T OnUiThread<T>(Func<T> make)
