@@ -25,4 +25,12 @@ public partial class SettingsView : UserControl
     }
 
     private void HotkeyLostFocus(object sender, KeyboardFocusChangedEventArgs e) => Model?.CancelCapture();
+
+    // letting go of the volume slider, by mouse or key, plays the tone once
+    private void VolumeMouseUp(object sender, MouseButtonEventArgs e) => Model?.PlayVolumeTone();
+
+    private void VolumeKeyUp(object sender, KeyEventArgs e)
+    {
+        if (e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.PageUp or Key.PageDown or Key.Home or Key.End) Model?.PlayVolumeTone();
+    }
 }

@@ -36,9 +36,7 @@ public sealed record GameGroup(string Name, IReadOnlyList<RecordingRow> Rows, IR
     public RecordingRow Latest => Rows[0];
 }
 
-public enum ListFilter { All, Stutters, Gpu, Cpu }
-
-/// <summary>All saved recordings, grouped by game, with search and filters. Loading and analysing happen off the UI thread.</summary>
+/// <summary>All saved recordings, grouped by game, with search. Loading and analysing happen off the UI thread.</summary>
 public sealed class LibraryViewModel : Observable
 {
     private readonly AppServices _s;
@@ -68,17 +66,6 @@ public sealed class LibraryViewModel : Observable
 
     private string _search = "";
     public string Search { get => _search; set { if (Set(ref _search, value ?? "")) Regroup(); } }
-    private ListFilter _filter;
-    public ListFilter Filter
-    {
-        get => _filter;
-        set { if (Set(ref _filter, value)) { Regroup(); foreach (var n in new[] { nameof(IsAll), nameof(IsStutters), nameof(IsGpu), nameof(IsCpu) }) Raise(n); } }
-    }
-    public bool IsAll { get => Filter == ListFilter.All; set { if (value) Filter = ListFilter.All; } }
-    public bool IsStutters { get => Filter == ListFilter.Stutters; set { if (value) Filter = ListFilter.Stutters; } }
-    public bool IsGpu { get => Filter == ListFilter.Gpu; set { if (value) Filter = ListFilter.Gpu; } }
-    public bool IsCpu { get => Filter == ListFilter.Cpu; set { if (value) Filter = ListFilter.Cpu; } }
-
     /// <summary>For screenshots: the state of a library with nothing in it.</summary>
     internal void ShowEmpty() { _version++; Rows = Array.Empty<RecordingRow>(); Loaded = true; Regroup(); }
 
@@ -108,7 +95,7 @@ public sealed class LibraryViewModel : Observable
                 row.Facts = facts;
             }
             catch (Exception ex) { _s.Log($"Could not read “{row.Meta.DisplayName}”: {ex.Message}"); continue; }
-            if (Filter != ListFilter.All) Regroup(); else Changed?.Invoke();
+            Changed?.Invoke();
             measured = true;
         }
         if (measured && version == _version) Regroup();          // the trends use the same averages as the rows
@@ -127,14 +114,6 @@ public sealed class LibraryViewModel : Observable
 
     public bool Matches(RecordingRow r)
     {
-        bool filter = Filter switch
-        {
-            ListFilter.Stutters => r.Facts is { Stutters: > 0 },
-            ListFilter.Gpu => r.Facts is { Limit: LimiterKind.Gpu },
-            ListFilter.Cpu => r.Facts is { Limit: LimiterKind.Cpu },
-            _ => true,
-        };
-        if (!filter || Search.Trim().Length == 0) return filter;
         var text = $"{r.GameName} {r.Label} {r.Meta.Notes} {r.When} {r.Local:d MMMM yyyy}";
         return Search.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(word => text.Contains(word, StringComparison.OrdinalIgnoreCase));
     }

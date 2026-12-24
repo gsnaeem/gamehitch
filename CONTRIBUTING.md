@@ -70,7 +70,7 @@ Other checks:
    ```
 
    It writes the hardware, displays, the games it found, whether the hotkey can be registered, and the recordings it has.
-3. Also attach `session.log` from `%LOCALAPPDATA%\GameBench\logs\` (**Settings > Troubleshooting > Show log file**).
+3. Also attach `session.log` from `%LOCALAPPDATA%\GameBench\logs\` (press `Win+R` and paste that folder to open it).
 4. If recording fails with "exit code 6" or "access denied", also run `.\GameBench.exe --diagnose-capture diag.txt`
    from an **administrator** terminal and attach `diag.txt`.
 5. Describe what you did, what you expected, and what happened. Include your Windows version and graphics card.
