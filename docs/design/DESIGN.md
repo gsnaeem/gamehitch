@@ -76,7 +76,9 @@ Very little, on purpose: the progress bar while starting and saving is the only 
 - **Badge:** pill with icon/shape + text (good, warn, bad, GPU, CPU, neutral).
 - **Game tile:** neutral rounded square initial (replaced by game icon in production).
 - **Toggle switch:** `40x22px`; high-contrast thumb (`#101215` dark, `#FFFFFF` light) on `--accent`.
-- **Segmented control:** themes, chart alignment, overlay previews.
+- **Segmented control:** themes, overlay previews.
+- **Home:** hotkey headline and large keycaps (`Start now` appears only when the hotkey could not be registered), latest result card with the large pace ruler, limiter badge and smoothness sentence, then other games as rows with small pace rulers sharing one scale.
+- **Compare:** one page with no tabs. Before and After pickers (older is Before), verdict sentence and cautions, both runs' numbers beside real frame strips on the same time scale, frame rate over time in real minutes, what changed in the game (first 3 with `Show all`), and PC use and stutters.
 - **Disclosure (`Advanced`):** full-width hairline toggle with chevron.
 - **Settings:** one row per choice. Rarely changed choices sit under `Advanced`, closed to start with. The permission row
   appears only while permission is missing. One `Check what's wrong` button makes a test recording and a report, with
