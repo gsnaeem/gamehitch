@@ -54,8 +54,11 @@ public static class PcReadings
     }
 
     public static string Footnote(TelemetrySummary? t) =>
-        "Averages. Processor use is all cores together, so one busy core can still hold a game back." +
+        "Averages (system-wide memory). Processor use is across all cores; one busy core can still limit FPS." +
         (t?.BusiestCorePct is { } core ? $" Busiest core: {Percent(core.Avg)}." : "");
+
+    public static string BusiestCore(TelemetrySummary? t) =>
+        t?.BusiestCorePct is { } core ? Percent(core.Avg) : "";
 
     public static IReadOnlyList<PcReading> Readings(TelemetrySummary? t)
     {

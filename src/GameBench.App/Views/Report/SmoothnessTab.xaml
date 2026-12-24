@@ -30,18 +30,18 @@
                     </Grid.RowDefinitions>
 
                     <DockPanel>
-                        <DockPanel DockPanel.Dock="Top">
+                        <DockPanel DockPanel.Dock="Top" ToolTip="Drag across a chart to zoom">
                             <Button DockPanel.Dock="Right" Content="Show all" Height="28" Margin="10,0,0,0" Command="{Binding ShowAllCommand}"
                                     Visibility="{Binding IsZoomed, Converter={StaticResource BoolToVis}}"/>
-                            <TextBlock DockPanel.Dock="Right" Text="{Binding RangeText}" Style="{StaticResource Subtle}" VerticalAlignment="Center"/>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding RangeText}" Style="{StaticResource Subtle}" VerticalAlignment="Center"
+                                       Visibility="{Binding IsZoomed, Converter={StaticResource BoolToVis}}"/>
                             <TextBlock Text="Frame times" Style="{StaticResource Section}" VerticalAlignment="Center"/>
                         </DockPanel>
-                        <WrapPanel DockPanel.Dock="Top" Margin="0,4,0,4">
+                        <WrapPanel DockPanel.Dock="Top" Margin="0,4,0,4" ToolTip="Lower is better; a spike is a stutter.">
                             <Rectangle Width="14" Height="2.5" Fill="{DynamicResource Accent}" VerticalAlignment="Center"/>
                             <TextBlock Text="Typical" Style="{StaticResource Legend}"/>
                             <Rectangle Width="14" Height="1.5" Fill="{DynamicResource Warn}" VerticalAlignment="Center"/>
                             <TextBlock Text="Slowest" Style="{StaticResource Legend}"/>
-                            <TextBlock Text="Lower is better; a spike is a stutter." Style="{StaticResource Subtle}" VerticalAlignment="Center"/>
                         </WrapPanel>
                         <local:TimeChart MinHeight="130" MaxHeight="480" Data="{Binding FrameChart}" ZoomCommand="{Binding ZoomCommand}" StutterCommand="{Binding ChooseStutterCommand}"
                                          PointCommand="{Binding LookAtCommand}" AutomationProperties.Name="Frame times over time"
@@ -50,7 +50,7 @@
 
                     <StackPanel Grid.Row="1" Margin="0,10,0,0">
                         <DockPanel Margin="0,0,0,2">
-                            <TextBlock DockPanel.Dock="Right" Text="one block is one frame" Style="{StaticResource Subtle}" VerticalAlignment="Center"
+                            <TextBlock DockPanel.Dock="Right" Text="1 block = 1 frame" Style="{StaticResource Subtle}" VerticalAlignment="Center"
                                        Visibility="{Binding HasStrip, Converter={StaticResource BoolToVis}}"/>
                             <TextBlock Text="{Binding StripTitle}" Style="{StaticResource Section}"/>
                         </DockPanel>
@@ -60,7 +60,7 @@
                     </StackPanel>
 
                     <StackPanel x:Name="Spread" Grid.Row="3" Margin="0,8,0,0">
-                        <TextBlock Style="{StaticResource Body}" Margin="0,0,0,6"><Run Text="How long frames took" FontSize="14.5" FontWeight="SemiBold"/><Run Text="  whole measured time" FontSize="12" Foreground="{DynamicResource Text3}"/></TextBlock>
+                        <TextBlock Style="{StaticResource Body}" Margin="0,0,0,6"><Run Text="Frame times" FontSize="14.5" FontWeight="SemiBold"/><Run Text="  whole run" FontSize="12" Foreground="{DynamicResource Text3}"/></TextBlock>
                         <local:Histogram Height="104" Data="{Binding Distribution}" AutomationProperties.Name="How many frames took how long"/>
                     </StackPanel>
                 </Grid>
@@ -69,19 +69,18 @@
 
         <Border x:Name="Side" Grid.Column="1" Style="{StaticResource Card}" Margin="20,0,0,14" Padding="12,12">
             <DockPanel>
-                <TextBlock DockPanel.Dock="Top" Text="{Binding StutterTitle}" Style="{StaticResource Section}" Margin="0,0,0,8"/>
-                <Grid DockPanel.Dock="Top" Margin="12,0,12,4" Visibility="{Binding HasStutters, Converter={StaticResource BoolToVis}}">
+                <TextBlock DockPanel.Dock="Top" Text="{Binding StutterTitle}" Style="{StaticResource Section}" Margin="0,0,0,8"
+                           ToolTip="Select a stutter to inspect that moment. Percentages are around that moment, not a proven cause."/>
+                <Grid DockPanel.Dock="Top" Margin="12,0,12,4" Visibility="{Binding HasStutters, Converter={StaticResource BoolToVis}}"
+                      ToolTip="Percentages are around that moment, not a proven cause.">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="48"/><ColumnDefinition/><ColumnDefinition Width="1.3*"/><ColumnDefinition/></Grid.ColumnDefinitions>
                     <TextBlock Text="When" Style="{StaticResource Th}" TextAlignment="Left"/>
-                    <TextBlock Grid.Column="1" Text="Frame took" Style="{StaticResource Th}"/>
-                    <TextBlock Grid.Column="2" Text="Graphics card" Style="{StaticResource Th}"/>
-                    <TextBlock Grid.Column="3" Text="Processor" Style="{StaticResource Th}"/>
+                    <TextBlock Grid.Column="1" Text="Frame" Style="{StaticResource Th}"/>
+                    <TextBlock Grid.Column="2" Text="GPU" Style="{StaticResource Th}"/>
+                    <TextBlock Grid.Column="3" Text="CPU" Style="{StaticResource Th}"/>
                 </Grid>
-                <StackPanel DockPanel.Dock="Bottom" Visibility="{Binding HasStutters, Converter={StaticResource BoolToVis}}">
-                    <TextBlock Text="{Binding MomentText}" Style="{StaticResource Muted}" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"
-                               Visibility="{Binding MomentText.Length, Converter={StaticResource CountToVis}}"/>
-                    <TextBlock Text="Choose a stutter to show that moment. The percentages are how busy each part was around then; they do not prove its cause." Style="{StaticResource Subtle}" Margin="0,6,0,0"/>
-                </StackPanel>
+                <TextBlock DockPanel.Dock="Bottom" Text="{Binding MomentText}" Style="{StaticResource Muted}" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"
+                           Visibility="{Binding MomentText.Length, Converter={StaticResource CountToVis}}"/>
                 <ListBox x:Name="List" ItemsSource="{Binding Stutters}" SelectedItem="{Binding SelectedStutter, Mode=TwoWay}" ItemContainerStyle="{StaticResource StutterItem}"
                          Background="Transparent" BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" IsSynchronizedWithCurrentItem="False"
                          VirtualizingPanel.IsVirtualizing="True" MinHeight="90" AutomationProperties.Name="Stutters">

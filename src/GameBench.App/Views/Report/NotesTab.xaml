@@ -10,17 +10,15 @@
                 <TextBox Text="{Binding Notes, UpdateSourceTrigger=LostFocus}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="130" MaxHeight="240"
                          VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Notes" AutomationProperties.HelpText="What you changed before this recording"
                          VerticalContentAlignment="Top"/>
-                <TextBlock Text="What you changed before this recording, so you can tell them apart later." Style="{StaticResource Subtle}" Margin="0,6,0,0"/>
                 <StackPanel Visibility="{Binding HasOtherApps, Converter={StaticResource BoolToVis}}">
                     <TextBlock Text="App measured" Style="{StaticResource Section}" Margin="0,18,0,8"/>
                     <ComboBox ItemsSource="{Binding Apps}" SelectedItem="{Binding App}" AutomationProperties.Name="Which app to report on"/>
-                    <TextBlock Text="More than one app was drawing while GameBench recorded. Pick the one you meant." Style="{StaticResource Subtle}" Margin="0,6,0,0"/>
+                    <TextBlock Text="Multiple apps recorded. Pick one." Style="{StaticResource Subtle}" Margin="0,6,0,0"/>
                 </StackPanel>
             </StackPanel>
 
             <StackPanel Grid.Column="2">
-                <TextBlock Text="Trim" Style="{StaticResource Section}"/>
-                <TextBlock Text="Cut menus or loading screens off the ends. All numbers update." Style="{StaticResource Subtle}" Margin="0,2,0,10"/>
+                <TextBlock Text="Trim ends" Style="{StaticResource Section}" Margin="0,0,0,10" ToolTip="Cut menus or loading screens off the ends. Updates all numbers."/>
                 <local:RangeSlider Maximum="{Binding Total, Mode=OneWay}" From="{Binding From}" To="{Binding To}"/>
                 <DockPanel Margin="0,8,0,0">
                     <Button DockPanel.Dock="Right" Content="Reset" AutomationProperties.HelpText="Measure the whole recording" Command="{Binding ResetTrimCommand}"/>
