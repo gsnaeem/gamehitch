@@ -2,14 +2,6 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:GameBench.App">
-    <UserControl.Resources>
-        <Style x:Key="Legend" TargetType="TextBlock" BasedOn="{StaticResource Muted}">
-            <Setter Property="FontSize" Value="11.5"/>
-            <Setter Property="Margin" Value="5,0,10,0"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-        </Style>
-    </UserControl.Resources>
-
     <Grid>
         <StackPanel Margin="0,36,0,0" MaxWidth="520" HorizontalAlignment="Left" Visibility="{Binding NoHardware, Converter={StaticResource BoolToVis}}">
             <TextBlock Text="No hardware readings" Style="{StaticResource PageTitle}" FontSize="19"/>
@@ -20,48 +12,82 @@
 
         <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"
                       Visibility="{Binding HasHardware, Converter={StaticResource BoolToVis}}">
-            <local:FillViewport VerticalAlignment="Top" Viewport="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" MaxFill="880">
-                <Grid Margin="0,10,0,12">
-                    <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                    <ItemsControl ItemsSource="{Binding Hardware}" IsTabStop="False" Margin="-6">
-                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <local:FillViewport x:Name="Fill" VerticalAlignment="Top" Viewport="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" MaxFill="880">
+                <Grid Margin="0,8,0,12">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <ItemsControl ItemsSource="{Binding Hardware}" IsTabStop="False" VerticalAlignment="Stretch">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="1"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border Style="{StaticResource Card}" Margin="6" Padding="12,10" MaxHeight="420">
-                                    <DockPanel>
-                                        <TextBlock DockPanel.Dock="Top" Text="{Binding Title}" Style="{StaticResource Strong}" FontSize="13"/>
-                                        <WrapPanel DockPanel.Dock="Top" Margin="0,2,0,2">
-                                            <StackPanel Orientation="Horizontal" Visibility="{Binding GraphicsKey.Length, Converter={StaticResource CountToVis}}">
-                                                <local:LimitGlyph Kind="Gpu" VerticalAlignment="Center" Margin="0,0,4,0"/>
-                                                <Line X2="14" Stroke="{DynamicResource Gpu}" StrokeThickness="2" VerticalAlignment="Center"/>
-                                                <TextBlock Text="{Binding GraphicsKey}" Style="{StaticResource Legend}"/>
-                                            </StackPanel>
-                                            <StackPanel Orientation="Horizontal" Visibility="{Binding ProcessorKey.Length, Converter={StaticResource CountToVis}}">
-                                                <local:LimitGlyph Kind="Cpu" VerticalAlignment="Center" Margin="0,0,4,0"/>
-                                                <Line X2="14" Stroke="{DynamicResource Cpu}" StrokeThickness="2" StrokeDashArray="3 2" VerticalAlignment="Center"/>
-                                                <TextBlock Text="{Binding ProcessorKey}" Style="{StaticResource Legend}"/>
-                                            </StackPanel>
-                                            <TextBlock Text="{Binding Summary}" Style="{StaticResource Subtle}" FontSize="11.5" Typography.NumeralAlignment="Tabular"/>
-                                        </WrapPanel>
-                                        <local:TimeChart MinHeight="80" Data="{Binding Chart}" ZoomCommand="{Binding DataContext.ZoomCommand, RelativeSource={RelativeSource AncestorType=local:HardwareTab}}"
-                                                         AutomationProperties.Name="{Binding Description}"/>
-                                    </DockPanel>
+                                <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="0,3,0,2" MinHeight="56" MaxHeight="120"
+                                        ToolTip="{Binding Tip}">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsFirst}" Value="True">
+                                                    <Setter Property="BorderThickness" Value="0"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="190"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+
+                                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                            <TextBlock Text="{Binding Title}" Style="{StaticResource Muted}" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding Average}" Style="{StaticResource Figure}" FontSize="19" LineHeight="21" Foreground="{DynamicResource Text}" Margin="0,1,0,0"/>
+                                            <TextBlock Text="{Binding Detail}" Style="{StaticResource Subtle}" FontSize="11.5" Margin="0,-1,0,0"
+                                                       Typography.NumeralAlignment="Tabular" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                                       Visibility="{Binding Detail.Length, Converter={StaticResource CountToVis}}"/>
+                                        </StackPanel>
+
+                                        <local:TimeChart Grid.Column="1" Compact="True"
+                                                         Data="{Binding Chart}"
+                                                         ShowTimeAxis="{Binding IsLast}"
+                                                         ShowShadeLabels="{Binding IsFirst}"
+                                                         HoverTime="{Binding DataContext.HardwareHoverTime, RelativeSource={RelativeSource AncestorType=local:HardwareTab}, Mode=TwoWay}"
+                                                         ZoomCommand="{Binding DataContext.ZoomCommand, RelativeSource={RelativeSource AncestorType=local:HardwareTab}}"
+                                                         AutomationProperties.Name="{Binding Description}"
+                                                         AutomationProperties.HelpText="Drag to zoom all hardware rows. Hover to read values at the same time."/>
+                                    </Grid>
                                 </Border>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <StackPanel Grid.Row="1" Margin="0,8,0,0">
-                        <DockPanel>
-                            <Button DockPanel.Dock="Right" Content="Show all" Height="28" Margin="10,0,0,0" Command="{Binding ShowAllCommand}"
-                                    Visibility="{Binding IsZoomed, Converter={StaticResource BoolToVis}}"/>
-                            <TextBlock DockPanel.Dock="Right" Text="{Binding RangeText}" Style="{StaticResource Subtle}" VerticalAlignment="Center"
-                                       Visibility="{Binding IsZoomed, Converter={StaticResource BoolToVis}}"/>
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="{Binding UnreadNote}" Style="{StaticResource Muted}" FontSize="12" Visibility="{Binding UnreadNote.Length, Converter={StaticResource CountToVis}}"/>
-                                <TextBlock Text="No CPU temp/power" Style="{StaticResource Subtle}" ToolTip="Charts share one time range. Drag across a chart to zoom."/>
-                            </StackPanel>
-                        </DockPanel>
-                    </StackPanel>
+
+                    <DockPanel Grid.Row="1" Margin="0,6,0,0">
+                        <DockPanel.Style>
+                            <Style TargetType="DockPanel">
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding IsZoomed}" Value="False"/>
+                                            <Condition Binding="{Binding UnreadNote.Length}" Value="0"/>
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DockPanel.Style>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
+                                    Visibility="{Binding IsZoomed, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{Binding RangeText}" Style="{StaticResource Subtle}" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" Margin="0,0,10,0"/>
+                            <Button Content="Show all" Height="28" Padding="10,0" FontSize="12" Command="{Binding ShowAllCommand}"/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding UnreadNote}" Style="{StaticResource Subtle}" FontSize="12" VerticalAlignment="Center"
+                                   Visibility="{Binding UnreadNote.Length, Converter={StaticResource CountToVis}}"/>
+                    </DockPanel>
                 </Grid>
             </local:FillViewport>
         </ScrollViewer>
