@@ -43,6 +43,8 @@ Other checks:
 - **UI screens:** `dist\app\GameBench.exe --screenshot <folder>` renders the screens off-screen with made-up demo data.
   Options are `--screens`, `--theme`, `--size` and `--scale`; see [src/GameBench.App/Demo/Screenshot.cs](src/GameBench.App/Demo/Screenshot.cs).
   For UI work, follow [docs/design/DESIGN.md](docs/design/DESIGN.md).
+  AI agents also get the `frontend-design` skill in `.claude/skills/` (from
+  [anthropics/skills](https://github.com/anthropics/skills), Apache 2.0). Where the two differ, DESIGN.md wins.
 
 ## Things to keep true
 
