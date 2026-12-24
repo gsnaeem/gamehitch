@@ -1,8 +1,11 @@
 using System.Globalization;
 using System.IO;
 using GameBench.Core;
+using GameBench.Core.Settings;
 using GameBench.Platform.Config;
 using GameBench.Platform.Recording;
+using GameBench.Platform.SettingsCapture;
+using GameBench.Platform.Sys;
 
 namespace GameBench.App;
 
@@ -28,28 +31,55 @@ internal static class DemoData
         var today = DateTime.Today;
         Make(store, today.AddHours(21).AddMinutes(10), "Battlefield 6", "bf6.exe", 5150, "High preset, DLSS Balanced, ray tracing off",
              new[] { new Seg(8, 5.0, 2.4, Gap: 12), new Seg(190, 7.0, 7.9, 14, 58), new Seg(220, 8.3, 6.0, 17, 52), new Seg(170, 6.2, 7.8, 12, 66) },
-             Settings(("Preset", "High"), ("DLSS upscaling", "Balanced"), ("Shadows", "Medium"), ("Ray tracing", "Off")));
+             settings: Battlefield(today.AddHours(21).AddMinutes(10), "1", "2", "2", "1", "2", "0", "0", "1", "240", "67", "2", "1", "2", "1"), driver: "566.36");
         Make(store, today.AddHours(20).AddMinutes(15), "Battlefield 6", "bf6.exe", 4242, "Ultra preset, DLSS Quality, ray tracing on",
              new[] { new Seg(25, 5.5, 2.5, Gap: 10), new Seg(200, 10.8, 6.0, 45, 85), new Seg(180, 9.1, 7.2, 60, 70), new Seg(160, 11.2, 7.0, 40, 90) },
-             Settings(("Preset", "Ultra"), ("DLSS upscaling", "Quality"), ("Shadows", "High"), ("Ray tracing", "On")));
+             settings: Battlefield(today.AddHours(20).AddMinutes(15), "3", "4", "4", "3", "3", "1", "1", "0", "0", "100", "3", "0", "4", "0"), driver: "565.90");
         Make(store, today.AddDays(-1).AddHours(19), "Rocket League", "RocketLeague.exe", 3100, "",
-             new[] { new Seg(300, 3.2, 2.9, 120, 30, Cap: 1000.0 / 144) }, null);
+             new[] { new Seg(300, 3.2, 2.9, 120, 30, Cap: 1000.0 / 144) }, old: Labels(("Resolution", "2560x1440"), ("Frame rate limit", "144 FPS"), ("Render quality", "High")));
+        Make(store, today.AddDays(-6).AddHours(19), "Rocket League", "RocketLeague.exe", 3050, "",
+             new[] { new Seg(280, 3.6, 3.0, 90, 34) }, old: Labels(("Resolution", "2560x1440"), ("Frame rate limit", "250 FPS"), ("Render quality", "High Quality")));
         Make(store, today.AddDays(-2).AddHours(22), "PlanetSide 2", "PlanetSide2_x64.exe", 8800, "Big fight at the biolab",
-             new[] { new Seg(360, 6.0, 12.5, 9, 75) }, null);
+             new[] { new Seg(360, 6.0, 12.5, 9, 75) });
         Make(store, today.AddDays(-4).AddHours(18), "Cyberpunk 2077", "Cyberpunk2077.exe", 6400, "",
-             new[] { new Seg(280, 13.6, 7.4, 90, 40) }, null);
+             new[] { new Seg(280, 13.6, 7.4, 90, 40) }, settings: Cyberpunk(today.AddDays(-4)));
         Make(store, today.AddDays(-9).AddHours(17), "Cyberpunk 2077", "Cyberpunk2077.exe", 6100, "Before the driver update",
-             new[] { new Seg(250, 15.8, 7.6, 50, 55) }, null);
+             new[] { new Seg(250, 15.8, 7.6, 50, 55) }, settings: Cyberpunk(today.AddDays(-9)));
     }
 
-    private static SettingsSnapshot Settings(params (string Label, string Value)[] values)
+    private static SettingsSnapshot Labels(params (string Label, string Value)[] values)
     {
         var snap = new SettingsSnapshot { ProfileId = "demo", ProfileName = "Demo" };
         foreach (var (label, value) in values) snap.Labels[label] = value;
         return snap;
     }
 
-    private static void Make(RecordingStore store, DateTime when, string game, string exe, int pid, string notes, Seg[] segs, SettingsSnapshot? snap)
+    private static readonly string[] BattlefieldKeys =
+    {
+        "OverallGraphicsQuality", "TextureQuality", "ShadowQuality", "EffectsQuality", "MeshQuality", "ScreenSpaceReflections", "RaytracingAmbientOcclusion",
+        "FrameRateLimiterEnable", "FrameRateLimit", "ResolutionScale", "LightingQuality", "NVIDIAFrameGenerationEnabled", "VolumetricQuality", "NvidiaLowLatency",
+    };
+
+    private static GameSettingsSnapshot Battlefield(DateTime when, params string[] values)
+    {
+        var entries = BattlefieldKeys.Zip(values, (k, v) => new SettingEntry("", "GstRender." + k, v)).ToList();
+        foreach (var (k, v) in new[] { ("ResolutionWidth", "2560"), ("ResolutionHeight", "1440"), ("ResolutionHertz", "165"), ("Dx12Enabled", "1"), ("VSyncMode", "0"), ("TerrainQuality", "2") })
+            entries.Add(new SettingEntry("", "GstRender." + k, v));
+        return Snapshot("bf6", when, "{Documents}/Battlefield 6/settings/PROFSAVE_profile", SettingsFormat.KeyValues, "", entries);
+    }
+
+    private static GameSettingsSnapshot Cyberpunk(DateTime when) => Snapshot("cyberpunk", when, "{LocalAppData}/CD Projekt Red/Cyberpunk 2077/UserSettings.json",
+        SettingsFormat.Json, "", new() { new("graphics", "TextureQuality", "High"), new("graphics", "ShadowQuality", "Medium"), new("graphics", "DLSS", "Quality"), new("video", "VSync", "false") });
+
+    private static GameSettingsSnapshot Snapshot(string id, DateTime when, string label, SettingsFormat format, string engine, List<SettingEntry> entries) => new()
+    {
+        GameId = id, Method = DiscoveryMethod.KnownGameRule, CapturedUtc = when.ToUniversalTime(),
+        Files = new() { new SettingsFile { Label = label, Format = format, Engine = engine, Status = SettingsFileStatus.Read, ModifiedUtc = when.ToUniversalTime().AddHours(-1),
+                                           Hash = string.Join(",", entries.Select(e => e.Value)).GetHashCode().ToString("x8"), Entries = entries } },
+    };
+
+    private static void Make(RecordingStore store, DateTime when, string game, string exe, int pid, string notes, Seg[] segs,
+                             GameSettingsSnapshot? settings = null, SettingsSnapshot? old = null, string driver = "566.36")
     {
         var id = when.ToString("yyyyMMdd-HHmmss-000", CultureInfo.InvariantCulture);
         var rng = new Random(pid);
@@ -87,10 +117,12 @@ internal static class DemoData
         store.Save(new RecordingMeta
         {
             Id = id, CreatedUtc = when.ToUniversalTime(), GameId = "demo:" + game, GameName = game, Process = exe, Pid = pid, Swap = "0x1", DurationSec = total, Frames = frames,
-            RefreshHz = 165, Gpu = "NVIDIA GeForce RTX 3080 Ti", Cpu = "AMD Ryzen 7 5800X", Notes = notes, Settings = snap,
+            RefreshHz = 165, Gpu = "NVIDIA GeForce RTX 3080 Ti", Cpu = "AMD Ryzen 7 5800X", Notes = notes, Settings = old,
+            Machine = new MachineInfo { Width = 2560, Height = 1440, CurrentHz = 165, Driver = driver, GameMode = true, GpuScheduling = true },
             Title = $"{game} · {when:MMM d, HH:mm}",
             AvgFps = 1000 * times.Count / times.Sum(), P1Fps = 1000 / times[(int)(times.Count * 0.99)],
             Processes = new() { new ProcessInfo { Name = exe, Pid = pid, Swap = "0x1", Frames = frames, DurationSec = total }, new ProcessInfo { Name = "discord.exe", Pid = 777, Swap = "0x9", Frames = 3000, DurationSec = 50 } },
         });
+        if (settings is not null) new CapturedSettings(exe, settings, settings, null, SettingsDigest.Digest(settings, null)).Write(Path.Combine(store.Root, id));
     }
 }

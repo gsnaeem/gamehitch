@@ -45,9 +45,11 @@ Other checks:
 - GameBench's own code must not inject into, hook or write to a game process or its files. The notice shown over a game
   stays an ordinary window that ignores the mouse and never takes focus. Reading a
   game's settings files is allowed when it is read-only.
-- Do not add usage tracking or uploads. The README says recordings never leave the PC. Open an issue before adding any
+- Do not add usage tracking or uploads. The README says recordings never leave the PC. The only
+  network call is the weekly download of the public settings-location list, which the user can turn off. Open an issue before adding any
   other network call.
 - Do not add a driver.
+- Do not commit or bundle the downloaded settings-location list. Its data has its own licence.
 - Do not commit recordings, `dist\`, or anything from `%LOCALAPPDATA%\GameBench`.
 
 ## Reporting a bug

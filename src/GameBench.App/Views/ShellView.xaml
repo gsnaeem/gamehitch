@@ -108,6 +108,11 @@
             </Border>
         </Grid>
 
+        <!-- find my settings -->
+        <Grid Background="{DynamicResource Scrim}" Visibility="{Binding Find.IsOpen, Converter={StaticResource BoolToVis}}">
+            <local:FindView/>
+        </Grid>
+
         <Border VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,20" CornerRadius="17" Padding="16,8" Background="{DynamicResource BtnPriBg}"
                 Visibility="{Binding HasToast, Converter={StaticResource BoolToVis}}">
             <TextBlock Text="{Binding Toast}" Foreground="{DynamicResource BtnPriFg}" FontWeight="SemiBold" FontSize="13" AutomationProperties.LiveSetting="Assertive"/>

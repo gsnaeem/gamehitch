@@ -101,19 +101,7 @@ public static class Sharing
         return clean.Length > 0 ? clean : "recording";
     }
 
-    /// <summary>The Markdown report, with one line telling an assistant what to do with it.</summary>
-    public static string ForAi(Analysed a, Platform.Sys.HardwareInfo? hw)
-    {
-        var m = a.Meta;
-        var summary = RecordingSummary.Build(new SummaryContext
-        {
-            Id = m.Id, StartedUtc = m.CreatedUtc, Game = m.GameName.Length > 0 ? m.GameName : null, Process = m.Process,
-            System = new SystemSummary(Gpu: m.Gpu.Length > 0 ? m.Gpu : hw?.Gpu.Name, Cpu: m.Cpu.Length > 0 ? m.Cpu : hw?.Cpu,
-                                       RamGb: hw?.RamGb is > 0 ? Math.Round(hw.RamGb) : null,
-                                       Resolution: hw is null ? null : $"{hw.Display.Width}x{hw.Display.Height}", Hz: a.RefreshHz > 0 ? (int)Math.Round(a.RefreshHz) : null),
-            Settings = m.Settings?.Labels,
-        }, a.Analysis);
-        var pc = string.Join(", ", new[] { summary.System.Gpu, summary.System.Cpu, summary.System.Resolution, summary.System.Hz is int hz ? $"{hz} Hz" : null }.Where(x => x is not null));
-        return AiInstruction + "\n\n" + (pc.Length > 0 ? $"PC: {pc}\n\n" : "") + ReportBuilder.Markdown(summary);
-    }
+    /// <summary>The same content as report.md, with one line telling an assistant what to do with it.</summary>
+    public static string ForAi(RecordingStore store, string id, Action<string> log) =>
+        AiInstruction + "\n\n" + ReportBuilder.Markdown(RecordingFiles.Summarize(store, id, log));
 }

@@ -42,7 +42,17 @@ public sealed record SummaryContext
     public double? FrameLimitFps { get; init; }
     /// <summary>Readings taken while recording (telemetry.csv); null or empty when there are none.</summary>
     public IReadOnlyList<TelemetrySample>? Telemetry { get; init; }
+    /// <summary>What differs from the previous recording of the same game; null when there is none.</summary>
+    public ChangesSummary? Changes { get; init; }
 }
+
+/// <param name="AsWritten">The values are exactly what the game's file says, without a documented meaning.</param>
+public sealed record SettingChangeSummary(string Name, string? Before, string? After, bool AsWritten);
+public sealed record SystemChangeSummary(string Name, string Before, string After);
+/// <param name="Found">How the settings files were located; null when none were.</param>
+/// <param name="More">Changed settings left out to keep the file small.</param>
+public sealed record ChangesSummary(string PreviousStartedUtc, string Outcome, string? Found, IReadOnlyList<SettingChangeSummary> Settings,
+    IReadOnlyList<SystemChangeSummary> System, IReadOnlyList<string> Notices, int More = 0);
 
 public sealed record RangeSummary(double From, double To);
 public sealed record ExcludedSummary(double From, double To, string Reason);
@@ -82,6 +92,7 @@ public sealed record RecordingSummary
     public required HitchesSummary Hitches { get; init; }
     public SettingsSourceSummary? SettingsSource { get; init; }
     public TelemetrySummary? Telemetry { get; init; }
+    public ChangesSummary? ChangedSincePrevious { get; init; }
     public required IReadOnlyList<string> Missing { get; init; }
 
     private static readonly JsonSerializerOptions Json = new()
@@ -151,6 +162,7 @@ public sealed record RecordingSummary
             FrameMs = new(R(a.MedianMs), R(s.P99Ms), R(a.Frames.Max(f => f.FrameMs))),
             SettingsSource = c.SettingsSource is null ? null : c.SettingsSource with { File = Clip(c.SettingsSource.File)! },
             Telemetry = telemetry,
+            ChangedSincePrevious = c.Changes is null ? null : Clean(c.Changes),
             Limiter = new(l.Verdict.ToString().ToLowerInvariant(), confidence.ToString().ToLowerInvariant(),
                 Pct(l.GpuBusy), Pct(l.GpuWait), R(l.CpuBusy * 100),
                 new(R(l.Shares.Gpu * 100), R(l.Shares.Cpu * 100), R(l.Shares.Capped * 100), R(l.Shares.Unclear * 100))),
@@ -167,6 +179,15 @@ public sealed record RecordingSummary
 
     public string ToJson() => JsonSerializer.Serialize(this, Json);
 
+    private const int MaxChanges = 30;
+
+    private static ChangesSummary Clean(ChangesSummary c) => c with
+    {
+        Settings = c.Settings.Take(MaxChanges).Select(x => x with { Name = Clip(x.Name)!, Before = Clip(x.Before), After = Clip(x.After) }).ToList(),
+        System = c.System.Select(x => x with { Name = Clip(x.Name)!, Before = Clip(x.Before)!, After = Clip(x.After)! }).ToList(),
+        More = c.More + Math.Max(0, c.Settings.Count - MaxChanges),
+    };
+
     /// <summary>Keeps the file within <see cref="MaxBytes"/>: settings go first, then excluded ranges, then hitches. Says so in missing[].</summary>
     private static RecordingSummary Fit(RecordingSummary s)
     {
@@ -178,6 +199,11 @@ public sealed record RecordingSummary
             {
                 Note("some settings (left out to keep the file small)");
                 s = s with { Settings = new SortedDictionary<string, string>(set.Take(set.Count * 3 / 4).ToDictionary(k => k.Key, k => k.Value), StringComparer.Ordinal) };
+            }
+            else if (s.ChangedSincePrevious is { Settings.Count: > 0 } changed)
+            {
+                int keep = changed.Settings.Count * 3 / 4;
+                s = s with { ChangedSincePrevious = changed with { Settings = changed.Settings.Take(keep).ToList(), More = changed.More + changed.Settings.Count - keep } };
             }
             else if (s.Telemetry is { Background.Count: > 1 } tel)
             {

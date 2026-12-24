@@ -21,14 +21,30 @@ public partial class ShellView : UserControl
         };
         DataContextChanged += (_, e) =>
         {
-            if (e.OldValue is ShellViewModel old) old.PropertyChanged -= OnShell;
-            if (e.NewValue is ShellViewModel shell) shell.PropertyChanged += OnShell;
+            if (e.OldValue is ShellViewModel old) { old.PropertyChanged -= OnShell; old.Find.PropertyChanged -= OnFind; }
+            if (e.NewValue is ShellViewModel shell) { shell.PropertyChanged += OnShell; shell.Find.PropertyChanged += OnFind; }
         };
         PreviewKeyDown += (_, e) =>
         {
-            if (e.Key != Key.Escape || DataContext is not ShellViewModel { HasDialog: true } shell) return;
-            shell.Answer(0); e.Handled = true;
+            if (e.Key != Key.Escape || DataContext is not ShellViewModel shell) return;
+            if (shell.HasDialog) shell.Answer(0);
+            else if (shell.Find.IsOpen) shell.Find.Close();
+            else return;
+            e.Handled = true;
         };
+    }
+
+    private bool _finding;
+    private IInputElement? _behindFind;
+
+    // the page behind "Find my settings" is out of reach too; focus returns where it was
+    private void OnFind(object? sender, PropertyChangedEventArgs e)
+    {
+        if (DataContext is not ShellViewModel shell || shell.Find.IsOpen == _finding) return;
+        _finding = shell.Find.IsOpen;
+        if (_finding) _behindFind = Keyboard.FocusedElement;
+        Main.IsEnabled = !_finding && !shell.HasDialog;
+        if (!_finding) Dispatcher.BeginInvoke(DispatcherPriority.Input, () => _behindFind?.Focus());
     }
 
     private void OnShell(object? sender, PropertyChangedEventArgs e)
@@ -37,7 +53,7 @@ public partial class ShellView : UserControl
         if (e.PropertyName == nameof(ShellViewModel.Dialog))
         {
             // behind a question nothing can be reached by keyboard; focus returns where it was afterwards
-            Main.IsEnabled = !shell.HasDialog;
+            Main.IsEnabled = !shell.HasDialog && !shell.Find.IsOpen;
             if (shell.HasDialog)
             {
                 _before = Keyboard.FocusedElement;
