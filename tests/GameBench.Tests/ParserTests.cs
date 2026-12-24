@@ -1,3 +1,4 @@
+using System.Reflection;
 using GameBench.Core;
 using GameBench.Platform.Config;
 using GameBench.Platform.Discovery;
@@ -8,12 +9,11 @@ namespace GameBench.Tests;
 
 internal static class TestEnv
 {
-    public static string RepoRoot()
-    {
-        var d = new DirectoryInfo(AppContext.BaseDirectory);
-        while (d is not null && !File.Exists(Path.Combine(d.FullName, "GameBench.sln")) && !File.Exists(Path.Combine(d.FullName, "GameBench.slnx"))) d = d.Parent;
-        return d?.FullName ?? throw new InvalidOperationException("repo root not found");
-    }
+    /// <summary>The repo root is recorded at build time (GameBench.Tests.csproj), so it does not depend on where the test output lands.</summary>
+    public static string RepoRoot() =>
+        Assembly.GetExecutingAssembly().GetCustomAttributes<AssemblyMetadataAttribute>()
+            .FirstOrDefault(a => a.Key == "GameBenchRepoRoot")?.Value
+        ?? throw new InvalidOperationException("GameBenchRepoRoot is missing from the test assembly (see GameBench.Tests.csproj)");
 
     public static string ProfilesDir => Path.Combine(RepoRoot(), "profiles");
     public static GameProfile Profile(string id) => GameProfile.Load(Path.Combine(ProfilesDir, id + ".json"));
