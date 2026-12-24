@@ -121,7 +121,15 @@
                     </DockPanel>
                 </Border>
 
-                <!-- An "AI agents" row (copy the setup for an agent) goes here once the MCP server ships. -->
+                <Border Style="{StaticResource Row}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Copy setup" Command="{Binding CopyAgentSetupCommand}" VerticalAlignment="Center" AutomationProperties.Name="Copy the AI agent setup"/>
+                        <StackPanel Style="{StaticResource Words}">
+                            <TextBlock Text="AI agents" Style="{StaticResource Strong}"/>
+                            <TextBlock Text="Lets an AI app read and compare your recordings, never change them. What it reads goes to that app." Style="{StaticResource Hint}"/>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
 
                 <Border Style="{StaticResource Row}">
                     <StackPanel VerticalAlignment="Center">

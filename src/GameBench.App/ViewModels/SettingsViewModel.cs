@@ -21,6 +21,7 @@ public sealed class SettingsViewModel : Observable
         CheckCommand = new RelayCommand(CheckAsync, () => !Checking);
         CopyReportCommand = new RelayCommand(CopyReport);
         home.StateChanged += () => { Raise(nameof(PermissionText)); Raise(nameof(NeedsPermission)); Raise(nameof(CanPrepare)); Raise(nameof(CanStopAsking)); };
+        CopyAgentSetupCommand = new RelayCommand(CopyAgentSetup);
     }
 
     public event Action<string>? Toast;
@@ -44,6 +45,23 @@ public sealed class SettingsViewModel : Observable
     public ICommand OpenDataCommand { get; }
     public ICommand CheckCommand { get; }
     public ICommand CopyReportCommand { get; }
+    public ICommand CopyAgentSetupCommand { get; }
+
+    // ---- AI agents ------------------------------------------------------------------------------------------------------
+    /// <summary>What an MCP client needs to start the server, with this copy's real path.</summary>
+    public static string AgentSetup(string exe) => System.Text.Json.JsonSerializer.Serialize(
+        new { mcpServers = new { gamebench = new { command = exe, args = new[] { McpHost.Argument } } } },
+        new System.Text.Json.JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+
+    private void CopyAgentSetup()
+    {
+        try
+        {
+            Clipboard.SetText(AgentSetup(Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "GameBench.exe")));
+            Toast?.Invoke("Setup copied. Paste it into your AI app's MCP settings.");
+        }
+        catch (Exception ex) { _s.Log("Copying the setup failed: " + ex.Message); Toast?.Invoke("Windows didn't allow copying. Try again."); }
+    }
     public ICommand PrepareCommand => _home.PrepareCommand;
     public ICommand StopAskingCommand => _home.StopAskingCommand;
 

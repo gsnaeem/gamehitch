@@ -4,7 +4,8 @@
 #   pwsh -File build\installer\smoke-test.ps1 -SetupExe dist\GameBench-Setup-0.1.0.exe -Version 0.1.0
 #
 # Steps: silent install -> files, shortcut, Apps & features entry, autostart value, group membership, ACL (ordinary
-# users cannot write to the install folder) -> --selfcheck from a clean environment -> upgrade over itself (user data
+# users cannot write to the install folder) -> --selfcheck from a clean environment -> the MCP server (--mcp) starts,
+# lists its tools and exits -> upgrade over itself while an AI app keeps that server running (user data
 # and membership survive) -> silent uninstall (program gone, user data kept, every registration removed).
 param(
     [Parameter(Mandatory)][string]$SetupExe,
@@ -18,6 +19,8 @@ if ($env:GITHUB_ACTIONS -ne 'true') { throw 'This test installs, uninstalls and 
 $SetupExe = (Resolve-Path -LiteralPath $SetupExe).Path
 $work = Join-Path ([IO.Path]::GetTempPath()) ('gb-smoke-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Force $work | Out-Null
+$mcpCheck = Join-Path (Split-Path $PSScriptRoot -Parent) 'mcp-check.ps1'
+$agent = $null
 $failed = 0
 $total = 0
 
@@ -106,16 +109,24 @@ try {
     Check 'self-check finds PresentMon beside the exe' ($text -match 'PresentMon .*exists=True')
     Check 'self-check loads the profiles' ($text -match 'Profiles loaded: .*rocket-league')
 
-    # ---- 3. upgrade over itself -------------------------------------------------------------------------------------
+    # ---- 3. the MCP server of the installed copy --------------------------------------------------------------------
+    Write-Host '== MCP server'
+    $mcpError = ''
+    try { & $mcpCheck -Exe (Join-Path $InstallDir 'GameBench.exe') } catch { $mcpError = $_.Exception.Message }
+    Check '--mcp starts, lists its tools and exits cleanly' (-not $mcpError) $mcpError
+    if (-not $mcpError) { $agent = & $mcpCheck -Exe (Join-Path $InstallDir 'GameBench.exe') -KeepRunning }
+
+    # ---- 4. upgrade over itself -------------------------------------------------------------------------------------
     Write-Host '== upgrade over itself'
     $rc = Invoke-Installer @()
     Check 'upgrade exits 0' ($rc -eq 0) "code $rc"
+    Check 'upgrade closes a running MCP server' ($agent -and $agent.WaitForExit(10000))
     Check 'upgrade keeps the exe' (Test-Path (Join-Path $InstallDir 'GameBench.exe'))
     Check 'upgrade keeps user data' ((Test-Path $sentinel) -and ((Get-Content $sentinel -Raw).Trim() -eq 'keep me'))
     Check 'upgrade keeps the group membership' (Test-InPerfLogUsers)
     Check 'upgrade keeps the autostart value' ((Get-ItemProperty -Path $runValue -Name GameBench -ErrorAction SilentlyContinue).GameBench -eq $expectedRun)
 
-    # ---- 4. silent uninstall -----------------------------------------------------------------------------------------
+    # ---- 5. silent uninstall -----------------------------------------------------------------------------------------
     Write-Host '== uninstall'
     $unins = Get-ChildItem -LiteralPath $InstallDir -Filter 'unins*.exe' | Select-Object -First 1
     Check 'uninstaller present' ($null -ne $unins)
@@ -139,6 +150,7 @@ catch {
     Write-Host "FAIL  unexpected error: $($_.Exception.Message)"
 }
 finally {
+    if ($agent -and -not $agent.HasExited) { $agent.Kill() }
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath (Join-Path $env:LOCALAPPDATA 'GameBench') -Recurse -Force -ErrorAction SilentlyContinue   # runner only
 }
