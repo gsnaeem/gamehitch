@@ -191,7 +191,31 @@
                                 </StackPanel>
                                 <TextBlock Text="FPS over time" Style="{StaticResource Section}"/>
                             </DockPanel>
-                            <local:TimeChart Height="218" Data="{Binding FpsChart}" AutomationProperties.Name="{Binding ChartSummary}"/>
+                            <local:TimeChart Height="194" Data="{Binding FpsChart}" AutomationProperties.Name="{Binding ChartSummary}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- the PC while that happened -->
+                    <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="0,10,0,10"
+                            Visibility="{Binding HasPcUse, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,6">
+                                <TextBlock DockPanel.Dock="Right" Text="Memory counts every program, not only the game." Style="{StaticResource Subtle}" FontSize="11.5" VerticalAlignment="Center"/>
+                                <TextBlock Text="Your PC during the recording" Style="{StaticResource Section}"/>
+                            </DockPanel>
+                            <ItemsControl ItemsSource="{Binding PcUse}" IsTabStop="False">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4" Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Background="Transparent" Margin="0,0,14,0" ToolTip="{Binding Tip}" AutomationProperties.HelpText="{Binding Tip}">
+                                            <TextBlock Text="{Binding Name}" Style="{StaticResource Strong}" FontSize="13"/>
+                                            <TextBlock Text="{Binding Value}" Style="{StaticResource Figure}" Foreground="{DynamicResource Text}" FontSize="22"/>
+                                            <TextBlock Text="{Binding Highest}" Style="{StaticResource Subtle}" FontSize="11.5" Typography.NumeralAlignment="Tabular"/>
+                                            <TextBlock Text="{Binding Note}" Style="{StaticResource Subtle}" FontSize="11.5" Visibility="{Binding Note.Length, Converter={StaticResource CountToVis}}"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                         </StackPanel>
                     </Border>
 
@@ -210,6 +234,46 @@
                     <ToggleButton x:Name="DetailsToggle" Style="{StaticResource Disclosure}" Content="Details" IsChecked="{Binding DetailsOpen}"
                                   Tag="Frame times, distribution, stutters, trimming, game settings, notes, raw data"/>
                     <StackPanel Visibility="{Binding DetailsOpen, Converter={StaticResource BoolToVis}}">
+                        <StackPanel Visibility="{Binding HasUseChart, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="Hardware over time" Style="{StaticResource Section}" Margin="0,22,0,2"/>
+                            <TextBlock Text="How busy the graphics card and processor were, as Windows and the driver report it." Style="{StaticResource Subtle}"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,6,0,6">
+                                <StackPanel Orientation="Horizontal" Visibility="{Binding HasGraphicsLine, Converter={StaticResource BoolToVis}}">
+                                    <local:LimitGlyph Kind="Gpu" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <Line X2="16" Stroke="{DynamicResource Gpu}" StrokeThickness="2" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Graphics card" Style="{StaticResource Legend}"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Visibility="{Binding HasProcessorLine, Converter={StaticResource BoolToVis}}">
+                                    <local:LimitGlyph Kind="Cpu" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <Line X2="16" Stroke="{DynamicResource Cpu}" StrokeThickness="2" StrokeDashArray="3 2" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Processor" Style="{StaticResource Legend}"/>
+                                </StackPanel>
+                            </StackPanel>
+                            <local:TimeChart Height="150" Data="{Binding UseChart}" AutomationProperties.Name="{Binding UseChartSummary}"/>
+                        </StackPanel>
+                        <StackPanel Visibility="{Binding HasGraphicsFigures, Converter={StaticResource BoolToVis}}" Width="620" HorizontalAlignment="Left" Margin="0,14,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="110"/><ColumnDefinition Width="110"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Graphics card" Style="{StaticResource Th}"/>
+                                <TextBlock Grid.Column="1" Text="Average" Style="{StaticResource Th}" TextAlignment="Right"/>
+                                <TextBlock Grid.Column="2" Text="Highest" Style="{StaticResource Th}" TextAlignment="Right"/>
+                            </Grid>
+                            <ItemsControl ItemsSource="{Binding GraphicsFigures}" IsTabStop="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{StaticResource Hairline}" Padding="0,6">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="110"/><ColumnDefinition Width="110"/></Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Name}" Style="{StaticResource Td}" Foreground="{DynamicResource Text2}"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding Average}" Style="{StaticResource TdRight}" FontWeight="SemiBold"/>
+                                                <TextBlock Grid.Column="2" Text="{Binding Highest}" Style="{StaticResource TdRight}"/>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+
                         <DockPanel Margin="0,22,0,8">
                             <ComboBox DockPanel.Dock="Right" Width="140" ItemsSource="{Binding ZoomChoices}" SelectedItem="{Binding Zoom}" AutomationProperties.Name="Zoom"/>
                             <StackPanel>

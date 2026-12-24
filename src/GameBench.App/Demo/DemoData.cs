@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using GameBench.Core;
 using GameBench.Core.Settings;
+using GameBench.Core.Summary;
 using GameBench.Platform.Config;
 using GameBench.Platform.Recording;
 using GameBench.Platform.SettingsCapture;
@@ -38,13 +39,40 @@ internal static class DemoData
         Make(store, today.AddDays(-1).AddHours(19), "Rocket League", "RocketLeague.exe", 3100, "",
              new[] { new Seg(300, 3.2, 2.9, 120, 30, Cap: 1000.0 / 144) }, old: Labels(("Resolution", "2560x1440"), ("Frame rate limit", "144 FPS"), ("Render quality", "High")));
         Make(store, today.AddDays(-6).AddHours(19), "Rocket League", "RocketLeague.exe", 3050, "",
-             new[] { new Seg(280, 3.6, 3.0, 90, 34) }, old: Labels(("Resolution", "2560x1440"), ("Frame rate limit", "250 FPS"), ("Render quality", "High Quality")));
+             new[] { new Seg(280, 3.6, 3.0, 90, 34) }, old: Labels(("Resolution", "2560x1440"), ("Frame rate limit", "250 FPS"), ("Render quality", "High Quality")),
+             readings: false);
         Make(store, today.AddDays(-2).AddHours(22), "PlanetSide 2", "PlanetSide2_x64.exe", 8800, "Big fight at the biolab",
-             new[] { new Seg(360, 6.0, 12.5, 9, 75) });
+             new[] { new Seg(360, 6.0, 12.5, 9, 75) }, readings: false);
         Make(store, today.AddDays(-4).AddHours(18), "Cyberpunk 2077", "Cyberpunk2077.exe", 6400, "",
              new[] { new Seg(280, 13.6, 7.4, 90, 40) }, settings: Cyberpunk(today.AddDays(-4)));
         Make(store, today.AddDays(-9).AddHours(17), "Cyberpunk 2077", "Cyberpunk2077.exe", 6100, "Before the driver update",
              new[] { new Seg(250, 15.8, 7.6, 50, 55) }, settings: Cyberpunk(today.AddDays(-9)));
+    }
+
+    /// <summary>Made-up hardware readings that follow the invented frames: one a second.</summary>
+    private static void Readings(string path, int seed, Seg[] segs)
+    {
+        var rng = new Random(seed + 1);
+        using var w = new StreamWriter(path);
+        w.WriteLine(TelemetryCsv.Header);
+        double start = 0, t = 1;
+        foreach (var s in segs)
+        {
+            double frame = Math.Max(Math.Max(s.Gpu, s.Cpu), s.Cap);
+            for (double end = start + s.Sec + s.Gap; t < end; t++)
+            {
+                bool loading = t > start + s.Sec;
+                double wave = 3 * Math.Sin(t / 11.0) + 4 * (rng.NextDouble() - 0.5);
+                double gpu = loading ? 12 : Math.Clamp(99 * s.Gpu / frame + wave, 0, 100), cpu = Math.Clamp(12 + 38 * s.Cpu / frame + wave, 0, 100);
+                w.WriteLine(TelemetryCsv.Row(new TelemetrySample
+                {
+                    T = t, GpuUtilPct = gpu, GpuTempC = 52 + gpu * 0.2 + wave / 3, GpuCoreMhz = 1900 - gpu + 8 * wave, GpuPowerW = 90 + gpu * 2.4, GpuPowerLimitW = 350,
+                    VramUsedMb = 6200 + seed % 7 * 400 + 40 * wave, VramTotalMb = 12288, CpuPct = cpu, BusiestCorePct = Math.Clamp(45 + 50 * s.Cpu / frame + wave, 0, 100),
+                    RamUsedMb = 13800 + seed % 5 * 600 + 30 * wave, RamTotalMb = 32698,
+                }));
+            }
+            start += s.Sec + s.Gap;
+        }
     }
 
     private static SettingsSnapshot Labels(params (string Label, string Value)[] values)
@@ -79,7 +107,8 @@ internal static class DemoData
     };
 
     private static void Make(RecordingStore store, DateTime when, string game, string exe, int pid, string notes, Seg[] segs,
-                             GameSettingsSnapshot? settings = null, SettingsSnapshot? old = null, string driver = "566.36")
+                             GameSettingsSnapshot? settings = null, SettingsSnapshot? old = null, string driver = "566.36",
+                             bool readings = true)
     {
         var id = when.ToString("yyyyMMdd-HHmmss-000", CultureInfo.InvariantCulture);
         var rng = new Random(pid);
@@ -113,6 +142,7 @@ internal static class DemoData
             for (int i = 0; i < 3000; i++) w.WriteLine("discord.exe,777,0x9,DXGI,1,0,0,Composed: Flip,Application,0,16.667,1,0,1,1,1,0,25");
         }
         total = t;
+        if (readings) Readings(Path.Combine(store.Root, id, "telemetry.csv"), pid, segs);
         times.Sort();
         store.Save(new RecordingMeta
         {

@@ -39,6 +39,9 @@ public sealed record RecordingAnalysis
     public double DisplayLatencyMs { get; init; }                                            // 0 when PresentMon had no value
     public double RefreshHz { get; init; }
     public required IReadOnlyList<string> Insights { get; init; }
+
+    /// <summary>Whether a moment, in seconds from the start of the recording, is part of what was analysed.</summary>
+    public bool Covers(double seconds) => seconds >= FromSec && seconds <= ToSec && !Excluded.Contains(seconds);
 }
 
 public static class RecordingAnalyzer
