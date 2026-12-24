@@ -40,7 +40,7 @@ Verified here (`dotnet test` — the xUnit suite; `build\test-installer.ps1` —
 - the recorder state machine (arm → one hotkey starts → one hotkey stops → saves; failure paths; process picking), the recording store, the elevated-helper pipe protocol and its input validation, anti-cheat/engine detection, read-only config reading,
 - the global hotkey registers on this machine, and the installer installs, runs with no .NET present, and uninstalls.
 
-Game discovery is only partly tested: the automated tests cover Steam's VDF parsing and the EA provider. The Steam, Epic, EA app, GOG, Xbox and folder scanners have not been checked against real installs.
+Game discovery is only partly tested: the automated tests cover Steam's VDF parsing and the EA provider. On one PC with Steam, Epic, EA app and plain-folder installs, a manual check matched all 10 games found. The GOG and Xbox scanners have not been checked against real installs.
 
 **Real games:** session logs from 2026-11-21 show successful real recordings of Battlefield 6 and PlanetSide 2. Other games have not been recorded here. Most automated tests use synthetic recordings and a stand-in for PresentMon. The first things to run on a new machine are **Settings → Test recording (6 s)** (records every app for 6 s and lists what it saw, no game needed), then a real session. Everything GameBench does is written to `%LOCALAPPDATA%\GameBench\logs\session.log` — including the exact PresentMon command line and PresentMon's own output — so any failure can be diagnosed from that file (Settings → *Log file*).
 
