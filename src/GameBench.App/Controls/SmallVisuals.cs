@@ -41,33 +41,20 @@ public sealed class LimitGlyph : ThemedVisual
     }
 }
 
-public sealed record BarSegment(double Share, string BrushKey);
-
-/// <summary>One horizontal bar split into shares.</summary>
-public sealed class ShareBar : ThemedVisual
+/// <summary>A plain bar showing a share of something, e.g. memory in use. Neutral ink: more is neither good nor bad.</summary>
+public sealed class Meter : ThemedVisual
 {
-    public static readonly DependencyProperty SegmentsProperty = DependencyProperty.Register(nameof(Segments), typeof(IReadOnlyList<BarSegment>), typeof(ShareBar),
-        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
-    public IReadOnlyList<BarSegment>? Segments { get => (IReadOnlyList<BarSegment>?)GetValue(SegmentsProperty); set => SetValue(SegmentsProperty, value); }
+    public static readonly DependencyProperty ValueProperty = DependencyProperty.Register(nameof(Value), typeof(double), typeof(Meter),
+        new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsRender));
+    public double Value { get => (double)GetValue(ValueProperty); set => SetValue(ValueProperty, value); }
 
-    protected override Size MeasureOverride(Size available) => new(0, 14);
+    protected override Size MeasureOverride(Size available) => new(0, 8);
 
     protected override void OnRender(DrawingContext dc)
     {
-        var parts = Segments?.Where(s => s.Share > 0).ToList();
-        dc.PushClip(new RectangleGeometry(new Rect(RenderSize), 4, 4));
-        if (parts is not { Count: > 0 }) dc.DrawRectangle(B("Surface2"), null, new Rect(RenderSize));
-        else
-        {
-            double total = parts.Sum(s => s.Share), width = ActualWidth - 2 * (parts.Count - 1), x = 0;
-            foreach (var s in parts)
-            {
-                double w = Math.Max(1, width * s.Share / total);
-                dc.DrawRectangle(B(s.BrushKey), null, new Rect(x, 0, w, ActualHeight));
-                x += w + 2;
-            }
-        }
-        dc.Pop();
+        dc.DrawRoundedRectangle(B("Surface2"), null, new Rect(RenderSize), 4, 4);
+        double w = ActualWidth * Math.Clamp(Value, 0, 1);
+        if (w > 0) dc.DrawRoundedRectangle(B("Text2"), null, new Rect(0, 0, w, ActualHeight), 4, 4);
     }
 }
 
@@ -117,10 +104,17 @@ public sealed class Histogram : ThemedVisual
             double h = Math.Max(2, Math.Sqrt(d.Counts[i] / max) * (plot - 6));
             // the last of the 64 bins also holds everything slower than the axis
             bool slow = i * d.BinMs >= d.SlowFromMs || i == d.Counts.Count - 1;
-            dc.DrawRoundedRectangle(B(slow ? "Warn" : "Accent"), null, new Rect(i * w + 1, plot - h, Math.Max(1.5, w - 2), h), 1.5, 1.5);
+            dc.DrawRoundedRectangle(B(slow ? "Warn" : "Text2"), null, new Rect(i * w + 1, plot - h, Math.Max(1.5, w - 2), h), 1.5, 1.5);
         }
         var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         var face = new Typeface("Segoe UI");
+        double edge = d.SlowFromMs / d.BinMs * w;
+        if (edge > 0 && edge < ActualWidth)
+        {
+            dc.DrawLine(new Pen(B("ChartRef"), 1) { DashStyle = new DashStyle(new double[] { 3, 3 }, 0) }, new Point(edge, 0), new Point(edge, plot));
+            var slowText = new FormattedText($"stutters: {Words.Num(d.SlowFromMs)} ms and up", System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, face, 11, B("Text2"), dpi);
+            dc.DrawText(slowText, new Point(Math.Min(edge + 5, ActualWidth - slowText.Width), 0));
+        }
         foreach (var (at, align) in new[] { (0.0, 0.0), (0.5, 0.5), (1.0, 1.0) })
         {
             var t = new FormattedText($"{Words.Num(bins * d.BinMs * at, "0")} ms{(at == 1 && bins == d.Counts.Count ? " or more" : "")}", System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, face, 11, B("Text3"), dpi);
