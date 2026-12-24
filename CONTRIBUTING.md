@@ -1,0 +1,76 @@
+# Contributing to GameBench
+
+Thanks for helping. GameBench is a Windows app: the UI is WPF, the analysis is plain C#, and the capture uses Intel
+PresentMon. Read the [README](README.md) first, especially its anti-cheat and privacy section. Changes must keep those
+statements true.
+
+## Build
+
+You need Windows 10 (1809 or later) or Windows 11, 64-bit, and the .NET SDK pinned in [global.json](global.json)
+(10.0.404). Run these from the repository root in PowerShell:
+
+```powershell
+dotnet restore GameBench.slnx
+dotnet build GameBench.slnx --configuration Release --no-restore
+```
+
+The installer needs Inno Setup 6 (`ISCC.exe`). Without it, packaging still builds the portable zip.
+
+## Test
+
+```powershell
+dotnet test tests/GameBench.Tests/GameBench.Tests.csproj --configuration Release --no-build
+```
+
+The suite is xUnit. At the time of writing all of its tests pass. The tests do not start a game. They write all app
+data (recordings, captures, logs) to a throwaway folder, selected by the `GAMEBENCH_DATA` environment variable, so they
+never touch your own `%LOCALAPPDATA%\GameBench`. Please run them before you open a pull request.
+
+Other checks:
+
+- **Packaging:** `powershell -ExecutionPolicy Bypass -File build\package.ps1` runs the tests, publishes a
+  self-contained app to `dist\app`, and writes the portable zip, `SHA256SUMS.txt` and, when Inno Setup 6 is present,
+  the installer. Use `-SkipTests` to skip the tests. If the publish step fails with `MSB4166` ("child node exited
+  prematurely"), run the command again; it is a transient MSBuild error.
+- **Installer smoke test:** `build\installer\smoke-test.ps1` installs, upgrades and uninstalls GameBench under
+  `Program Files` and changes the recording-permission group. It refuses to run anywhere except GitHub Actions, so
+  it runs in CI (`.github/workflows/release.yml`) and not on your PC.
+- **UI screens:** `dist\app\GameBench.exe --screenshot <folder>` renders the screens off-screen with made-up demo data.
+  Options are `--screens`, `--theme`, `--size` and `--scale`; see [src/GameBench.App/Demo/Screenshot.cs](src/GameBench.App/Demo/Screenshot.cs).
+  For UI work, follow [docs/design/DESIGN.md](docs/design/DESIGN.md).
+
+## Things to keep true
+
+- `GameBench.Core` holds the analysis. Keep it free of device, registry and UI code.
+- GameBench's own code must not inject into, draw over, hook or write to a game process or its files. Reading a
+  game's settings files is allowed when it is read-only.
+- Do not add network calls, telemetry or uploads. The README says recordings never leave the PC.
+- Do not add a driver.
+- Do not commit recordings, `dist\`, or anything from `%LOCALAPPDATA%\GameBench`.
+
+## Reporting a bug
+
+1. If you can, reproduce it with a recording, and note the game and whether it has anti-cheat.
+2. From the folder that contains `GameBench.exe` (`dist\app`, or `C:\Program Files\GameBench` for the installed copy),
+   run this in a terminal:
+
+   ```powershell
+   .\GameBench.exe --selfcheck report.txt
+   ```
+
+   It writes the hardware, displays, the games it found, whether the hotkey can be registered, and the recordings it has.
+3. Also attach `session.log` from `%LOCALAPPDATA%\GameBench\logs\` (**Settings > Troubleshooting > Show log file**).
+4. If recording fails with "exit code 6" or "access denied", also run `.\GameBench.exe --diagnose-capture diag.txt`
+   from an **administrator** terminal and attach `diag.txt`.
+5. Describe what you did, what you expected, and what happened. Include your Windows version and graphics card.
+
+### What not to include
+
+- **Personal details.** The self-check report and the log contain file paths, and those paths include your Windows
+  user name. Replace it with `<you>` before you post. Do not post email addresses, account names, serial numbers,
+  IP addresses or passwords.
+- **Recordings.** Do not attach a recording folder or its `capture.csv` or `recording.json` in a public issue. If a
+  maintainer needs one, ask first and send it privately.
+- **Screenshots** that show personal information, such as your name, your accounts or your notifications.
+- **Cheats, exploits or anti-cheat bypasses.** Describe the symptom only, for example "recording fails with exit code 6
+  while game X is running".
