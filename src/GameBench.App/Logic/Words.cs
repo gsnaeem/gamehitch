@@ -144,6 +144,9 @@ public static class Words
                 "Your processor set the pace (high confidence), so resolution is unlikely to matter. Change only this, then record the same scene and compare."),
             LimiterKind.Cpu => ("Lower only the resolution scale, as a test.",
                 $"Your processor {maybe}set the pace. If average FPS barely moves, that confirms it, and view distance is the next thing to try."),
+            LimiterKind.Cap when l.CapAtRefresh => ("Keep your settings. There is nothing to gain in frame rate.",
+                $"The limit is about {Num(l.CapFps ?? avgFps)} FPS, which is all your {Num(l.RefreshHz)} Hz screen can show. Lowering settings will not raise it." +
+                (l.Confidence == Confidence.High ? "" : " Some frames missed the limit.")),
             LimiterKind.Cap => ("Raise or turn off the frame rate limit or V-Sync.",
                 $"That shows what your PC can do without it. If {Num(l.CapFps ?? avgFps)} FPS is what you want, change nothing."),
             LimiterKind.Mixed => ("Lower only the resolution scale, then compare.",

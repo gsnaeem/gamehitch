@@ -13,6 +13,12 @@ public sealed record LimiterShares(double Gpu, double Cpu, double Capped, double
 public sealed record LimiterResult(LimiterKind Verdict, Confidence Confidence, double? GpuBusy, double? GpuWait, double CpuBusy,
                                    LimiterShares Shares, bool VSync, double? CapFps)
 {
+    /// <summary>The screen's refresh rate; 0 when not known.</summary>
+    public double RefreshHz { get; init; }
+
+    /// <summary>A limit at (or just under) the refresh rate: the screen could not show more anyway.</summary>
+    public bool CapAtRefresh => Verdict == LimiterKind.Cap && Limiter.NearRefresh(CapFps, RefreshHz);
+
     public Diagnosis Diagnosis => Verdict switch
     {
         LimiterKind.Gpu => Diagnosis.GpuBound, LimiterKind.Cpu => Diagnosis.CpuBound, LimiterKind.Cap => Diagnosis.Capped,
@@ -36,6 +42,15 @@ public static class Limiter
 
     private static readonly double[] CommonCaps = { 30, 40, 45, 48, 50, 60, 72, 75, 90, 100, 120, 141, 144, 160, 165, 180, 200, 240 };
 
+    // A limiter that some frames miss leaves a one-sided shape: a hard floor of frame time with many frames piled on it,
+    // hardly any faster, and a slower tail. The pile alone proves nothing, so the game's CPU side must also have spent
+    // time waiting (CPUWait) on most of those frames while the graphics card had time to spare. Processor-limited play
+    // hardly waits at all. A GPU-limited game waits too, which is why GPU busy decides first.
+    private const double PileBelow = 0.97, PileAbove = 1.06, PileShare = 0.5, FasterShare = 0.05, WaitedMs = 0.5, WaitShare = 0.5;
+
+    /// <summary>A limit this close under the refresh rate (158 on 165 Hz) counts as being at it.</summary>
+    public static bool NearRefresh(double? fps, double refreshHz) => fps is double f && refreshHz > 0 && f >= 0.95 * refreshHz && f <= 1.03 * refreshHz;
+
     public static LimiterResult Assess(IReadOnlyList<FrameRow> frames, double refreshHz)
     {
         double total = 0, gpu = 0, cpu = 0, wait = 0, waitTotal = 0;
@@ -54,6 +69,7 @@ public static class Limiter
         // one-second windows: a session that changes its limiter must not be judged by its average alone
         double wGpu = 0, wCpu = 0, wCap = 0, wUnclear = 0, freeGpu = 0, freeTotal = 0;
         var capMedians = new List<double>();
+        int capFrames = 0, capMissed = 0, freeKnownWait = 0, freeWaited = 0;
         var window = new List<FrameRow>();
         double windowMs = 0;
         void Flush()
@@ -63,13 +79,20 @@ public static class Limiter
             {
                 double busy = 0; foreach (var f in window) busy += f.GpuBusyMs;
                 double share = busy / windowMs;
-                if (IsCapped(window, share, hasGpu, refreshHz, out double median)) { wCap += windowMs; capMedians.Add(median); }
+                if (IsCapped(window, share, hasGpu, refreshHz, out double median))
+                {
+                    wCap += windowMs; capMedians.Add(median);
+                    capFrames += window.Count;
+                    foreach (var f in window) if (f.FrameMs > PileAbove * median) capMissed++;
+                }
                 else
                 {
                     if (!hasGpu) wUnclear += windowMs;
                     else if (share >= GpuBound) wGpu += windowMs;
                     else wCpu += windowMs;
                     freeGpu += busy; freeTotal += windowMs;
+                    foreach (var f in window)
+                        if (f.CpuWaitMs >= 0) { freeKnownWait++; if (f.CpuWaitMs > WaitedMs) freeWaited++; }
                 }
             }
             window.Clear(); windowMs = 0;
@@ -86,7 +109,7 @@ public static class Limiter
         double? busyShare = hasGpu ? Math.Min(1, gpu / total) : null;
         double? waitShare = hasGpu && waitTotal > 0 ? Math.Min(1, wait / waitTotal) : null;
         double cpuShare = Math.Min(1, cpu / total);
-        LimiterResult Result(LimiterKind k, Confidence c, double? capFps = null) => new(k, c, busyShare, waitShare, cpuShare, shares, vsync, capFps);
+        LimiterResult Result(LimiterKind k, Confidence c, double? capFps = null) => new(k, c, busyShare, waitShare, cpuShare, shares, vsync, capFps) { RefreshHz = refreshHz };
 
         if (classified <= 0) return Result(LimiterKind.Unknown, Confidence.Low);
         double capShare = wCap / classified;
@@ -94,7 +117,9 @@ public static class Limiter
         {
             capMedians.Sort();
             double fps = 1000.0 / capMedians[capMedians.Count / 2];
-            var sure = !hasGpu ? Confidence.Low : capShare >= 0.8 ? Confidence.High : Confidence.Medium;
+            // a limit that a fifth of the frames missed held the pace, but not on its own
+            bool mostlyHeld = capMissed <= 0.2 * capFrames;
+            var sure = !hasGpu ? Confidence.Low : capShare >= 0.8 && mostlyHeld ? Confidence.High : Confidence.Medium;
             return Result(LimiterKind.Cap, sure, fps);
         }
         if (!hasGpu || freeTotal <= 0) return Result(LimiterKind.Unknown, Confidence.Low);
@@ -107,11 +132,15 @@ public static class Limiter
         double agree = (kind == LimiterKind.Gpu ? wGpu : wCpu) / Math.Max(1e-9, wGpu + wCpu);
         if (agree < 0.6) return Result(LimiterKind.Mixed, Confidence.Low);
         if ((agree < 0.75 || capShare >= 0.2) && conf > Confidence.Low) conf--;
+        // partly held at a limit, or a CPU side that mostly waited, is not the clear processor limit that "high" means
+        if (capShare >= 0.35) conf = Confidence.Low;
+        if (kind == LimiterKind.Cpu && conf == Confidence.High && freeKnownWait > 0 && freeWaited >= WaitShare * freeKnownWait) conf = Confidence.Medium;
         return Result(kind, conf);
     }
 
     /// <summary>A stretch is capped when the GPU is not flat out and the frame rate is pinned: to a refresh divisor with
-    /// V-Sync, to a common limiter value, or so tightly that only a limiter does it.</summary>
+    /// V-Sync, to a common limiter value, so tightly that only a limiter does it, or against a floor the CPU side waits at
+    /// (see <see cref="PiledAgainstFloor"/>).</summary>
     private static bool IsCapped(List<FrameRow> w, double busyShare, bool hasGpu, double hz, out double median)
     {
         var ft = new double[w.Count];
@@ -126,8 +155,23 @@ public static class Limiter
         if (hasGpu && busyShare >= 0.97) return false;
         if (vsync && spread <= 0.10 && (Near(hz, 0.03) || Near(hz / 2, 0.03) || Near(hz / 3, 0.03) || Near(hz / 4, 0.03))) return true;
         if (hasGpu && busyShare >= GpuBound) return false;
+        if (hasGpu && busyShare < CpuMedium && PiledAgainstFloor(w, ft)) return true;
         if (spread <= 0.02) return true;
         if (spread > 0.06) return false;
         return vsync || CommonCaps.Any(c => Near(c, 0.015)) || Near(hz, 0.015) || Near(hz - 3, 0.015);
+    }
+
+    /// <param name="sorted">The stretch's frame times, ascending.</param>
+    private static bool PiledAgainstFloor(List<FrameRow> w, double[] sorted)
+    {
+        double floor = sorted[(int)(0.1 * (sorted.Length - 1))];
+        int faster = 0, piled = 0, waited = 0, known = 0;
+        foreach (var f in w)
+        {
+            if (f.CpuWaitMs >= 0) known++;
+            if (f.FrameMs < PileBelow * floor) faster++;
+            else if (f.FrameMs <= PileAbove * floor) { piled++; if (f.CpuWaitMs > WaitedMs) waited++; }
+        }
+        return known >= 0.9 * w.Count && faster <= FasterShare * w.Count && piled >= PileShare * w.Count && waited >= WaitShare * piled;
     }
 }

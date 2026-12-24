@@ -122,6 +122,7 @@ public sealed class RecordingStore
         var d = Path.Combine(Root, id);
         if (!Directory.Exists(d) || !Path.GetFullPath(d).StartsWith(Path.GetFullPath(Root), StringComparison.OrdinalIgnoreCase)) return;
         lock (RecordingFiles.Gate) Directory.Delete(d, true);
+        Log?.Invoke($"Deleted recording {id}.");
         RecordingFiles.Forget(this, x => Log?.Invoke(x));
     }
 }

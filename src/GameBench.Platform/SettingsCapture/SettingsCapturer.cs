@@ -74,9 +74,17 @@ public sealed partial class SettingsCapturer
 
     private void FromChoice(GameSettingsSnapshot snapshot, GameRecord game)
     {
+        int rank = 0;
         foreach (var chosen in _choices?.Get(snapshot.GameId) ?? Array.Empty<ChosenFile>())
+        {
             foreach (var file in _resolver.Locate(new FileRule { Path = chosen.Path, Format = chosen.Format }, game))
-                Add(snapshot, _examiner.Examine(file.Path, _resolver.Generalise(chosen.Path), ConfigFileExaminer.EngineHint(chosen.Path), chosen.Format).file);
+            {
+                var examined = _examiner.Examine(file.Path, _resolver.Generalise(chosen.Path), ConfigFileExaminer.EngineHint(chosen.Path), chosen.Format).file;
+                examined.Rank = rank;
+                Add(snapshot, examined);
+            }
+            rank++;
+        }
     }
 
     private void FromGameRules(GameSettingsSnapshot snapshot, GameRecord game)
@@ -145,8 +153,9 @@ public sealed partial class SettingsCapturer
     private void AddFiles(GameSettingsSnapshot snapshot, List<FileRule> rules, GameRecord game)
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var rule in rules)
+        for (int rank = 0; rank < rules.Count; rank++)
         {
+            var rule = rules[rank];
             IReadOnlyList<LocatedFile> located;
             try { located = _resolver.Locate(rule, game); }
             catch { continue; }
@@ -156,7 +165,9 @@ public sealed partial class SettingsCapturer
                 if (!seen.Add(file.Path)) continue;
                 var label = file.Label;
                 for (int n = 2; snapshot.Files.Any(f => f.Label == label); n++) label = $"{file.Label} #{n}";
-                snapshot.Files.Add(Read(file, label));
+                var read = Read(file, label);
+                read.Rank = rank;
+                snapshot.Files.Add(read);
             }
         }
     }

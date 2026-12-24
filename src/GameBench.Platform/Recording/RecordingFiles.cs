@@ -2,7 +2,9 @@ using System.Text;
 using System.Text.Json;
 using GameBench.Core;
 using GameBench.Core.Analysis;
+using GameBench.Core.Settings;
 using GameBench.Core.Summary;
+using GameBench.Platform.SettingsCapture;
 using GameBench.Platform.Telemetry;
 
 namespace GameBench.Platform.Recording;
@@ -105,6 +107,9 @@ public static class RecordingFiles
         var m = meta.Machine;
         var captured = CapturedSettings.Read(dir, meta.Process);
         var settings = captured?.Digest ?? meta.Settings;
+        // with two files or more, work the short form out again: earlier versions could list one setting twice
+        if (captured?.Primary is { } snapshot && snapshot.Files.Count(f => f.Status == SettingsFileStatus.Read && f.Entries.Count > 0) > 1)
+            Attempt("the settings", log, () => settings = SettingsDigest.Digest(snapshot, SettingsHistory.Profile(captured.Digest?.ProfileId)) ?? settings);
         ChangesSummary? changes = null;
         Attempt("the previous recording", log, () =>
         {
@@ -127,6 +132,7 @@ public static class RecordingFiles
             Settings = settings?.Labels is { Count: > 0 } labels ? labels : null,
             SettingsSource = settings?.SourceFile is { } file
                 ? new SettingsSourceSummary(file, settings.SourceModifiedUtc?.ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture), settings.Verified)
+                    { DifferingFiles = settings.DifferingFiles }
                 : null,
             FrameLimitFps = settings?.FrameLimitFps,
             FrameGen = set.GeneratedFramesSkipped > 0 ? true : settings?.FrameGen,
