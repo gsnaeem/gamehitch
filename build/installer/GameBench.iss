@@ -64,6 +64,8 @@ ShowLanguageDialog=no
 ; shuts down through its own window-close path. Setup never force-kills it (CloseApplications=force is not used), and
 ; it does not restart it afterwards, so nothing runs as an administrator because of Setup. Known gap: the elevated
 ; capture helper has no window, so it is not sent a close request; it exits by itself when the main app exits.
+; "GameBench.exe --mcp" (the server an AI app starts) holds no mutex and has no visible window. Restart Manager closes it
+; through the same close request; the AI app starts it again when it next needs it.
 ; The mutex check below comes first: while GameBench runs, Setup and the uninstaller ask the user to quit it, and a
 ; silent run with message boxes suppressed stops instead of closing it.
 CloseApplications=yes
