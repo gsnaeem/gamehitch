@@ -6,7 +6,7 @@ namespace GameBench.Platform.Telemetry;
 /// <summary>Column positions found by sniffing the header (PresentMon 2.x names, or 1.x via --v1_metrics).</summary>
 public sealed class CsvColumns
 {
-    public int App = -1, Pid = -1, Swap = -1, Frame = -1, Gpu = -1, Cpu = -1, Sync = -1, Type = -1, Mode = -1, DisplayLatency = -1, Max;
+    public int App = -1, Pid = -1, Swap = -1, Frame = -1, Gpu = -1, Cpu = -1, Sync = -1, Type = -1, Mode = -1, DisplayLatency = -1, GpuWait = -1, Max;
 
     public static CsvColumns FromHeader(string header)
     {
@@ -16,10 +16,10 @@ public sealed class CsvColumns
         {
             App = Col("Application"), Pid = Col("ProcessID"), Swap = Col("SwapChainAddress"), Frame = Col("FrameTime", "MsBetweenPresents"),
             Gpu = Col("GPUBusy", "MsGPUBusy"), Cpu = Col("CPUBusy", "MsCPUBusy"), Sync = Col("SyncInterval"), Type = Col("FrameType"),
-            Mode = Col("PresentMode"), DisplayLatency = Col("DisplayLatency"),
+            Mode = Col("PresentMode"), DisplayLatency = Col("DisplayLatency"), GpuWait = Col("GPUWait", "MsGPUWait"),
         };
         if (c.Frame < 0) throw new InvalidDataException($"Unrecognised PresentMon CSV (no FrameTime/MsBetweenPresents column). Header: {header}");
-        c.Max = new[] { c.App, c.Pid, c.Swap, c.Frame, c.Gpu, c.Cpu, c.Sync, c.Type, c.Mode, c.DisplayLatency }.Max();
+        c.Max = new[] { c.App, c.Pid, c.Swap, c.Frame, c.Gpu, c.Cpu, c.Sync, c.Type, c.Mode, c.DisplayLatency, c.GpuWait }.Max();
         return c;
     }
 }
@@ -52,7 +52,7 @@ public sealed class CsvAccumulator
         line = line.TrimEnd('\r');
         if (line.IsWhiteSpace()) return;
 
-        ReadOnlySpan<char> app = default, pid = default, swap = default, frame = default, gpu = default, cpu = default, sync = default, type = default, mode = default, dl = default;
+        ReadOnlySpan<char> app = default, pid = default, swap = default, frame = default, gpu = default, cpu = default, sync = default, type = default, mode = default, dl = default, wait = default;
         int idx = 0, start = 0;
         for (int i = 0; i <= line.Length; i++)
         {
@@ -60,7 +60,7 @@ public sealed class CsvAccumulator
             var f = line[start..i];
             if (idx == _c.App) app = f; else if (idx == _c.Pid) pid = f; else if (idx == _c.Swap) swap = f; else if (idx == _c.Frame) frame = f;
             else if (idx == _c.Gpu) gpu = f; else if (idx == _c.Cpu) cpu = f; else if (idx == _c.Sync) sync = f; else if (idx == _c.Type) type = f;
-            else if (idx == _c.Mode) mode = f; else if (idx == _c.DisplayLatency) dl = f;
+            else if (idx == _c.Mode) mode = f; else if (idx == _c.DisplayLatency) dl = f; else if (idx == _c.GpuWait) wait = f;
             idx++; start = i + 1;
             if (idx > _c.Max) break;
         }
@@ -76,7 +76,8 @@ public sealed class CsvAccumulator
 
         double gpuMs = Num(gpu);
         if (gpuMs > 0.0001) g.Cap.HasGpuBusy = true;
-        g.Cap.Frames.Add(new FrameRow(t, ft, gpuMs, Num(cpu), sync.Length > 0 ? (int)Num(sync) : 0, ModeId(mode), (float)Num(dl)));
+        g.Cap.Frames.Add(new FrameRow(t, ft, gpuMs, Num(cpu), sync.Length > 0 ? (int)Num(sync) : 0, ModeId(mode), (float)Num(dl),
+                                    wait.Length > 0 && !wait.SequenceEqual("NA") ? (float)Num(wait) : -1));
         Rows++;
     }
 

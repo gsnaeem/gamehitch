@@ -5,9 +5,6 @@ namespace GameBench.Core.Analysis;
 /// <summary>One time bucket of a recording: what the frame rate, frame time and CPU/GPU load were, and what limited it.</summary>
 public sealed record TimelinePoint(double T, double AvgFps, double LowFps, double AvgMs, double MaxMs, double GpuMs, double CpuMs, Diagnosis Limit, int Frames);
 
-/// <summary>A hitch: one frame (or a burst) much slower than its neighbours, with a guess at why.</summary>
-public sealed record Spike(double T, double Ms, double GpuMs, double CpuMs, string Cause);
-
 public sealed record HistogramData(double BinWidthMs, int[] Counts)
 {
     public double Left(int i) => i * BinWidthMs;
@@ -15,7 +12,7 @@ public sealed record HistogramData(double BinWidthMs, int[] Counts)
 }
 
 /// <summary>Everything the UI shows for one recording (or one selected time range of it). Pure data; no I/O.</summary>
-public sealed class RecordingAnalysis
+public sealed record RecordingAnalysis
 {
     public required RunSummary Summary { get; init; }
     public double FromSec { get; init; }
@@ -24,7 +21,11 @@ public sealed class RecordingAnalysis
     public required IReadOnlyList<FrameRow> Frames { get; init; }                           // the analysed window (used by the raw "inspect" chart)
     public required TimelinePoint[] Timeline { get; init; }
     public required IReadOnlyDictionary<Diagnosis, double> TimeShare { get; init; }           // fraction of the window per limiting factor (sums to 1)
-    public required Spike[] Spikes { get; init; }
+    public required Spike[] Spikes { get; init; }                                            // the worst 12; Hitches has them all
+    public required HitchReport Hitches { get; init; }
+    public required LimiterResult Limiter { get; init; }
+    public required ExclusionResult Excluded { get; init; }
+    public double AnalysedSec { get; init; }                                                 // time covered by the analysed frames
     public required HistogramData Histogram { get; init; }
     public required (double WorstPercent, double Fps)[] Percentiles { get; init; }
     public required (string Mode, double Share)[] PresentModes { get; init; }
@@ -49,10 +50,18 @@ public static class RecordingAnalyzer
         double total = all[^1].TimeSec;
         fromSec = Math.Max(0, fromSec); toSec = Math.Min(total, toSec);
         if (toSec - fromSec < 2) { fromSec = 0; toSec = total; }                             // a degenerate range falls back to everything
+        bool untrimmed = fromSec <= 0.5 && toSec >= total - 1;                               // the user's own trim always wins
 
         int lo = LowerBound(all, fromSec), hi = LowerBound(all, toSec);
         var win = new List<FrameRow>(Math.Max(0, hi - lo));
         for (int i = lo; i < hi; i++) if (all[i].FrameMs > 0) win.Add(all[i]);
+        if (untrimmed && hi < all.Count) for (int i = hi; i < all.Count; i++) if (all[i].FrameMs > 0) win.Add(all[i]);
+        var excluded = untrimmed ? Exclusions.Detect(win, presentModes) : ExclusionResult.None;
+        if (excluded.Ranges.Count > 0)
+        {
+            var kept = win.Where(f => !excluded.Contains(f.TimeSec)).ToList();
+            if (kept.Count >= 30) win = kept; else excluded = ExclusionResult.None;
+        }
         if (win.Count < 30) throw new InvalidOperationException($"Only {win.Count} frames in the selected range — pick a longer range.");
 
         var summary = FrameStats.Summarize(win, refreshHz, warmupSec: win[0].TimeSec);
@@ -67,7 +76,8 @@ public static class RecordingAnalyzer
         double dur = Math.Max(1e-9, timeline.Sum(p => p.Frames > 0 ? 1.0 : 0.0));
         foreach (var p in timeline.Where(p => p.Frames > 0)) share[p.Limit] = share.GetValueOrDefault(p.Limit) + 1.0 / dur;
 
-        var spikes = FindSpikes(win, median);
+        var hitches = Analysis.Hitches.Find(win, median);
+        var limiter = Analysis.Limiter.Assess(win, refreshHz);
         var modes = win.GroupBy(f => f.PresentMode).Select(g => (Name: g.Key < presentModes.Count ? presentModes[g.Key] : "unknown", Share: g.Count() / (double)win.Count))
                        .OrderByDescending(x => x.Share).ToArray();
         double dl = win.Where(f => f.DisplayLatencyMs > 0).Select(f => (double)f.DisplayLatencyMs).DefaultIfEmpty(0).Average();
@@ -76,7 +86,7 @@ public static class RecordingAnalyzer
         var a = new RecordingAnalysis
         {
             Summary = summary, FromSec = win[0].TimeSec, ToSec = win[^1].TimeSec, TotalSec = total, Frames = win,
-            Timeline = timeline, TimeShare = share, Spikes = spikes, Histogram = BuildHistogram(ft, median),
+            Timeline = timeline, TimeShare = share, Spikes = hitches.Worst(12), Hitches = hitches, Limiter = limiter, Excluded = excluded, AnalysedSec = ft.Sum() / 1000, Histogram = BuildHistogram(ft, median),
             Percentiles = BuildPercentiles(ft), PresentModes = modes,
             MedianMs = median, StdDevMs = sd, JitterMs = jitter,
             SyncShare = win.Count(f => f.SyncInterval > 0) / (double)win.Count,
@@ -136,32 +146,5 @@ public static class RecordingAnalyzer
             int idx = Math.Clamp((int)Math.Ceiling((100 - x) / 100.0 * s.Length) - 1, 0, s.Length - 1);
             return (x, 1000.0 / s[idx]);
         }).ToArray();
-    }
-
-    /// <summary>Frames far slower than the typical frame, merged when they cluster, with a guess at the cause from CPU/GPU busy time.</summary>
-    public static Spike[] FindSpikes(IReadOnlyList<FrameRow> win, double median, int max = 12)
-    {
-        double thr = Math.Max(2.5 * median, median + 8);
-        var found = new List<Spike>(); Spike? cur = null; double last = -1;
-        foreach (var f in win)
-        {
-            if (f.FrameMs < thr) continue;
-            var s = new Spike(f.TimeSec, f.FrameMs, f.GpuBusyMs, f.CpuBusyMs, Cause(f));
-            if (cur is not null && f.TimeSec - last < 0.25) { if (s.Ms > cur.Ms) cur = s; }
-            else { if (cur is not null) found.Add(cur); cur = s; }
-            last = f.TimeSec;
-        }
-        if (cur is not null) found.Add(cur);
-        return found.OrderByDescending(s => s.Ms).Take(max).OrderBy(s => s.T).ToArray();
-    }
-
-    private static string Cause(FrameRow f)
-    {
-        double g = f.GpuBusyMs / f.FrameMs, c = f.CpuBusyMs / f.FrameMs;
-        if (f.GpuBusyMs <= 0.0001) return "unknown (no GPU Busy data)";
-        if (g < 0.35 && c < 0.5) return "stall — neither CPU nor GPU was busy (streaming, shader compile, disk, loading)";
-        if (c >= 0.8 && g < 0.6) return "CPU-side hitch (game logic, draw-call burst, garbage collection)";
-        if (g >= 0.8) return "GPU-side hitch (a heavy effect or scene change)";
-        return "mixed";
     }
 }
