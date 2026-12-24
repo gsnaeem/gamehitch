@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
@@ -8,14 +9,106 @@ using GameBench.Platform.Recording;
 
 namespace GameBench.App;
 
+public sealed class AgentRowViewModel : Observable
+{
+    private readonly Func<AgentRowViewModel, string, Task> _run;
+
+    public AgentRowViewModel(AgentInfo info, Func<AgentRowViewModel, string, Task> run)
+    {
+        Id = info.Id;
+        Name = info.Name;
+        _run = run;
+        ConnectCommand = new RelayCommand(() => _run(this, "connect"), () => !Busy);
+        UpdateCommand = new RelayCommand(() => _run(this, "update"), () => !Busy);
+        DisconnectCommand = new RelayCommand(() => _run(this, "disconnect"), () => !Busy);
+        Apply(info, info.Message, info.State is AgentState.Conflict or AgentState.ConfigError);
+    }
+
+    public AgentId Id { get; }
+    public string Name { get; }
+
+    private AgentState _state;
+    public AgentState State
+    {
+        get => _state;
+        private set
+        {
+            Set(ref _state, value);
+            Raise(nameof(StatusText));
+            Raise(nameof(IsNotConnected));
+            Raise(nameof(IsConnected));
+            Raise(nameof(IsOtherCopy));
+            Raise(nameof(IsConflict));
+            Raise(nameof(IsConfigError));
+            Raise(nameof(IsWarn));
+            Raise(nameof(CanConnect));
+            Raise(nameof(CanUpdate));
+            Raise(nameof(CanDisconnect));
+        }
+    }
+
+    private bool _busy;
+    public bool Busy
+    {
+        get => _busy;
+        set { Set(ref _busy, value); Raise(nameof(NotBusy)); CommandManager.InvalidateRequerySuggested(); }
+    }
+    public bool NotBusy => !Busy;
+
+    private string _note = "";
+    public string Note { get => _note; private set { Set(ref _note, value); Raise(nameof(HasNote)); } }
+    public bool HasNote => Note.Length > 0;
+
+    private bool _noteIsError;
+    public bool NoteIsError { get => _noteIsError; private set => Set(ref _noteIsError, value); }
+
+    public string StatusText => State switch
+    {
+        AgentState.Connected => "Connected",
+        AgentState.ConnectedOtherCopy => "Connected to another copy",
+        AgentState.Conflict => "Another server uses this name",
+        AgentState.ConfigError => "Settings file couldn't be read",
+        _ => "Not connected",
+    };
+
+    public bool IsNotConnected => State == AgentState.NotConnected;
+    public bool IsConnected => State == AgentState.Connected;
+    public bool IsOtherCopy => State == AgentState.ConnectedOtherCopy;
+    public bool IsConflict => State == AgentState.Conflict;
+    public bool IsConfigError => State == AgentState.ConfigError;
+    public bool IsWarn => State is AgentState.ConnectedOtherCopy or AgentState.Conflict;
+
+    public bool CanConnect => State == AgentState.NotConnected;
+    public bool CanUpdate => State == AgentState.ConnectedOtherCopy;
+    public bool CanDisconnect => State is AgentState.Connected or AgentState.ConnectedOtherCopy;
+
+    public string ConnectName => $"Connect {Name}";
+    public string UpdateName => $"Update {Name}";
+    public string DisconnectName => $"Disconnect {Name}";
+
+    public ICommand ConnectCommand { get; }
+    public ICommand UpdateCommand { get; }
+    public ICommand DisconnectCommand { get; }
+
+    public void Apply(AgentInfo info, string? note, bool noteIsError)
+    {
+        State = info.State;
+        Note = note ?? "";
+        NoteIsError = noteIsError;
+    }
+}
+
 public sealed class SettingsViewModel : Observable
 {
     private readonly AppServices _s;
     private readonly HomeViewModel _home;
+    private readonly IAgentConnector _agents;
+    private bool _agentsPreviewed;
 
     public SettingsViewModel(AppServices s, HomeViewModel home)
     {
         _s = s; _home = home;
+        _agents = s.Outside.Agents?.Invoke() ?? new AgentConnector(AgentRoots.Real(), new RealProcessRunner(), AgentConnector.CurrentExecutable());
         _startWithWindows = s.Startup.Enabled;
         OpenDataCommand = new RelayCommand(() => Open(AppPaths.Recordings));
         CheckCommand = new RelayCommand(CheckAsync, () => !Checking);
@@ -48,6 +141,80 @@ public sealed class SettingsViewModel : Observable
     public ICommand CopyAgentSetupCommand { get; }
 
     // ---- AI agents ------------------------------------------------------------------------------------------------------
+    public ObservableCollection<AgentRowViewModel> Agents { get; } = new();
+    private bool _agentsChecked;
+    public bool AgentsChecked { get => _agentsChecked; private set { Set(ref _agentsChecked, value); Raise(nameof(NoAgentsFound)); } }
+    public bool HasAgents => Agents.Count > 0;
+    public bool NoAgentsFound => AgentsChecked && Agents.Count == 0;
+    private bool _agentsLoading;
+    public bool AgentsLoading { get => _agentsLoading; private set => Set(ref _agentsLoading, value); }
+
+    /// <summary>Replaces the list with sample rows for off-screen screenshots.</summary>
+    internal void PreviewAgents(IEnumerable<AgentInfo> items)
+    {
+        _agentsPreviewed = true;
+        Agents.Clear();
+        foreach (var item in items)
+            Agents.Add(new AgentRowViewModel(item, RunAgentAsync));
+        AgentsChecked = true;
+        Raise(nameof(HasAgents));
+        Raise(nameof(NoAgentsFound));
+    }
+
+    public async Task RefreshAgentsAsync()
+    {
+        if (_agentsPreviewed || AgentsLoading) return;
+        AgentsLoading = true;
+        try
+        {
+            var found = await Task.Run(_agents.Detect);
+            if (_agentsPreviewed) return;
+            var previousNotes = Agents.ToDictionary(a => a.Id, a => (a.Note, a.NoteIsError, a.State));
+            Agents.Clear();
+            foreach (var info in found)
+            {
+                var row = new AgentRowViewModel(info, RunAgentAsync);
+                if (previousNotes.TryGetValue(info.Id, out var prev) && prev.State == info.State && prev.Note.Length > 0 && !prev.NoteIsError)
+                    row.Apply(info, prev.Note, false);
+                Agents.Add(row);
+            }
+            AgentsChecked = true;
+            Raise(nameof(HasAgents));
+            Raise(nameof(NoAgentsFound));
+        }
+        catch (Exception ex)
+        {
+            _s.Log("Detecting AI agents failed: " + ex.GetType().Name);
+            AgentsChecked = true;
+            Raise(nameof(HasAgents));
+            Raise(nameof(NoAgentsFound));
+        }
+        finally { AgentsLoading = false; }
+    }
+
+    private async Task RunAgentAsync(AgentRowViewModel row, string action)
+    {
+        if (row.Busy) return;
+        row.Busy = true;
+        try
+        {
+            var result = await Task.Run(() => action switch
+            {
+                "connect" => _agents.ConnectAsync(row.Id),
+                "update" => _agents.UpdateAsync(row.Id),
+                _ => _agents.DisconnectAsync(row.Id),
+            });
+            row.Apply(result.Agent, result.Agent.Message ?? result.Message, !result.Ok);
+            if (result.Ok) Toast?.Invoke(result.Message);
+        }
+        catch (Exception ex)
+        {
+            _s.Log($"AI agent action ({action}) failed: {ex.GetType().Name}");
+            row.Apply(new AgentInfo(row.Id, row.Name, "", row.State, null, "", false), "Something went wrong. Try again, or use Copy setup.", true);
+        }
+        finally { row.Busy = false; }
+    }
+
     /// <summary>What an MCP client needs to start the server, with this copy's real path.</summary>
     public static string AgentSetup(string exe) => System.Text.Json.JsonSerializer.Serialize(
         new { mcpServers = new { gamebench = new { command = exe, args = new[] { McpHost.Argument } } } },
@@ -57,7 +224,7 @@ public sealed class SettingsViewModel : Observable
     {
         try
         {
-            Clipboard.SetText(AgentSetup(Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "GameBench.exe")));
+            CopyText(AgentSetup(AgentConnector.CurrentExecutable()));
             Toast?.Invoke("Setup copied. Paste it into your AI app's MCP settings.");
         }
         catch (Exception ex) { _s.Log("Copying the setup failed: " + ex.Message); Toast?.Invoke("Windows didn't allow copying. Try again."); }

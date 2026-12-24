@@ -30,7 +30,7 @@ The build is not code-signed yet, so Windows SmartScreen may say "Windows protec
 - **Compare.** Two recordings side by side, with the differences in FPS and stutters, average PC use in each, and the game settings and PC changes between them, before and after. For example: [docs/images/compare-light-1280x800.png](docs/images/compare-light-1280x800.png) (made-up sample data).
 - **Copy for AI.** Copies the report as text, ready to paste into a chat assistant.
 - **Share as image.** A PNG card you can save or copy.
-- **AI agents.** An AI app on your PC can read your recordings and compare runs through a local, read-only MCP server. See [docs/MCP.md](docs/MCP.md).
+- **AI agents.** Connect Claude Code, Codex CLI, Gemini CLI, Cursor or Claude Desktop from **Settings > AI agents** (with **Copy setup** for other apps). They read and compare your recordings through a local, read-only MCP server. See [docs/MCP.md](docs/MCP.md).
 - **Files.** Each recording is a folder in `%LOCALAPPDATA%\GameBench\recordings\`, named by its start time:
 
   | File | What it is |
