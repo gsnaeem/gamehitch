@@ -163,8 +163,7 @@ var
   Nonce, Found: string;
 begin
   Result := '';
-  Randomize;
-  Nonce := IntToStr(Random(1000000000)) + '-' + IntToStr(Random(1000000000));
+  Nonce := GetDateTimeString('yyyymmddhhnnsszzz', '-', ':') + '-' + IntToStr(Random(1000000000)) + '-' + IntToStr(Random(1000000000));
   try
     ExecAsOriginalUser(ExpandConstant('{sys}\reg.exe'),
       'add "HKCU\' + ProbeKey + '" /v Nonce /d ' + Nonce + ' /f', '', SW_HIDE, ewWaitUntilTerminated, Rc);
