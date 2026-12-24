@@ -289,7 +289,7 @@
                                                     <TextBlock Text="{Binding Name}" Style="{StaticResource Strong}" FontSize="13.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                                                     <TextBlock Text="{Binding When}" Style="{StaticResource Subtle}" FontSize="11.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                                                 </StackPanel>
-                                                <local:PaceRuler Grid.Column="1" Size="Small" Labels="None" TrackBgKey="Bg" VerticalAlignment="Center" Margin="0,0,18,0"
+                                                <local:PaceRuler Grid.Column="1" TrackBgKey="Bg" VerticalAlignment="Center" Margin="0,0,18,0"
                                                                  Low="{Binding Low}" Average="{Binding Avg}" Refresh="{Binding Refresh}" Max="{Binding RulerMax}" BrushKey="{Binding BrushKey}"/>
                                                 <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,12,0">
                                                     <TextBlock Text="{Binding AvgText}" Style="{StaticResource Strong}" FontSize="13" TextWrapping="NoWrap" Typography.NumeralAlignment="Tabular"/>

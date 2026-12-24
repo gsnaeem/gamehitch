@@ -146,13 +146,6 @@ public static class Sharing
     public const string AiInstruction =
         "Here is a performance report for a PC game from GameBench. In plain words, explain what limits it and suggest what to try next, one change at a time, without promising a frame rate gain.";
 
-    /// <summary>A game name that is safe to use in a file name.</summary>
-    public static string FileName(string game)
-    {
-        var clean = string.Concat(game.Where(c => !System.IO.Path.GetInvalidFileNameChars().Contains(c))).Trim(' ', '.');
-        return clean.Length > 0 ? clean : "recording";
-    }
-
     /// <summary>The same content as report.md, with one line telling an assistant what to do with it.</summary>
     public static string ForAi(RecordingStore store, string id, Action<string> log) =>
         AiInstruction + "\n\n" + ReportBuilder.Markdown(RecordingFiles.Summarize(store, id, log));
