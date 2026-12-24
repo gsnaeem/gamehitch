@@ -127,7 +127,7 @@ public sealed record RecordingSummary
         if (c.Settings is null) missing.Add("in-game settings");
         if (c.FrameGen is null) missing.Add("whether frame generation was on");
         var telemetry = c.Telemetry is null ? null
-            : TelemetrySummary.From(c.Telemetry, t => t >= a.FromSec && t <= a.ToSec && !a.Excluded.Contains(t), c.Process);
+            : TelemetrySummary.From(c.Telemetry, a.Covers, c.Process);
         if (telemetry is null) missing.Add("temperatures, clocks, power, VRAM use, CPU load and background programs");
         else
         {
