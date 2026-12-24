@@ -122,13 +122,84 @@
                 </Border>
 
                 <Border Style="{StaticResource Row}">
-                    <DockPanel>
-                        <Button DockPanel.Dock="Right" Content="Copy setup" Command="{Binding CopyAgentSetupCommand}" VerticalAlignment="Center" AutomationProperties.Name="Copy the AI agent setup"/>
-                        <StackPanel Style="{StaticResource Words}">
-                            <TextBlock Text="AI agents" Style="{StaticResource Strong}"/>
-                            <TextBlock Text="Lets an AI app read and compare your recordings, never change them. What it reads goes to that app." Style="{StaticResource Hint}"/>
-                        </StackPanel>
-                    </DockPanel>
+                    <StackPanel>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Copy setup" Command="{Binding CopyAgentSetupCommand}" VerticalAlignment="Center" AutomationProperties.Name="Copy the AI agent setup"/>
+                            <StackPanel Style="{StaticResource Words}">
+                                <TextBlock Text="AI agents" Style="{StaticResource Strong}"/>
+                                <TextBlock Text="Lets an AI app read and compare your recordings, never change them. What it reads goes to that app." Style="{StaticResource Hint}"/>
+                            </StackPanel>
+                        </DockPanel>
+
+                        <TextBlock Text="No supported AI apps were found on this PC. Use Copy setup to add GameBench yourself."
+                                   Style="{StaticResource Subtle}" FontSize="12" Margin="0,10,0,0"
+                                   Visibility="{Binding NoAgentsFound, Converter={StaticResource BoolToVis}}"/>
+
+                        <ItemsControl ItemsSource="{Binding Agents}" Margin="0,8,0,0" IsTabStop="False"
+                                      Visibility="{Binding HasAgents, Converter={StaticResource BoolToVis}}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="0,8">
+                                        <DockPanel>
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                                                <Button Content="Connect" Height="28" Padding="11,0" FontSize="12.5"
+                                                        Command="{Binding ConnectCommand}" IsEnabled="{Binding NotBusy}"
+                                                        AutomationProperties.Name="{Binding ConnectName}"
+                                                        Visibility="{Binding CanConnect, Converter={StaticResource BoolToVis}}"/>
+                                                <Button Content="Update" Height="28" Padding="11,0" FontSize="12.5"
+                                                        Command="{Binding UpdateCommand}" IsEnabled="{Binding NotBusy}"
+                                                        AutomationProperties.Name="{Binding UpdateName}"
+                                                        Visibility="{Binding CanUpdate, Converter={StaticResource BoolToVis}}"/>
+                                                <Button Content="Disconnect" Height="28" Padding="11,0" FontSize="12.5" Margin="6,0,0,0"
+                                                        Command="{Binding DisconnectCommand}" IsEnabled="{Binding NotBusy}"
+                                                        AutomationProperties.Name="{Binding DisconnectName}"
+                                                        Visibility="{Binding CanDisconnect, Converter={StaticResource BoolToVis}}"/>
+                                            </StackPanel>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <WrapPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Name}" Style="{StaticResource Strong}" FontSize="13" MinWidth="124" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <Ellipse Width="8" Height="8" Stroke="{DynamicResource Text3}" StrokeThickness="1.5" Margin="0,0,6,0" VerticalAlignment="Center"
+                                                                 Visibility="{Binding IsNotConnected, Converter={StaticResource BoolToVis}}"/>
+                                                        <local:Icon Data="{StaticResource IconCheck}" Foreground="{DynamicResource Good}" Size="14" Margin="0,0,5,0" VerticalAlignment="Center"
+                                                                    Visibility="{Binding IsConnected, Converter={StaticResource BoolToVis}}"/>
+                                                        <local:Icon Data="{StaticResource IconWarn}" Foreground="{DynamicResource Warn}" Size="14" Margin="0,0,5,0" VerticalAlignment="Center"
+                                                                    Visibility="{Binding IsWarn, Converter={StaticResource BoolToVis}}"/>
+                                                        <local:Icon Data="{StaticResource IconError}" Foreground="{DynamicResource Bad}" Size="14" Margin="0,0,5,0" VerticalAlignment="Center"
+                                                                    Visibility="{Binding IsConfigError, Converter={StaticResource BoolToVis}}"/>
+                                                        <TextBlock Text="{Binding StatusText}" FontSize="12.5" VerticalAlignment="Center">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource Text2}"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsConnected}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Good}"/></DataTrigger>
+                                                                        <DataTrigger Binding="{Binding IsWarn}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Warn}"/></DataTrigger>
+                                                                        <DataTrigger Binding="{Binding IsConfigError}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Bad}"/></DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                    </StackPanel>
+                                                </WrapPanel>
+                                                <TextBlock Text="{Binding Note}" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"
+                                                           Visibility="{Binding HasNote, Converter={StaticResource BoolToVis}}"
+                                                           AutomationProperties.LiveSetting="Polite">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{DynamicResource Text3}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding NoteIsError}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Warn}"/></DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
                 </Border>
 
                 <Border Style="{StaticResource Row}">

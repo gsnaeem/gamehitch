@@ -94,6 +94,7 @@ public sealed class ShellViewModel : Observable
     {
         if (Page == Page.Settings && p != Page.Settings) Settings.CancelCapture();
         Page = p;
+        if (p == Page.Settings) _ = Settings.RefreshAgentsAsync();
     }
 
     public void OpenReport(RecordingMeta m) { _ = Report.Open(m); Go(Page.Report); }
