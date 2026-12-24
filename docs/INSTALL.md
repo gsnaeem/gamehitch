@@ -39,8 +39,8 @@ frame timing without asking every time. It takes effect after you sign out and b
 
 ## Upgrade
 
-Run the newer `GameBench-Setup-<version>.exe`. It replaces the program files in place. Close GameBench first. The
-installer offers to close it for you. Recordings and settings are kept.
+Run the newer `GameBench-Setup-<version>.exe`. It replaces the program files in place. Quit GameBench first
+(right-click its tray icon); Setup asks you to if it is still running. Recordings and settings are kept.
 
 If you installed an older per-user copy (from `%LOCALAPPDATA%\Programs\GameBench`), the installer removes that copy,
 its shortcuts and its old uninstall entry. It leaves `%LOCALAPPDATA%\GameBench` alone, so your recordings and
