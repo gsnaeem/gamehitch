@@ -20,7 +20,6 @@
     <Geometry x:Key="IconSearch">M11,3 A8,8 0 1 1 10.99,3 Z M21,21 L16.7,16.7</Geometry>
     <Geometry x:Key="IconMore">M5,12 H5.1 M12,12 H12.1 M19,12 H19.1</Geometry>
     <Geometry x:Key="IconCopy">M9,9 H21 V21 H9 Z M5,15 H4 A2,2 0 0 1 2,13 V4 A2,2 0 0 1 4,2 H13 A2,2 0 0 1 15,4 V5</Geometry>
-    <Geometry x:Key="IconSound">M11,5 L6,9 H2 V15 H6 L11,19 Z M15.5,8.5 A5,5 0 0 1 15.5,15.5</Geometry>
     <Geometry x:Key="IconShield">M12,22 C12,22 20,18 20,12 V5 L12,2 4,5 V12 C4,18 12,22 12,22 Z</Geometry>
 
     <!-- ============ text ============ -->
@@ -170,7 +169,7 @@
         </Style.Triggers>
     </Style>
 
-    <!-- ============ disclosure (Troubleshooting) ============ -->
+    <!-- ============ disclosure (Advanced) ============ -->
     <Style x:Key="Disclosure" TargetType="ToggleButton">
         <Setter Property="Foreground" Value="{DynamicResource Text}"/>
         <Setter Property="Cursor" Value="Hand"/>

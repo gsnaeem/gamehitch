@@ -55,6 +55,12 @@ public sealed class RecordingStore
 
     public RecordingStore(string? root = null) => Root = Directory.CreateDirectory(root ?? AppPaths.Recordings).FullName;
 
+    private RecordingStore(string root, bool readOnly) => Root = Path.GetFullPath(root);
+
+    /// <summary>For readers such as the MCP server: opening it creates no folder. Use only <see cref="List"/> and <see cref="Root"/>:
+    /// <see cref="Dir"/> and <see cref="CsvPath"/> create folders.</summary>
+    public static RecordingStore ReadOnly(string root) => new(root, readOnly: true);
+
     public static string NewId() => DateTime.Now.ToString("yyyyMMdd-HHmmss-fff");
 
     public string Dir(string id) => Directory.CreateDirectory(Path.Combine(Root, id)).FullName;
@@ -111,7 +117,7 @@ public sealed class RecordingStore
         {
             var f = Path.Combine(d, "recording.json");
             if (!File.Exists(f)) continue;
-            try { var m = JsonSerializer.Deserialize<RecordingMeta>(File.ReadAllText(f), Json); if (m is not null && File.Exists(Path.Combine(d, "capture.csv"))) list.Add(m); }
+            try { var m = JsonSerializer.Deserialize<RecordingMeta>(File.ReadAllText(f), Json); if (m is not null && File.Exists(Path.Combine(d, "capture.csv"))) { m.Id = Path.GetFileName(d); list.Add(m); } }   // the folder is the id: a copy keeps the old one inside
             catch { /* skip a corrupt entry rather than failing the whole list */ }
         }
         return list.OrderByDescending(m => m.CreatedUtc).ToList();

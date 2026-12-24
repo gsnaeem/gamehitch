@@ -6,7 +6,7 @@ namespace GameBench.App;
 /// <summary>What a right click on the tray icon offers.</summary>
 public static class TrayMenu
 {
-    public static ContextMenu Build(ShellViewModel shell, Action open, Action<Page> show, Action latest, Action quit)
+    public static ContextMenu Build(ShellViewModel shell, Action open, Action latest, Action quit)
     {
         var home = shell.Home;
         var menu = new ContextMenu { MinWidth = 240 };
@@ -24,11 +24,6 @@ public static class TrayMenu
         menu.Items.Add(Menus.Item("Open GameBench", open));
         menu.Items.Add(new Separator());
 
-        var notice = new MenuItem { Header = "On-screen notice", IsCheckable = true, IsChecked = shell.Settings.NoticeEnabled };
-        notice.Click += (_, _) => shell.Settings.NoticeEnabled = notice.IsChecked;
-        menu.Items.Add(notice);
-        menu.Items.Add(Menus.Item("Settings", () => show(Page.Settings)));
-        menu.Items.Add(new Separator());
         menu.Items.Add(Menus.Item("Quit", quit));
         return menu;
     }
