@@ -5,6 +5,7 @@ using System.Windows.Input;
 using GameBench.Core;
 using GameBench.Core.Analysis;
 using GameBench.Core.Settings;
+using GameBench.Core.Summary;
 using GameBench.Platform.SettingsCapture;
 using GameBench.Platform.Recording;
 
@@ -119,6 +120,19 @@ public sealed class ReportViewModel : Observable
     public string TryWhy { get; private set; } = "";
     public string ChartSummary => Has ? $"Frame rate over time. Average {Avg}, 1% low {Low}, {StutterCount} {StutterUnit}." : "Frame rate over time";
 
+    // ---- the PC during the recording ----------------------------------------------------------------------------------
+    private TelemetrySummary? _pc;
+    public IReadOnlyList<PcReading> PcUse { get; private set; } = Array.Empty<PcReading>();
+    public bool HasPcUse => PcUse.Count > 0;
+    public ChartData? UseChart { get; private set; }
+    public bool HasUseChart => UseChart is not null;
+    public bool HasGraphicsLine => UseChart?.Series.Any(s => s.Name == PcReadings.GraphicsUse) == true;
+    public bool HasProcessorLine => UseChart?.Series.Any(s => s.Name == PcReadings.ProcessorUse) == true;
+    public string UseChartSummary => "Graphics card and processor use over time. " + string.Join(" ", PcUse
+        .Where(r => r.Name is PcReadings.GraphicsUse or PcReadings.ProcessorUse).Select(r => $"{r.Name} averaged {r.Value}, {r.Highest.ToLowerInvariant()}."));
+    public IReadOnlyList<PcFigure> GraphicsFigures { get; private set; } = Array.Empty<PcFigure>();
+    public bool HasGraphicsFigures => GraphicsFigures.Count > 0;
+
     private void Apply(Analysed d)
     {
         Data = d;
@@ -155,6 +169,9 @@ public sealed class ReportViewModel : Observable
         Legend = used.Select(p => new LegendItem(p.Kind, p.Name, p.Pct + "%")).ToList();
 
         FpsChart = BuildFpsChart(d);
+        _pc = PcReadings.Summarize(d);
+        PcUse = PcReadings.Readings(_pc);
+        GraphicsFigures = PcReadings.GraphicsFigures(_pc);
         RefreshLegend = FpsChart.Reference is double r ? $"{Words.Num(r)} Hz" : "";
         (TryTitle, TryWhy) = Words.TryNext(l, h, s.AvgFps);
 
@@ -280,6 +297,7 @@ public sealed class ReportViewModel : Observable
         Stutters = worst.Select(s => new StutterRow(Words.Clock(s.T), $"{Words.Num(s.Ms)} ms", $"{Words.Num(s.GpuMs, "0.0")} ms", $"{Words.Num(s.CpuMs, "0.0")} ms", Words.StutterDetail(s.Cause))).ToList();
         StutterCaption = a.Hitches.Count == 0 ? "No stutters found in this part of the recording."
             : a.Hitches.Count > worst.Count ? $"The {worst.Count} longest of {a.Hitches.Count}" : "Longest first";
+        UseChart = FpsChart is null || !DetailsOpen ? null : PcReadings.UseChart(d.Telemetry, FpsChart);
         if (!DetailsOpen) return;
         FrameChart = BuildFrameChart();
         double slow = Hitches.Threshold(a.MedianMs);
