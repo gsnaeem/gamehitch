@@ -8,9 +8,10 @@ GameBench reads your game's frame timing from Windows (Intel **PresentMon**, via
 
 - **FPS over time** and **frame time over time** — average, 1% low, and the worst frame in every few seconds.
 - **CPU vs GPU** — which one was the bottleneck, when, and for how much of the session (a colour-coded "limited by" strip).
-- **Stutter** — a list of the worst hitches with a guess at the cause (stall / CPU-side / GPU-side), a frame-time histogram, and a percentile curve of the stutter tail.
+- **Stutter** — how many hitches, how often and how much time they cost; the worst ones with what was measured during them (not a claimed cause); a frame-time histogram and a percentile curve of the stutter tail.
+- **Automatic exclusions** — on an untrimmed recording, startup, loading stalls and focus loss are left out, and listed. The 1% low is 1000 / the 99th-percentile frame time.
 - **Every frame** — a zoomable view of the raw frames in any 2–60 s window.
-- **Plain-language findings** — "CPU-bound most of the time → lowering resolution won't help; GPU-only settings are nearly free to raise", V-Sync / compositor warnings, and a verdict against your goal.
+- **Plain-language findings** — the limiter (GPU, CPU, frame cap, or mixed) with a confidence level and the numbers behind it, judged from how busy the GPU was; V-Sync / compositor warnings; and a verdict against your goal.
 - **Compare two recordings side by side** — overlaid charts, per-metric deltas (green/red), and — for supported games — the in-game settings each recording was made with, with differences highlighted.
 
 It never launches your game or changes your game's files, and GameBench's own code never touches the game process. The bundled PresentMon's behaviour toward games has not been verified, so don't assume it is safe alongside anti-cheat without checking it yourself.
