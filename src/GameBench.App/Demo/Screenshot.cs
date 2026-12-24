@@ -41,11 +41,11 @@ internal static class Screenshot
     {
         "firstrun", "firstrun-done", "home-ready", "home-recording", "home-noframes", "home-starting", "home-saving", "home-problem-permission",
         "home-problem-declined", "home-problem-signout", "home-problem-helper", "home-problem-anticheat", "home-problem-hotkey",
-        "home-empty", "recordings", "recordings-search", "recordings-empty", "report", "report-smoothness", "report-stutter", "report-hardware", "report-settings", "report-notes", "report-nosettings",
+        "home-empty", "recordings", "recordings-search", "recordings-empty", "report", "report-smoothness", "report-stutter", "report-hardware", "report-settings", "report-nosettings",
         "report-nosettings-overview", "report-nohardware", "report-trimmed",
         "compare", "compare-all", "compare-nochange", "compare-legacy", "compare-diffgames", "compare-missingframes", "compare-empty", "settings", "settings-advanced",
         "find-start", "find-forget", "find-change", "find-working", "find-results", "find-none", "find-file", "find-problem", "find-done", "find-recording",
-        "settings-check", "dialog-delete", "dialog-quit", "dialog-tray", "share", "tray", "overlay-recording", "overlay-saved", "overlay-error",
+        "settings-check", "dialog-delete", "dialog-quit", "dialog-tray", "tray", "overlay-recording", "overlay-saved", "overlay-error",
     };
 
     public static async Task RunAsync(string outDir, string[] args)
@@ -92,7 +92,7 @@ internal static class Screenshot
                     {
                         hotkey.Taken = screen == "home-problem-hotkey";
                         var image = await RenderAsync(screen, services, size[0], size[1], scale);
-                        ShareCard.Save(image, Path.Combine(outDir, name));
+                        SavePng(image, Path.Combine(outDir, name));
                     }
                     catch (Exception ex) { errors.Add($"{name}: {ex}"); }
                 }
@@ -149,7 +149,7 @@ internal static class Screenshot
             case "home-problem-anticheat": home.PreviewPermission = PermissionState.AntiCheatFirst; home.RunningAntiCheatGame = () => "Battlefield 6"; break;
             case "recordings" or "recordings-empty": shell.Go(Page.Recordings); break;
             case "recordings-search": shell.Library.Search = "driver"; shell.Go(Page.Recordings); break;
-            case "share" or "report" or "report-smoothness" or "report-stutter" or "report-hardware" or "report-settings" or "report-notes"
+            case "report" or "report-smoothness" or "report-stutter" or "report-hardware" or "report-settings"
                  or "report-nosettings" or "report-nosettings-overview" or "report-nohardware" or "report-trimmed":
                 var report = shell.Report;
                 var opened = Row(screen is "report-nosettings" or "report-nosettings-overview" or "report-nohardware" ? "PlanetSide 2" : "Battlefield 6").Meta;
@@ -158,13 +158,14 @@ internal static class Screenshot
                 await report.Pending;
                 report.SelectedTab = screen switch
                 {
-                    "report-smoothness" => ReportViewModel.SmoothnessTab, "report-hardware" or "report-nohardware" => ReportViewModel.HardwareTab,
-                    "report-settings" or "report-nosettings" => ReportViewModel.SettingsTab, "report-notes" or "report-trimmed" => ReportViewModel.NotesTab,
+                    "report-smoothness" or "report-stutter" => ReportViewModel.StuttersTab, "report-hardware" or "report-nohardware" => ReportViewModel.HardwareTab,
+                    "report-settings" or "report-nosettings" => ReportViewModel.SettingsTab,
                     _ => ReportViewModel.OverviewTab,
                 };
-                if (screen == "report-stutter" && report.Stutters.Count > 0)
+                if (screen is "report-smoothness" or "report-stutter")
                 {
-                    report.ChooseStutter(report.Stutters[report.Stutters.Count / 2].Time);
+                    if (screen == "report-stutter" && report.Stutters.Count > 0)
+                        report.ChooseStutter(report.Stutters[report.Stutters.Count / 2].Time);
                     await report.StripPending;
                 }
                 await report.ChangesPending;
@@ -228,11 +229,6 @@ internal static class Screenshot
                 var menu = TrayMenu.Build(shell, () => { }, () => { }, () => { });
                 return await Capture(menu, 0, 0, scale);
             }
-            if (screen == "share")
-            {
-                var card = ShareCard.For(shell.Report, services.Hardware);
-                return await Capture(card, ShareCard.Width, ShareCard.Height, scale);
-            }
             // pages that scroll are drawn whole only when expanded, so normal screenshots show what fits at the target window size
             int tall = screen == "compare-all" ? 1600 : screen == "settings-advanced" ? 1320 : 0;
             var view = new ShellView { DataContext = shell, Width = width, Height = Math.Max(height, tall) };
@@ -293,5 +289,13 @@ internal static class Screenshot
         bitmap.Freeze();
         source.RootVisual = null;
         return bitmap;
+    }
+
+    private static void SavePng(BitmapSource image, string path)
+    {
+        var png = new PngBitmapEncoder();
+        png.Frames.Add(BitmapFrame.Create(image));
+        using var file = File.Create(path);
+        png.Save(file);
     }
 }

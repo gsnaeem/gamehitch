@@ -127,7 +127,7 @@ internal static class DemoData
                     double wave = 1 + 0.10 * Math.Sin(t / 9.0) + 0.06 * Math.Sin(t / 3.7);
                     double g = s.Gpu * wave * (1 + (rng.NextDouble() - 0.5) * 0.12), c = s.Cpu * wave * (1 + (rng.NextDouble() - 0.5) * 0.14);
                     double ft = s.Cap > 0 ? Math.Max(s.Cap * (1 + (rng.NextDouble() - 0.5) * 0.02), Math.Max(g, c)) : Math.Max(g, c) * 1.02;
-                    if (t >= next) { ft = s.SpikeMs * (0.8 + rng.NextDouble() * 0.5); g = 1.5; c = 2.0; next += s.SpikeEvery * (0.6 + rng.NextDouble() * 0.8); }
+                    if (t >= next) { ft = s.SpikeMs * (0.8 + rng.NextDouble() * 0.5); (g, c) = ((int)(ft * 10) % 10) switch { < 6 => (ft * 0.15, ft * 0.95), < 8 => (ft * 0.9, ft * 0.3), 8 => (1.5, 2.0), _ => (ft * 0.85, ft * 0.9) }; next += s.SpikeEvery * (0.6 + rng.NextDouble() * 0.8); }
                     w.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{exe},{pid},0x1,DXGI,0,0,1,Hardware: Independent Flip,Application,0,{ft:0.###},{Math.Min(c, ft):0.###},0,1,{Math.Min(g, ft):0.###},{Math.Min(g, ft):0.###},0,{ft + 7:0.##}"));
                     t += ft / 1000; frames++; times.Add(ft);
                 }

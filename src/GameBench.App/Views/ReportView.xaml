@@ -32,12 +32,12 @@
             </Setter>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsCompact, RelativeSource={RelativeSource AncestorType=local:ReportView}}" Value="True">
-                    <Setter Property="Padding" Value="9,7"/>
+                    <Setter Property="Padding" Value="11,7"/>
                 </DataTrigger>
             </Style.Triggers>
         </Style>
 
-        <!-- the tabs, with the trim marker beside them on every tab -->
+        <!-- the tabs, with the trim marker and Undo button beside them on every tab -->
         <Style x:Key="Tabs" TargetType="TabControl">
             <Setter Property="ItemContainerStyle" Value="{StaticResource Tab}"/>
             <Setter Property="Template">
@@ -47,36 +47,14 @@
                             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                             <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" KeyboardNavigation.TabIndex="1">
                                 <DockPanel LastChildFill="True">
-                                    <Button DockPanel.Dock="Right" Height="28" Padding="10,0" Margin="8,0,0,3" VerticalAlignment="Center" FontSize="12"
-                                            Command="{Binding ShowTrimCommand}" Visibility="{Binding IsTrimmed, Converter={StaticResource BoolToVis}}">
-                                        <Button.ToolTip>Change the trim in Notes and trim</Button.ToolTip>
-                                        <AutomationProperties.Name><Binding Path="TrimMarker" StringFormat="{}{0}. Change"/></AutomationProperties.Name>
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock>
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock">
-                                                        <Setter Property="Text" Value="{Binding TrimMarker}"/>
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding IsCompact, RelativeSource={RelativeSource AncestorType=local:ReportView}}" Value="True">
-                                                                <Setter Property="Text" Value="{Binding TrimMarkerShort}"/>
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
-                                            <TextBlock Text="Change" FontWeight="Bold" TextDecorations="Underline" Margin="8,0,0,0">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock">
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding IsCompact, RelativeSource={RelativeSource AncestorType=local:ReportView}}" Value="True">
-                                                                <Setter Property="Visibility" Value="Collapsed"/>
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
-                                        </StackPanel>
-                                    </Button>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,3"
+                                                Visibility="{Binding IsTrimmed, Converter={StaticResource BoolToVis}}">
+                                        <Border Background="{DynamicResource Surface2}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="6" Padding="8,3" Margin="0,0,6,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding TrimMarker}" FontSize="12" Foreground="{DynamicResource Text2}" Typography.NumeralAlignment="Tabular"/>
+                                        </Border>
+                                        <Button Content="Undo" Height="26" Padding="10,0" FontSize="12" Command="{Binding ResetTrimCommand}"
+                                                ToolTip="Measure the whole recording" AutomationProperties.Name="Undo trim"/>
+                                    </StackPanel>
                                     <TabPanel IsItemsHost="True" VerticalAlignment="Bottom" KeyboardNavigation.TabIndex="1"/>
                                 </DockPanel>
                             </Border>
@@ -104,11 +82,8 @@
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
                         <Button Content="Compare" AutomationProperties.Name="Compare with another recording" Margin="0,0,8,0" Click="CompareClick"/>
                         <Button Content="Copy for AI" ToolTip="Copy the report as text, ready to paste into a chat assistant" Margin="0,0,8,0" Click="CopyForAiClick"/>
-                        <Button AutomationProperties.Name="More actions" Click="MoreClick">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="More"/>
-                                <local:Icon Data="{StaticResource IconChevron}" Size="12" Margin="6,1,0,0"/>
-                            </StackPanel>
+                        <Button Style="{StaticResource Ghost}" Width="34" Height="34" Padding="0" ToolTip="Delete recording" AutomationProperties.Name="Delete recording" Click="DeleteClick">
+                            <local:Icon Data="{StaticResource IconTrash}" Size="16"/>
                         </Button>
                     </StackPanel>
                     <StackPanel VerticalAlignment="Center">
@@ -117,48 +92,42 @@
                     </StackPanel>
                 </DockPanel>
 
-                <DockPanel Margin="0,10,0,8">
-                    <local:PaceRuler x:Name="Ruler" DockPanel.Dock="Right" Width="300" Margin="16,4,0,0" VerticalAlignment="Top" Labels="Caption"
-                                     ToolTip="Bar runs from 1% low to average. Dashed line is your screen refresh rate."
-                                     Low="{Binding LowValue}" Average="{Binding AvgValue}" Refresh="{Binding RefreshValue}" BrushKey="{Binding RulerBrush}"/>
-                    <WrapPanel>
-                        <StackPanel Margin="0,0,18,0">
-                            <TextBlock Text="{Binding Avg}" Style="{StaticResource Figure}" FontSize="23" Foreground="{DynamicResource Text}"/>
-                            <TextBlock Text="FPS avg" Style="{StaticResource Subtle}" Margin="0,-2,0,0"/>
+                <WrapPanel Margin="0,10,0,10">
+                    <StackPanel Margin="0,0,18,0">
+                        <TextBlock Text="{Binding Avg}" Style="{StaticResource Figure}" FontSize="24" Foreground="{DynamicResource Text}"/>
+                        <TextBlock Text="FPS avg" Style="{StaticResource Subtle}" Margin="0,-2,0,0"/>
+                    </StackPanel>
+                    <Border BorderBrush="{DynamicResource Border}" BorderThickness="1,0,0,0" Padding="18,0" Margin="0,2">
+                        <StackPanel Margin="0,-2">
+                            <TextBlock Text="{Binding Low}" Style="{StaticResource Figure}" FontSize="24" Foreground="{DynamicResource Text}"/>
+                            <TextBlock Text="1% low" Style="{StaticResource Subtle}" Margin="0,-2,0,0" ToolTip="Frame rate over the slowest 1% of the run"/>
                         </StackPanel>
-                        <Border BorderBrush="{DynamicResource Border}" BorderThickness="1,0,0,0" Padding="18,0" Margin="0,2">
-                            <StackPanel Margin="0,-2">
-                                <TextBlock Text="{Binding Low}" Style="{StaticResource Figure}" FontSize="23" Foreground="{DynamicResource Text}"/>
-                                <TextBlock Text="1% low" Style="{StaticResource Subtle}" Margin="0,-2,0,0" ToolTip="Frame rate over the slowest 1% of the run"/>
+                    </Border>
+                    <Border BorderBrush="{DynamicResource Border}" BorderThickness="1,0,0,0" Padding="18,0" Margin="0,2">
+                        <StackPanel Margin="0,-2">
+                            <TextBlock Text="{Binding StutterCount}" Style="{StaticResource Figure}" FontSize="24" Foreground="{DynamicResource Text}"/>
+                            <TextBlock Text="{Binding StutterUnit}" Style="{StaticResource Subtle}" Margin="0,-2,0,0"/>
+                        </StackPanel>
+                    </Border>
+                    <Border BorderBrush="{DynamicResource Border}" BorderThickness="1,0,0,0" Padding="18,0,0,0" Margin="0,2" ToolTip="{Binding Headline}">
+                        <StackPanel VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <local:LimitGlyph Kind="{Binding Limit}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                <TextBlock Text="{Binding LimitName}" Style="{StaticResource Strong}" FontSize="14.5"/>
                             </StackPanel>
-                        </Border>
-                        <Border BorderBrush="{DynamicResource Border}" BorderThickness="1,0,0,0" Padding="18,0" Margin="0,2">
-                            <StackPanel Margin="0,-2">
-                                <TextBlock Text="{Binding StutterCount}" Style="{StaticResource Figure}" FontSize="23" Foreground="{DynamicResource Text}"/>
-                                <TextBlock Text="{Binding StutterUnit}" Style="{StaticResource Subtle}" Margin="0,-2,0,0"/>
-                            </StackPanel>
-                        </Border>
-                        <Border BorderBrush="{DynamicResource Border}" BorderThickness="1,0,0,0" Padding="18,0,0,0" Margin="0,2" ToolTip="{Binding Headline}">
-                            <StackPanel VerticalAlignment="Center">
-                                <StackPanel Orientation="Horizontal">
-                                    <local:LimitGlyph Kind="{Binding Limit}" VerticalAlignment="Center" Margin="0,0,7,0"/>
-                                    <TextBlock Text="{Binding LimitName}" Style="{StaticResource Strong}" FontSize="14.5"/>
-                                </StackPanel>
-                                <TextBlock Text="{Binding LimitDetail}" Style="{StaticResource Muted}" FontSize="12" Margin="0,3,0,0"/>
-                            </StackPanel>
-                        </Border>
-                    </WrapPanel>
-                </DockPanel>
+                            <TextBlock Text="{Binding LimitDetail}" Style="{StaticResource Muted}" FontSize="12" Margin="0,3,0,0"/>
+                        </StackPanel>
+                    </Border>
+                </WrapPanel>
             </StackPanel>
         </StackPanel>
 
         <TabControl x:Name="Tabs" Grid.Row="1" Style="{StaticResource Tabs}" SelectedIndex="{Binding SelectedTab, Mode=TwoWay}"
                     Visibility="{Binding Has, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Report sections">
             <TabItem Header="Overview"><local:OverviewTab x:Name="Overview"/></TabItem>
-            <TabItem Header="Smoothness"><local:SmoothnessTab x:Name="Smoothness"/></TabItem>
+            <TabItem Header="Stutters"><local:SmoothnessTab x:Name="Smoothness"/></TabItem>
             <TabItem Header="Hardware"><local:HardwareTab x:Name="HardwarePage"/></TabItem>
-            <TabItem Header="Game settings"><local:GameSettingsTab x:Name="GameSettings"/></TabItem>
-            <TabItem Header="Notes and trim"><local:NotesTab x:Name="NotesPage"/></TabItem>
+            <TabItem Header="Settings"><local:GameSettingsTab x:Name="GameSettings"/></TabItem>
         </TabControl>
     </Grid>
 </UserControl>
