@@ -10,10 +10,8 @@
         </Style>
         <DataTemplate x:Key="Row">
             <DockPanel>
-                <Button DockPanel.Dock="Right" Style="{StaticResource Ghost}" Width="32" Padding="0" VerticalAlignment="Center" Margin="4,0,0,0" Click="MoreClick"
-                        ToolTip="More actions" AutomationProperties.Name="{Binding Label, StringFormat=More actions for {0}}">
-                    <local:Icon Data="{StaticResource IconMore}"/>
-                </Button>
+                <Button DockPanel.Dock="Right" Style="{StaticResource Ghost}" Content="More" VerticalAlignment="Center" Margin="4,0,0,0" Click="MoreClick"
+                        ToolTip="Rename, show files or delete" AutomationProperties.Name="{Binding Label, StringFormat=More actions for {0}}"/>
                 <Button Style="{StaticResource RowButton}" AutomationProperties.Name="{Binding AccessibleName}" Padding="6,11"
                         Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=local:RecordingsView}}" CommandParameter="{Binding}">
                     <Grid TextElement.FontSize="13">
@@ -60,32 +58,18 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
         <Grid Margin="28,18,28,26" MaxWidth="1080">
             <StackPanel DataContext="{Binding Library}">
-                <DockPanel>
-                    <Button DockPanel.Dock="Right" VerticalAlignment="Top" Content="Compare two"
-                            Command="{Binding DataContext.CompareCommand, RelativeSource={RelativeSource AncestorType=local:RecordingsView}}"/>
-                    <StackPanel>
-                        <TextBlock Text="Recordings" Style="{StaticResource PageTitle}"/>
-                        <TextBlock Text="Grouped by game. Open any recording to see its report." Style="{StaticResource Muted}" Margin="0,4,0,0"/>
-                    </StackPanel>
-                </DockPanel>
+                <StackPanel>
+                    <TextBlock Text="Recordings" Style="{StaticResource PageTitle}"/>
+                    <TextBlock Text="Grouped by game. Open any recording to see its report." Style="{StaticResource Muted}" Margin="0,4,0,0"/>
+                </StackPanel>
 
-                <WrapPanel Margin="0,16,0,20">
-                    <Grid Width="340" Margin="0,0,10,8">
-                        <TextBox x:Name="SearchBox" Padding="32,7,9,7" Height="34" AutomationProperties.Name="Search recordings" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"/>
-                        <local:Icon Data="{StaticResource IconSearch}" Size="15" Foreground="{DynamicResource Text3}" HorizontalAlignment="Left" Margin="10,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
-                        <TextBlock Text="Search games, notes or dates" Style="{StaticResource Subtle}" FontSize="13" Margin="34,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
-                            <TextBlock.Visibility><Binding Path="Search.Length" Converter="{StaticResource ZeroToVis}"/></TextBlock.Visibility>
-                        </TextBlock>
-                    </Grid>
-                    <Border Style="{StaticResource SegWell}" Height="34" Margin="0,0,0,8">
-                        <StackPanel Orientation="Horizontal">
-                            <RadioButton Style="{StaticResource Seg}" GroupName="filter" Content="All" IsChecked="{Binding IsAll}"/>
-                            <RadioButton Style="{StaticResource Seg}" GroupName="filter" Content="Has stutters" IsChecked="{Binding IsStutters}"/>
-                            <RadioButton Style="{StaticResource Seg}" GroupName="filter" Content="Graphics card" IsChecked="{Binding IsGpu}" AutomationProperties.Name="Held back by the graphics card"/>
-                            <RadioButton Style="{StaticResource Seg}" GroupName="filter" Content="Processor" IsChecked="{Binding IsCpu}" AutomationProperties.Name="Held back by the processor"/>
-                        </StackPanel>
-                    </Border>
-                </WrapPanel>
+                <Grid Width="340" HorizontalAlignment="Left" Margin="0,16,0,20">
+                    <TextBox x:Name="SearchBox" Padding="32,7,9,7" Height="34" AutomationProperties.Name="Search recordings" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"/>
+                    <local:Icon Data="{StaticResource IconSearch}" Size="15" Foreground="{DynamicResource Text3}" HorizontalAlignment="Left" Margin="10,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                    <TextBlock Text="Search games, notes or dates" Style="{StaticResource Subtle}" FontSize="13" Margin="34,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
+                        <TextBlock.Visibility><Binding Path="Search.Length" Converter="{StaticResource ZeroToVis}"/></TextBlock.Visibility>
+                    </TextBlock>
+                </Grid>
 
                 <Grid Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
                     <Rectangle Stroke="{DynamicResource BorderStrong}" StrokeDashArray="4 3" RadiusX="12" RadiusY="12"/>
@@ -96,7 +80,7 @@
                 </Grid>
                 <Grid Visibility="{Binding NoMatches, Converter={StaticResource BoolToVis}}">
                     <Rectangle Stroke="{DynamicResource BorderStrong}" StrokeDashArray="4 3" RadiusX="12" RadiusY="12"/>
-                    <TextBlock Text="No recordings match. Try another word or filter." Style="{StaticResource Muted}" TextAlignment="Center" Margin="20,36"/>
+                    <TextBlock Text="No recordings match. Try another word." Style="{StaticResource Muted}" TextAlignment="Center" Margin="20,36"/>
                 </Grid>
 
                 <ItemsControl ItemsSource="{Binding Groups}" IsTabStop="False">

@@ -43,9 +43,9 @@ internal static class Screenshot
         "home-problem-declined", "home-problem-signout", "home-problem-helper", "home-problem-anticheat", "home-problem-hotkey",
         "home-empty", "recordings", "recordings-search", "recordings-empty", "report", "report-smoothness", "report-stutter", "report-hardware", "report-settings", "report-notes", "report-nosettings",
         "report-nosettings-overview", "report-nohardware", "report-trimmed",
-        "compare", "compare-all", "compare-nochange", "compare-legacy", "settings", "settings-off",
+        "compare", "compare-all", "compare-nochange", "compare-legacy", "settings", "settings-advanced",
         "find-start", "find-forget", "find-change", "find-working", "find-results", "find-none", "find-file", "find-problem", "find-done", "find-recording",
-        "settings-trouble", "dialog-delete", "dialog-quit", "dialog-tray", "share", "tray", "overlay-recording", "overlay-saved", "overlay-error",
+        "settings-check", "dialog-delete", "dialog-quit", "dialog-tray", "share", "tray", "overlay-recording", "overlay-saved", "overlay-error",
     };
 
     public static async Task RunAsync(string outDir, string[] args)
@@ -170,16 +170,19 @@ internal static class Screenshot
                 await shell.Compare.Pending;
                 if (screen == "compare-all") shell.Compare.ShowAllCommand.Execute(null);
                 break;
-            case "settings" or "settings-off":
-                services.Settings.LookUpSettingsLocations = screen == "settings";
+            case "settings" or "settings-advanced" or "settings-check":
+                home.PreviewPermission = PermissionState.CanRecord;
                 shell.Go(Page.Settings);
+                shell.Settings.AdvancedOpen = screen == "settings-advanced";
+                if (screen == "settings-check")
+                    shell.Settings.Show("Recording works. GameBench saw frames from apps on your screen. If something else is wrong, copy the report and paste it where you ask for help.",
+                                        attention: false, report: "GameBench report");
                 break;
             case var _ when screen.StartsWith("find-"):
                 shell.OpenReport(Row("PlanetSide 2").Meta);
                 await shell.Report.Pending;
                 PreviewFind(shell.Find, screen);
                 break;
-            case "settings-trouble": shell.Go(Page.Settings); services.Log("Ready. Recording can start."); shell.Settings.TroubleOpen = true; shell.Settings.Result = "Recording works. GameBench saw frames from apps on your screen."; break;
             case "dialog-delete": shell.Go(Page.Recordings); _ = shell.DeleteAsync(Row("PlanetSide 2")); break;
             case "dialog-quit": home.PreviewState = RecorderState.Recording; _ = shell.Ask(Dialogs.QuitWhileRecording()); break;
             case "dialog-tray": _ = shell.Ask(Dialogs.KeepsRunning(home.HotkeyText)); break;
@@ -192,7 +195,7 @@ internal static class Screenshot
             if (screen == "tray")
             {
                 home.PreviewState = RecorderState.Ready;
-                var menu = TrayMenu.Build(shell, () => { }, _ => { }, () => { }, () => { });
+                var menu = TrayMenu.Build(shell, () => { }, () => { }, () => { });
                 return await Capture(menu, 0, 0, scale);
             }
             if (screen == "share")
@@ -201,7 +204,7 @@ internal static class Screenshot
                 return await Capture(card, ShareCard.Width, ShareCard.Height, scale);
             }
             // pages that scroll are drawn whole, so everything on them can be looked at
-            int tall = screen.StartsWith("compare") ? (screen == "compare-all" ? 2300 : 1900) : screen.StartsWith("settings") ? 1500 : 0;
+            int tall = screen.StartsWith("compare") ? (screen == "compare-all" ? 2300 : 1900) : screen == "settings-advanced" ? 1000 : 0;
             var view = new ShellView { DataContext = shell, Width = width, Height = Math.Max(height, tall) };
             return await Capture(view, width, (int)view.Height, scale);
         }
