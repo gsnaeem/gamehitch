@@ -36,7 +36,9 @@ public static class FolderReadme
         - GPU busy: share of frame time the GPU was working on the game. GPU wait: idle gaps inside the GPU's work.
         - CPU busy: time the game's CPU side spent on a frame, including waits inside the game. It is not CPU load.
         - Limiter verdict (`gpu`, `cpu`, `cap`, `mixed`, `unknown`): from GPU busy. 90% or more means GPU-limited, less
-          means the GPU was waiting for work. `cap` means the frame rate was held by a frame limiter or V-Sync.
+          means the GPU was waiting for work. `cap` means the frame rate was held by a frame limiter or V-Sync. This
+          includes a limit that some frames missed: many frames at one shortest frame time while the CPU side waited
+          and the GPU had time to spare. Confidence is then lower.
           It describes average FPS, not hitches.
         - `limiter.shares`: percent of analysed time, judged second by second.
         - Hitch: a frame at least 2.5 times the median frame time and at least 8 ms above it; slow frames under 0.25 s
@@ -49,7 +51,9 @@ public static class FolderReadme
         - `presentation.cap.settingFps`: the frame limit switched on in the game's settings file. `setting` says whether
           the measured frame rate `matches` it, `exceeded` it (so it was not active) or it was `not seen`.
         - `settings`: read from the game's settings file when recording started (`settingsSource`). Values marked `(raw)`
-          are the file's numbers; their in-game names are not known.
+          are the file's numbers; their in-game names are not known. They are listed in order of likely effect on
+          performance. A setting held by two files is listed once, from the game's main file (else the newest one);
+          `settingsSource.differingFiles` names other files that held different values. settings.json keeps every file.
         - `changedSincePrevious`: compared with the recording of the same game before this one. `outcome` says what could
           be concluded; "no saved change found" does not prove nothing changed, because some games only save when they
           close. `asWritten` values are exactly what the game's file says. Added fields like this one do not change

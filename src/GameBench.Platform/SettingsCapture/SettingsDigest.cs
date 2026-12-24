@@ -51,26 +51,53 @@ public static class SettingsDigest
     public static GameProfile? ProfileFor(GameBench.Core.GameRecord game, IEnumerable<GameProfile> profiles) =>
         profiles.FirstOrDefault(p => ProfileRepository.Matches(p, game));
 
-    /// <summary>Every stored setting, one per section and key; where two files hold the same one, the newest file wins.</summary>
-    public static IReadOnlyList<SettingItem> Items(GameSettingsSnapshot? snapshot, GameProfile? profile)
+    /// <summary>Every stored setting, once. Where two files hold the same one, the game's main file wins.</summary>
+    public static IReadOnlyList<SettingItem> Items(GameSettingsSnapshot? snapshot, GameProfile? profile) => Merge(snapshot, profile).Items;
+
+    /// <summary><see cref="Items"/>, and which other files held a different value for one of them.</summary>
+    public static (IReadOnlyList<SettingItem> Items, IReadOnlyList<DifferingFile> Differing) Merge(GameSettingsSnapshot? snapshot, GameProfile? profile)
     {
         var items = new List<SettingItem>();
-        var seen = new HashSet<(string, string)>();
-        var names = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var file in Newest(snapshot))
+        var keys = new Dictionary<(string, string), SettingItem>();
+        var names = new Dictionary<string, List<SettingItem>>(StringComparer.Ordinal);
+        var differing = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        foreach (var file in Ordered(snapshot))
             foreach (var e in file.Entries)
             {
-                if (!seen.Add((e.Section.ToLowerInvariant(), e.Key.ToLowerInvariant()))) continue;
+                var key = (e.Section.ToLowerInvariant(), e.Key.ToLowerInvariant());
                 var item = Describe(file, e, profile);
+                var match = SettingMeanings.MatchName(item.Name);
+                if (!names.TryGetValue(match, out var same)) names[match] = same = new();
+                // already told by a file that counts for more
+                var earlier = keys.TryGetValue(key, out var held) && held.File != file.Label ? new() { held }
+                    : same.Where(i => i.File != file.Label).ToList();
+                if (earlier.Count > 0)
+                {
+                    if (earlier.Any(i => Agree(i.Value, item.Value))) continue;
+                    if (!differing.TryGetValue(file.Label, out var which)) differing[file.Label] = which = new(StringComparer.Ordinal);
+                    which.Add(match);
+                    continue;
+                }
+                if (!keys.TryAdd(key, item)) continue;
                 // the same key in two sections reads as one line unless the values differ
-                if (!names.Add(item.Name + "\n" + item.Value)) continue;
+                if (same.Any(i => i.Name == item.Name && i.Value == item.Value)) continue;
+                same.Add(item);
                 items.Add(item);
             }
-        return items.OrderBy(i => i.Group).ThenBy(i => i.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        return (items.OrderBy(i => i.Group).ThenBy(i => i.Name, StringComparer.OrdinalIgnoreCase).ToList(),
+                differing.Select(d => new DifferingFile(d.Key, d.Value.Count)).OrderBy(d => d.File, StringComparer.Ordinal).ToList());
     }
 
-    private static IEnumerable<SettingsFile> Newest(GameSettingsSnapshot? s) =>
-        (s?.Files ?? new()).Where(f => f.Status == SettingsFileStatus.Read && f.Entries.Count > 0).OrderByDescending(f => f.ModifiedUtc);
+    private static bool Agree(string a, string b)
+    {
+        static string Flag(string v) => v.Trim().ToLowerInvariant() switch { "true" or "on" => "1", "false" or "off" => "0", _ => v };
+        return SettingsComparer.SameValue(Flag(a), Flag(b));
+    }
+
+    /// <summary>The main file first; files with no order among them go newest first.</summary>
+    private static IEnumerable<SettingsFile> Ordered(GameSettingsSnapshot? s) =>
+        (s?.Files ?? new()).Where(f => f.Status == SettingsFileStatus.Read && f.Entries.Count > 0)
+        .OrderBy(f => f.Rank ?? int.MaxValue).ThenByDescending(f => f.ModifiedUtc);
 
     private static bool At(SettingEntry e, SettingLocator at) =>
         at.CfgKey is { } cfg ? e.Key.Equals(cfg, StringComparison.OrdinalIgnoreCase)
@@ -117,18 +144,19 @@ public static class SettingsDigest
     /// <summary>The short form that feeds the summary; null when the snapshot holds no setting.</summary>
     public static SettingsSnapshot? Digest(GameSettingsSnapshot? snapshot, GameProfile? profile)
     {
-        var files = Newest(snapshot).ToList();
+        var files = Ordered(snapshot).ToList();
         if (files.Count == 0) return null;
         var all = files.SelectMany(f => f.Entries.Select(e => (File: f, Entry: e))).ToList();
         SettingEntry? Find(string key) => all.FirstOrDefault(x => x.Entry.Key.Equals(key, StringComparison.OrdinalIgnoreCase)).Entry;
         double? Positive(string? text) => Number(text) is double v and > 0 ? v : null;
 
-        var items = Items(snapshot, profile);
+        var (items, differing) = Merge(snapshot, profile);
         bool frostbite = all.Any(x => x.Entry.Key.StartsWith("GstRender.", StringComparison.Ordinal));
         var digest = new SettingsSnapshot
         {
             ProfileId = profile?.Id ?? "", ProfileName = profile?.DisplayName ?? "", Verified = profile?.Verified ?? false,
             SourceFile = files[0].Label, SourceModifiedUtc = files[0].ModifiedUtc,
+            DifferingFiles = differing.Count > 0 ? differing.ToList() : null,
         };
         // a game GameBench knows about shows its curated settings; any other shows what its file holds
         bool curated = frostbite || profile is not null && items.Any(i => profile.Settings.Any(s => s.Label == i.Name));

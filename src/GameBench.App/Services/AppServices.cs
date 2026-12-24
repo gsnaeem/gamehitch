@@ -85,6 +85,7 @@ public sealed class AppServices
         Sounds = Outside.Sounds();
         Startup = Outside.Startup();
         _hardware = Task.Run(Outside.Hardware);
+        Store.Log = Log;
         foreach (var e in Profiles.LoadErrors) Log("Profile error: " + e);
         var data = Outside.SettingsData ?? AppPaths.Root;
         Catalogue = new LudusaviCatalogue(data, Outside.CatalogueHandler, Outside.CatalogueLimits);

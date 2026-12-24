@@ -8,6 +8,9 @@ public enum SettingsFileStatus { Read, Binary, TooLarge, UnknownFormat, TooSlow,
 /// <summary>One setting that passed the privacy filter. <paramref name="Value"/> is the text as the game wrote it.</summary>
 public sealed record SettingEntry(string Section, string Key, string Value);
 
+/// <param name="Settings">How many settings it held another value for than the file that is shown.</param>
+public sealed record DifferingFile(string File, int Settings);
+
 public sealed class SettingsFile
 {
     /// <summary>Where the file is, written with a folder token ("{Documents}/Game/x.ini"). Never a personal path.</summary>
@@ -16,6 +19,8 @@ public sealed class SettingsFile
     public SettingsFormat Format { get; set; }
     public SettingsFileStatus Status { get; set; }
     public DateTime? ModifiedUtc { get; set; }
+    /// <summary>Place in the list of files looked for (0 is the game's main one); null when there is no such order.</summary>
+    public int? Rank { get; set; }
     /// <summary>First 16 hex characters of the SHA-256 of the whole file.</summary>
     public string? Hash { get; set; }
     public List<SettingEntry> Entries { get; set; } = new();

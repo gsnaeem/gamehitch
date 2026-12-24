@@ -59,6 +59,15 @@ public class UiViewModelTests : IDisposable
     }
 
     [Fact]
+    public void ADeletedRecordingIsLogged()
+    {
+        var services = Services();
+        var meta = Saved(services.Store, "Game");
+        services.Store.Delete(meta.Id);
+        Assert.Contains($"Deleted recording {meta.Id}.", services.LogText);
+    }
+
+    [Fact]
     public async Task TheNoticeIsGoneBeforeRecordingStarts()
     {
         var services = Services();

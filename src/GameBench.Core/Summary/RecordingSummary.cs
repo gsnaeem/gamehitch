@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using GameBench.Core.Analysis;
+using GameBench.Core.Settings;
 
 namespace GameBench.Core.Summary;
 
@@ -22,7 +23,11 @@ public sealed record SystemSummary(string? Gpu = null, string? Driver = null, lo
 /// <summary>Where the in-game settings came from.</summary>
 /// <param name="ModifiedUtc">When the game last wrote the file: settings changed since then are not in it.</param>
 /// <param name="LevelNamesVerified">False when the names of keys or levels have not been checked against the game.</param>
-public sealed record SettingsSourceSummary(string File, string? ModifiedUtc, bool LevelNamesVerified);
+public sealed record SettingsSourceSummary(string File, string? ModifiedUtc, bool LevelNamesVerified)
+{
+    /// <summary>Other files that held another value for some of the listed settings; null when none did.</summary>
+    public IReadOnlyList<DifferingFile>? DifferingFiles { get; init; }
+}
 
 /// <summary>What the caller supplies besides the analysis itself.</summary>
 public sealed record SummaryContext
@@ -156,11 +161,16 @@ public sealed record RecordingSummary
             Excluded = a.Excluded.Ranges.Select(x => new ExcludedSummary(R(x.From), R(x.To), x.Reason)).ToList(),
             System = sys with { Gpu = Clip(sys.Gpu), Driver = Clip(sys.Driver), Cpu = Clip(sys.Cpu), Resolution = Clip(sys.Resolution), Windows = Clip(sys.Windows),
                 PowerPlan = Clip(sys.PowerPlan), AppVersion = Clip(sys.AppVersion), PresentMon = Clip(sys.PresentMon) },
-            Settings = c.Settings is null ? null : new SortedDictionary<string, string>(
-                c.Settings.ToDictionary(k => Clip(k.Key)!, k => Clip(k.Value) ?? ""), StringComparer.Ordinal),
+            // in the order of likely effect on performance, so that a cut list keeps what matters
+            Settings = c.Settings is null ? null : c.Settings.OrderBy(k => Relevance(k.Key)).ThenBy(k => k.Key, StringComparer.Ordinal)
+                .ToDictionary(k => Clip(k.Key)!, k => Clip(k.Value) ?? ""),
             Fps = new(R(s.AvgFps), R(s.P1Fps), R(s.P01Fps), FpsMethod),
             FrameMs = new(R(a.MedianMs), R(s.P99Ms), R(a.Frames.Max(f => f.FrameMs))),
-            SettingsSource = c.SettingsSource is null ? null : c.SettingsSource with { File = Clip(c.SettingsSource.File)! },
+            SettingsSource = c.SettingsSource is null ? null : c.SettingsSource with
+            {
+                File = Clip(c.SettingsSource.File)!,
+                DifferingFiles = c.SettingsSource.DifferingFiles?.Take(3).Select(d => d with { File = Clip(d.File)! }).ToList(),
+            },
             Telemetry = telemetry,
             ChangedSincePrevious = c.Changes is null ? null : Clean(c.Changes),
             Limiter = new(l.Verdict.ToString().ToLowerInvariant(), confidence.ToString().ToLowerInvariant(),
@@ -198,7 +208,7 @@ public sealed record RecordingSummary
             if (s.Settings is { Count: > 0 } set)
             {
                 Note("some settings (left out to keep the file small)");
-                s = s with { Settings = new SortedDictionary<string, string>(set.Take(set.Count * 3 / 4).ToDictionary(k => k.Key, k => k.Value), StringComparer.Ordinal) };
+                s = s with { Settings = set.Take(set.Count * 3 / 4).ToDictionary(k => k.Key, k => k.Value) };
             }
             else if (s.ChangedSincePrevious is { Settings.Count: > 0 } changed)
             {
@@ -223,6 +233,14 @@ public sealed record RecordingSummary
         }
         return s;
     }
+
+    private static int Relevance(string name) => SettingMeanings.Classify(name) switch
+    {
+        SettingGroup.Display => 0, SettingGroup.Upscaling => 1, SettingGroup.RayTracing => 2,
+        SettingGroup.Preset => 3, SettingGroup.FrameRate => 4, SettingGroup.Shadows => 5,
+        SettingGroup.Lighting => 6, SettingGroup.TexturesAndDetail => 7, SettingGroup.Effects => 8,
+        SettingGroup.Latency => 9, _ => 10,
+    };
 
     private static double R(double v) => double.IsFinite(v) ? Math.Round(v, 1) : 0;
     private static double? Pct(double? share) => share is double v ? R(v * 100) : null;
