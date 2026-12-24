@@ -86,18 +86,6 @@ public class ConfigReaderTests : IDisposable
     }
 
     [Fact]
-    public void SnapshotHasHumanReadableLabels()
-    {
-        var (b, _) = Make();
-        var g = new GameRecord { Id = "epic:rl", Name = "Rocket League", Store = Store.Epic, InstallDir = _dir };
-        var snap = SettingsSnapshotter.Capture(new[] { (g, b) })["epic:rl"];
-        Assert.Equal("rocket-league", snap.ProfileId);
-        Assert.Equal("Quality", snap.Labels["Render detail"]);
-        Assert.Equal("4x", snap.Labels["Anisotropic filtering"]);
-        Assert.Equal(1, snap.Levels["detail_mode"]);
-    }
-
-    [Fact]
     public void UnknownValuesAreReportedNotGuessed()
     {
         var (b, path) = Make();

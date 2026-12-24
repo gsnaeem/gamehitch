@@ -15,6 +15,7 @@ public static class FolderReadme
         | timeline.csv | One row per second. |
         | recording.json | GameBench's own metadata. |
         | telemetry.csv | Hardware readings about once a second while recording: GPU, CPU, memory, busiest programs. |
+        | settings.json | The game's graphics settings as read from its own files (read only, filtered), when recording started, stopped and after the game closed. |
         | capture.csv | Raw PresentMon 2.x output, one row per presented frame. Large. |
 
         `index.json` in this folder lists all recordings, newest first. Not every recording has every file.
@@ -49,6 +50,10 @@ public static class FolderReadme
           the measured frame rate `matches` it, `exceeded` it (so it was not active) or it was `not seen`.
         - `settings`: read from the game's settings file when recording started (`settingsSource`). Values marked `(raw)`
           are the file's numbers; their in-game names are not known.
+        - `changedSincePrevious`: compared with the recording of the same game before this one. `outcome` says what could
+          be concluded; "no saved change found" does not prove nothing changed, because some games only save when they
+          close. `asWritten` values are exactly what the game's file says. Added fields like this one do not change
+          `schemaVersion`; it changes only when existing fields change meaning.
         - `telemetry`: min/avg/max over the analysed part. `gpuThrottlePct` is the share of readings in which the NVIDIA
           driver named each reason for holding clocks back (`idle` is normal when waiting for work).
         """.ReplaceLineEndings("\n");

@@ -287,21 +287,38 @@
                             <TextBlock Text="{Binding TrimText}" Style="{StaticResource Subtle}" VerticalAlignment="Center" Margin="12,0,0,0" Typography.NumeralAlignment="Tabular"/>
                         </StackPanel>
 
-                        <StackPanel Visibility="{Binding HasSettings, Converter={StaticResource BoolToVis}}">
-                            <TextBlock Text="Game settings at the time" Style="{StaticResource Section}" Margin="0,26,0,8"/>
-                            <ItemsControl ItemsSource="{Binding Settings}" IsTabStop="False" MaxWidth="620" HorizontalAlignment="Left" Width="620">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Border Style="{StaticResource Hairline}" Padding="0,6">
-                                            <DockPanel>
-                                                <TextBlock Text="{Binding A}" Style="{StaticResource Td}" DockPanel.Dock="Right" FontWeight="SemiBold" Margin="0"/>
-                                                <TextBlock Text="{Binding Name}" Style="{StaticResource Td}" Foreground="{DynamicResource Text2}"/>
-                                            </DockPanel>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
+                        <TextBlock Text="Game settings at the time" Style="{StaticResource Section}" Margin="0,26,0,2"/>
+                        <TextBlock Text="{Binding SettingsNote}" Style="{StaticResource Subtle}" Margin="0,0,0,8" MaxWidth="620" HorizontalAlignment="Left"/>
+                        <Button Content="Find my settings" HorizontalAlignment="Left" Visibility="{Binding CanFind, Converter={StaticResource BoolToVis}}"
+                                Command="{Binding DataContext.FindSettingsCommand, RelativeSource={RelativeSource AncestorType=local:ReportView}}"/>
+                        <ItemsControl ItemsSource="{Binding SettingSections}" IsTabStop="False" HorizontalAlignment="Left" Width="620">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Title}" Style="{StaticResource Strong}" FontSize="12.5" Margin="0,10,0,2"/>
+                                        <ItemsControl ItemsSource="{Binding Lines}" IsTabStop="False">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Style="{StaticResource Hairline}" Padding="0,6">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                                            <TextBlock Text="{Binding Name}" Style="{StaticResource Td}" Foreground="{DynamicResource Text2}" Margin="0,0,12,0"/>
+                                                            <StackPanel Grid.Column="1">
+                                                                <TextBlock Text="{Binding Value}" FontSize="13" FontWeight="SemiBold" TextAlignment="Right" TextWrapping="Wrap"/>
+                                                                <TextBlock Text="as written in the game's file" Style="{StaticResource Subtle}" FontSize="11" TextAlignment="Right"
+                                                                           Visibility="{Binding AsWritten, Converter={StaticResource BoolToVis}}"/>
+                                                            </StackPanel>
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Style="{StaticResource Ghost}" Content="{Binding ShowAllSettingsText}" HorizontalAlignment="Left" Margin="0,6,0,0" Command="{Binding ShowAllSettingsCommand}"
+                                Visibility="{Binding HasMoreSettings, Converter={StaticResource BoolToVis}}"/>
 
                         <TextBlock Text="Notes" Style="{StaticResource Section}" Margin="0,26,0,2"/>
                         <TextBlock Text="What you changed before this recording, so you can tell them apart later." Style="{StaticResource Subtle}" Margin="0,0,0,8"/>
