@@ -4,6 +4,7 @@ using GameBench.Core;
 using GameBench.Core.Analysis;
 using GameBench.Core.Settings;
 using GameBench.Core.Summary;
+using GameBench.Platform.Config;
 using GameBench.Platform.SettingsCapture;
 using GameBench.Platform.Telemetry;
 
@@ -88,6 +89,20 @@ public static class RecordingFiles
     public static RecordingSummary Summarize(RecordingStore store, string id, Action<string> log) =>
         Read(store, Path.Combine(store.Root, id), log).Summary;
 
+    /// <summary><see cref="Summarize"/> with the frames and the analysis behind it. Writes nothing.</summary>
+    public static (RecordingSummary Summary, List<FrameRow> Frames, RecordingAnalysis Analysis) Analyze(RecordingStore store, string id, Action<string> log) =>
+        Read(store, Path.Combine(store.Root, id), log);
+
+    /// <summary>The short form of a recording's settings, as summary.json lists them; null when there is none.</summary>
+    public static SettingsSnapshot? ShortSettings(RecordingMeta meta, CapturedSettings? captured, Action<string> log)
+    {
+        var settings = captured?.Digest ?? meta.Settings;
+        // with two files or more, work the short form out again: earlier versions could list one setting twice
+        if (captured?.Primary is { } snapshot && snapshot.Files.Count(f => f.Status == SettingsFileStatus.Read && f.Entries.Count > 0) > 1)
+            Attempt("the settings", log, () => settings = SettingsDigest.Digest(snapshot, SettingsHistory.Profile(captured.Digest?.ProfileId)) ?? settings);
+        return settings;
+    }
+
     /// <summary>The hardware readings in a recording's folder; null when there are none or the file can't be read.</summary>
     public static IReadOnlyList<TelemetrySample>? ReadTelemetry(string dir, Action<string> log)
     {
@@ -112,11 +127,7 @@ public static class RecordingFiles
         var telemetry = ReadTelemetry(dir, log);
 
         var m = meta.Machine;
-        var captured = CapturedSettings.Read(dir, meta.Process);
-        var settings = captured?.Digest ?? meta.Settings;
-        // with two files or more, work the short form out again: earlier versions could list one setting twice
-        if (captured?.Primary is { } snapshot && snapshot.Files.Count(f => f.Status == SettingsFileStatus.Read && f.Entries.Count > 0) > 1)
-            Attempt("the settings", log, () => settings = SettingsDigest.Digest(snapshot, SettingsHistory.Profile(captured.Digest?.ProfileId)) ?? settings);
+        var settings = ShortSettings(meta, CapturedSettings.Read(dir, meta.Process), log);
         ChangesSummary? changes = null;
         Attempt("the previous recording", log, () =>
         {

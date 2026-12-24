@@ -12,7 +12,12 @@ public partial class App : Application
         base.OnStartup(e);
         var a = e.Args;
 
-        // Headless modes (no window): used by the installer, by support, and by the elevated capture helper.
+        // Headless modes (no window): used by the installer, by support, by the elevated capture helper and by AI agents.
+        // --mcp comes before the single-instance check, so it works whether or not GameBench is running.
+        if (a.Length >= 1 && a[0] == McpHost.Argument)
+        {
+            Shutdown(await Task.Run(McpHost.RunStdioAsync)); return;
+        }
         if (a.Length >= 1 && a[0] == "--selfcheck")
         {
             var text = SelfCheck.Run() + HotkeyAndDataReport();

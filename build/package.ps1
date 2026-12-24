@@ -80,10 +80,13 @@ Write-Host '== publish (self-contained, single file, win-x64)'
     -o $app --nologo -v q
 if ($LASTEXITCODE -ne 0) { throw 'publish failed' }
 
-foreach ($must in 'GameBench.exe', 'PresentMon.exe', 'profiles') {
+foreach ($must in 'GameBench.exe', 'PresentMon.exe', 'profiles', 'ModelContextProtocol-LICENSE.txt') {
     if (-not (Test-Path -LiteralPath (Join-Path $app $must))) { throw "publish is missing $must" }
 }
 Invoke-OptionalSigning (Join-Path $app 'GameBench.exe')
+
+Write-Host '== MCP server check (GameBench.exe --mcp)'
+& (Join-Path $PSScriptRoot 'mcp-check.ps1') -Exe (Join-Path $app 'GameBench.exe')
 
 # ---- 3. portable zip ------------------------------------------------------------------------------------------------
 Write-Host '== portable zip'
