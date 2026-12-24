@@ -61,9 +61,16 @@ public sealed class Recorder : IAsyncDisposable
     public event Action<string>? Log;
     public event Action<Exception>? Failed;
 
+    /// <summary>Hardware readings while recording (telemetry.csv).</summary>
+    public bool CollectTelemetry { get; set; } = true;
+    private HardwareSampler? _sampler;
+
     public Recorder(Func<CancellationToken, Task<ICaptureHost>> connect, Func<IReadOnlyList<GameRecord>> games, Func<HardwareInfo> hardware,
                     RecordingStore store, Func<Dictionary<string, SettingsSnapshot>>? snapshots = null)
-    { _connect = connect; _games = games; _hardware = hardware; _store = store; _snapshots = snapshots; }
+    {
+        _connect = connect; _games = games; _hardware = hardware; _store = store; _snapshots = snapshots;
+        _store.Log ??= m => Log?.Invoke(m);
+    }
 
     public static Func<CancellationToken, Task<ICaptureHost>> DefaultConnector(Action<string> log) => async ct =>
     {
@@ -211,7 +218,7 @@ public sealed class Recorder : IAsyncDisposable
             try
             {
                 _id = RecordingStore.NewId(); _csv = _store.CsvPath(_id); _startedUtc = DateTime.UtcNow;
-                _snapTask = _snapshots is null ? null : Task.Run(() => (Dictionary<string, SettingsSnapshot>?)_snapshots());   // read configs right now, off the hot path
+                _snapTask = Task.Run(ReadSettings);                                        // read configs right now, off the hot path
                 _writeError = null;
                 try { _marker = _store.WriteMarker(_id, _startedUtc); }
                 catch (Exception ex) { Log?.Invoke("Could not write the recording marker: " + ex.Message); }
@@ -245,6 +252,7 @@ public sealed class Recorder : IAsyncDisposable
 
             // Recording before anything can finalise it, so an instant PresentMon exit can't be overwritten by this state
             Set(RecorderState.Recording);
+            StartTelemetry();
             _tail = new CsvTail(_csv);
             _pollCts = new CancellationTokenSource();
             _ = PollAsync(_pollCts.Token);
@@ -272,6 +280,29 @@ public sealed class Recorder : IAsyncDisposable
         }
         finally { starting.TrySetResult(); }
     }
+
+    private Dictionary<string, SettingsSnapshot>? ReadSettings()
+    {
+        Dictionary<string, SettingsSnapshot>? snaps = null;
+        try { snaps = _snapshots?.Invoke(); }
+        catch (Exception ex) { Log?.Invoke("Saving without the settings snapshot: " + ex.Message); }
+        try { return SettingsSnapshotter.AddBuiltIn(snaps, _games()); }
+        catch (Exception ex) { Log?.Invoke("Saving without the settings snapshot: " + ex.Message); return snaps; }
+    }
+
+    private void StartTelemetry()
+    {
+        if (!CollectTelemetry) return;
+        try
+        {
+            IReadOnlyCollection<string> games = Array.Empty<string>();
+            try { games = _games().SelectMany(g => g.ExeNames).ToList(); } catch { /* the summary still leaves out the recorded one */ }
+            _sampler = new HardwareSampler(Path.Combine(_store.Root, _id, "telemetry.csv"), m => Log?.Invoke(m), new HardwareSampler.Options { Exclude = games });
+        }
+        catch (Exception ex) { Log?.Invoke("Recording without hardware readings: " + ex.Message); }
+    }
+
+    private void StopTelemetry() => Interlocked.Exchange(ref _sampler, null)?.Dispose();
 
     private void ReleaseMarker() { _marker?.Dispose(); _marker = null; }
 
@@ -363,6 +394,7 @@ public sealed class Recorder : IAsyncDisposable
         RecordingMeta? meta = null;
         try
         {
+            await Task.Run(StopTelemetry);
             if (!_segment)
                 Log?.Invoke($"PresentMon exited with code {exit.ExitCode}." + (string.IsNullOrWhiteSpace(exit.Log) ? "" : " Output: " + exit.Log.Trim().Replace("\r", "").Replace("\n", " | ")));
             if (!PresentMonCsv.HasFrameRows(_csv))
@@ -387,7 +419,7 @@ public sealed class Recorder : IAsyncDisposable
             Dictionary<string, SettingsSnapshot>? snaps = null;
             try { if (_snapTask is not null) snaps = await _snapTask; }
             catch (Exception ex) { Log?.Invoke("Saving without the settings snapshot: " + ex.Message); }
-            var built = RecordingBuilder.Build(_id, _startedUtc, set, _games, _hardware, snaps, m => Log?.Invoke(m));
+            var built = RecordingBuilder.Build(_id, _startedUtc, set, _games, _hardware, snaps, m => Log?.Invoke(m), captureMachine: true);
             _store.Save(built);
             meta = built;
             ReleaseMarker();
@@ -396,6 +428,7 @@ public sealed class Recorder : IAsyncDisposable
             if (_writeError is not null) Log?.Invoke("That recording is incomplete. " + _writeError);
             try { Saved?.Invoke(meta); }
             catch (Exception ex) { Log?.Invoke("Showing the saved recording failed: " + ex.Message); }
+            _ = RecordingFiles.Queue(_store, meta.Id, m => Log?.Invoke(m));       // in the background: Saved is not held up
         }
         catch (Exception ex)
         {
@@ -472,6 +505,9 @@ public sealed class Recorder : IAsyncDisposable
         try { await FinishRecordingAsync(starting).WaitAsync(ShutdownTimeout); }
         catch (Exception ex) { Log?.Invoke("Closing before the recording was saved; it will be recovered at the next start. " + ex.Message); }
         _pollCts?.Cancel();
+        StopTelemetry();
+        try { await RecordingFiles.Idle.WaitAsync(TimeSpan.FromSeconds(20)); }
+        catch (Exception ex) { Log?.Invoke("Closing before the summary files were written; they will be added at the next start. " + ex.Message); }
         var host = _host; _host = null;
         if (host is null) return;
         try { await host.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10)); }
