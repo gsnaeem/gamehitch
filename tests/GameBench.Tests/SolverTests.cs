@@ -266,18 +266,22 @@ public class CaptureHelperProtocolTests
 {
     private static string PresentMon => Path.Combine(TestEnv.RepoRoot(), "tools", "PresentMon", "PresentMon.exe");
 
-    private static GameBench.Platform.Telemetry.CaptureRequest Req(string csv) =>
-        new("gb_test" + Guid.NewGuid().ToString("N")[..8], csv, new[] { "game.exe" }, 30);
+    private static GameBench.Platform.Telemetry.CaptureRequest Req(string csv, int seconds = 30) =>
+        new("gb_test" + Guid.NewGuid().ToString("N")[..8], csv, new[] { "game.exe" }, seconds);
 
     [Fact]
     public async Task HelperRunsPresentMonAndReportsItsExitAndLog()
     {
-        // Runs the helper in-process (no UAC in tests). Non-elevated PresentMon fails with "access denied", which proves the
-        // request round-trips through the pipe, PresentMon is started with our arguments, and its exit code + log come back.
+        // Runs the helper in-process (no UAC in tests). Two outcomes, both proving the request round-trips through the pipe,
+        // PresentMon is started with our arguments, and its exit code + log come back:
+        //  - this user may run PresentMon (admin, or "Performance Log Users"): it records for the requested time and exits 0;
+        //  - otherwise PresentMon fails at once with "access denied".
+        // The recording is deliberately short (Validate() allows 5 s minimum). It used to be 30 s, the same as the deadline
+        // below, so the test raced PresentMon's own 30 s recording and failed about two runs in three.
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         await using var host = await GameBench.Platform.Telemetry.HelperCaptureHost.ConnectAsync(cts.Token,
             (pipe, pid) => _ = Task.Run(() => GameBench.Platform.Telemetry.CaptureHelper.RunAsync(pipe, pid, PresentMon)));
-        await host.StartAsync(Req(Path.Combine(AppPaths.Captures, "protocol-test.csv")), cts.Token);
+        await host.StartAsync(Req(Path.Combine(AppPaths.Captures, "protocol-test.csv"), seconds: 5), cts.Token);
         var exit = await host.WaitExitAsync(cts.Token);
         if (GameBench.Platform.Engine.Elevation.CanRunPresentMonDirectly()) { Assert.True(exit.ExitCode >= 0); return; }
         Assert.NotEqual(0, exit.ExitCode);
