@@ -13,7 +13,7 @@ GameBench reads your game's frame timing from Windows (Intel **PresentMon**, via
 - **Plain-language findings** — "CPU-bound most of the time → lowering resolution won't help; GPU-only settings are nearly free to raise", V-Sync / compositor warnings, and a verdict against your goal.
 - **Compare two recordings side by side** — overlaid charts, per-metric deltas (green/red), and — for supported games — the in-game settings each recording was made with, with differences highlighted.
 
-It never launches your game, never changes your game's files, and never touches the game process, so it's safe alongside anti-cheat.
+It never launches your game or changes your game's files, and GameBench's own code never touches the game process. The bundled PresentMon's behaviour toward games has not been verified, so don't assume it is safe alongside anti-cheat without checking it yourself.
 
 ## Install
 
@@ -24,7 +24,7 @@ Rebuild: `powershell -ExecutionPolicy Bypass -File build\package.ps1` (needs the
 ## Using it
 
 1. **Open GameBench.** It asks for Windows administrator approval **once, at startup** (so frame timing can be read). Approve it, then minimise the window. ("Enable one-click recording" in Settings removes the prompt entirely, after a sign-out/in.)
-2. **Start your game however you like** — Steam, EA app, Epic, a shortcut. GameBench doesn't launch or track it.
+2. **Start your game however you like** — Steam, EA app, Epic, a shortcut. GameBench doesn't launch or track it. Games with strict anti-cheat, such as Battlefield 6, need GameBench running and the recorder armed **before the game starts**: some anti-cheat systems stop Windows from creating the trace session once the game is running.
 3. In the scene you want to measure, press the hotkey (default **Ctrl+Shift+F9**). You hear a sound; recording runs **for as long as you like** (default safety stop: 2 hours). Press the hotkey again to stop (second sound), then a third when it's saved.
 4. **Recordings** opens with the analysis. Everything that presents frames is captured; the game is picked automatically (a known game from your library wins; otherwise the busiest app) — change it from the *Game process* dropdown if it's wrong.
 5. **Trim the range** with the sliders (skip loading screens / menus), choose a **Goal** (Visuals 60 FPS · Balanced 90 FPS · Performance = your monitor's Hz), and write what you had set in the **Notes** box.
@@ -34,13 +34,15 @@ For games with a settings profile (Rocket League, Apex Legends, Fortnite, and ge
 
 ## What has and hasn't been verified
 
-Verified here (`dotnet test` — 86 tests; `build\test-installer.ps1` — 10 checks; UI rendered off-screen from synthetic recordings and inspected):
+Verified here (`dotnet test` — the xUnit suite; `build\test-installer.ps1` — 10 checks; UI rendered off-screen from synthetic recordings and inspected):
 
 - the analyser (timelines, bottleneck share over time, hitch detection and cause, histogram, percentiles, range selection, loading-screen gaps, hour-long recordings), PresentMon CSV parsing (fast streaming reader; truncated/half-written lines; live tail of a file that is still being written),
-- the recorder state machine (arm → one hotkey starts → one hotkey stops → saves; failure paths; process picking), the recording store, the elevated-helper pipe protocol and its input validation, game discovery (Steam, Epic, EA app, GOG, Xbox, folders) against real installs, anti-cheat/engine detection, read-only config reading,
+- the recorder state machine (arm → one hotkey starts → one hotkey stops → saves; failure paths; process picking), the recording store, the elevated-helper pipe protocol and its input validation, anti-cheat/engine detection, read-only config reading,
 - the global hotkey registers on this machine, and the installer installs, runs with no .NET present, and uninstalls.
 
-**Not verified: a real recording of a real game.** That needs administrator approval and a game, which the build environment can't provide. The first things to run are **Settings → Test recording (6 s)** (records every app for 6 s and lists what it saw, no game needed), then a real session. Everything GameBench does is written to `%LOCALAPPDATA%\GameBench\logs\session.log` — including the exact PresentMon command line and PresentMon's own output — so any failure can be diagnosed from that file (Settings → *Log file*).
+Game discovery is only partly tested: the automated tests cover Steam's VDF parsing and the EA provider. The Steam, Epic, EA app, GOG, Xbox and folder scanners have not been checked against real installs.
+
+**Real games:** session logs from 2026-11-21 show successful real recordings of Battlefield 6 and PlanetSide 2. Other games have not been recorded here. Most automated tests use synthetic recordings and a stand-in for PresentMon. The first things to run on a new machine are **Settings → Test recording (6 s)** (records every app for 6 s and lists what it saw, no game needed), then a real session. Everything GameBench does is written to `%LOCALAPPDATA%\GameBench\logs\session.log` — including the exact PresentMon command line and PresentMon's own output — so any failure can be diagnosed from that file (Settings → *Log file*).
 
 ## Why it works this way
 
@@ -48,7 +50,7 @@ Earlier versions launched games, drove PresentMon per game and tried to auto-tun
 
 ## Safety
 
-GameBench only (a) reads Windows' ETW frame-timing events through the bundled PresentMon, (b) registers one global hotkey with `RegisterHotKey`, and (c) *reads* config files in your user profile. It never launches, hooks, injects into, draws over, captures, or opens a handle to a game, and never writes to a game's files (the config writer from earlier versions was removed). The elevated helper runs only the bundled PresentMon with validated arguments, over a pipe restricted to your account.
+GameBench only (a) reads Windows' ETW frame-timing events through the bundled PresentMon, (b) registers one global hotkey with `RegisterHotKey`, and (c) *reads* config files in your user profile. GameBench's own code never launches, hooks, injects into, draws over, captures, or opens a handle to a game, and never writes to a game's files (the config writer from earlier versions was removed). The bundled Intel PresentMon is a separate program; what it does with the game process has not been verified here. The elevated helper runs only the bundled PresentMon with validated arguments, over a pipe restricted to your account.
 
 ## Layout
 
@@ -59,9 +61,9 @@ src/GameBench.App        WPF UI: Record, Recordings (analysis + compare), Games,
                          (also: --selfcheck [file], --screenshot out.png [--page P] [--compare] [--scroll N] with throwaway demo data)
 tests/GameBench.Tests    xUnit (uses a throwaway data folder, never your real one)
 profiles/                game settings profiles (JSON; schemas/game-profile.v1.schema.json)
-tools/PresentMon/        pinned PresentMon 2.6.0 console build (MIT, Intel)
+tools/PresentMon/        pinned PresentMon 2.6.0 console build (MIT, Intel; licence in LICENSE.txt)
 build/                   package.ps1 (publish + zip + installer), installer scripts, installer test
-docs/ARCHITECTURE.md     original design notes (tiers/auto-tuning) — superseded by this README where they differ
+docs/history/            shelved design notes (ARCHITECTURE.md) and prototype scripts — kept for reference, not the shipped app
 ```
 
 ## Troubleshooting
@@ -71,6 +73,6 @@ docs/ARCHITECTURE.md     original design notes (tiers/auto-tuning) — supersede
 - **"PresentMon … exit code 6 / access denied"** → Windows refused to let PresentMon start its trace. GameBench writes a diagnostic report to the log automatically the first time this happens (token privileges, existing trace sessions, anti-cheat services, and four PresentMon variants); **Settings → Diagnose recording problems** produces it on demand, and `GameBench.exe --diagnose-capture report.txt` produces it from an administrator terminal (or, after a sign-out/in, from a normal one if you're in the "Performance Log Users" group). Send that report along with `session.log`.
 - "Hotkey is already used" → pick another in Settings. "Recorder not armed" → click *Arm recorder* on the Record page (the admin prompt was declined or not yet shown).
 - A 2-hour recording is ~250 MB on disk and needs a few seconds to open.
-- Games whose settings are in a binary format (e.g. Battlefield 6) have no settings snapshot; recordings, graphs and comparison all still work — use the Notes box.
+- Battlefield 6's settings file (`PROFSAVE_profile`) is plain text, but GameBench does not read it yet, so its recordings have no settings snapshot. Recordings, graphs and comparison all still work — use the Notes box.
 
 Created in [T3 Code](https://t3.codes).
