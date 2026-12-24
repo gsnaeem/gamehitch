@@ -1,6 +1,7 @@
 using System.Text.Json;
 using GameBench.Core;
 using GameBench.Platform.Config;
+using GameBench.Platform.Sys;
 
 namespace GameBench.Platform.Recording;
 
@@ -40,6 +41,8 @@ public sealed class RecordingMeta
     public List<ProcessInfo> Processes { get; set; } = new();
     /// <summary>Settings read from the game's config file when recording started (only for games with a profile).</summary>
     public SettingsSnapshot? Settings { get; set; }
+    /// <summary>The PC when the recording was saved; null for older and recovered recordings.</summary>
+    public MachineInfo? Machine { get; set; }
 
     public string DisplayName => string.IsNullOrWhiteSpace(Title) ? $"{(GameName.Length > 0 ? GameName : Process)} · {CreatedUtc.ToLocalTime():MMM d, HH:mm}" : Title;
 }
@@ -62,11 +65,20 @@ public sealed class RecordingStore
     /// <summary>Written atomically (temp file, then replace): a crash leaves the old recording.json or the new one, never half.</summary>
     public void Save(RecordingMeta m)
     {
-        var path = MetaPath(m.Id);
+        WriteAtomic(MetaPath(m.Id), fs => JsonSerializer.Serialize(fs, m, Json));
+        // a trim, note or app change: bring the derived files up to date (the first ones are queued by whoever saved it)
+        if (File.Exists(Path.Combine(Root, m.Id, "summary.json"))) RecordingFiles.Queue(this, m.Id, x => Log?.Invoke(x));
+    }
+
+    /// <summary>Where failures in the derived files are reported.</summary>
+    public Action<string>? Log { get; set; }
+
+    internal static void WriteAtomic(string path, Action<FileStream> write)
+    {
         var tmp = path + ".tmp";
         using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
         {
-            JsonSerializer.Serialize(fs, m, Json);
+            write(fs);
             fs.Flush(flushToDisk: true);
         }
         for (int attempt = 1; ; attempt++)
@@ -108,7 +120,9 @@ public sealed class RecordingStore
     public void Delete(string id)
     {
         var d = Path.Combine(Root, id);
-        if (Directory.Exists(d) && Path.GetFullPath(d).StartsWith(Path.GetFullPath(Root), StringComparison.OrdinalIgnoreCase)) Directory.Delete(d, true);
+        if (!Directory.Exists(d) || !Path.GetFullPath(d).StartsWith(Path.GetFullPath(Root), StringComparison.OrdinalIgnoreCase)) return;
+        lock (RecordingFiles.Gate) Directory.Delete(d, true);
+        RecordingFiles.Forget(this, x => Log?.Invoke(x));
     }
 }
 

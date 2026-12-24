@@ -4,7 +4,7 @@
   "displayName": "Fortnite",
   "engine": "unreal5",
   "verified": false,
-  "notes": "Edits the standard Unreal [ScalabilityGroups] in GameUserSettings.ini. Fortnite also has its own rendering-mode, Nanite/Lumen and DLSS options that this profile does not touch, and it may sync settings from your Epic account - edits can be reverted by the cloud.",
+  "notes": "UNVERIFIED against the game: level names, the frame limit, resolution and V-Sync keys are the standard Unreal ones. Edits the standard Unreal [ScalabilityGroups] in GameUserSettings.ini. Fortnite also has its own rendering-mode, Nanite/Lumen and DLSS options that this profile does not touch, and it may sync settings from your Epic account - edits can be reverted by the cloud.",
   "match": {
     "nameContains": [
       "Fortnite"

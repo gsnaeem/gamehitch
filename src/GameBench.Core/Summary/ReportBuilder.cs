@@ -10,6 +10,16 @@ public static class ReportBuilder
 
     public static string Markdown(RecordingSummary s)
     {
+        // over the limit: list fewer settings first, so the next tests survive
+        for (int settings = s.Settings?.Count ?? 0; ; settings = settings * 3 / 4)
+        {
+            var text = Compose(s, settings);
+            if (Encoding.UTF8.GetByteCount(text) <= MaxBytes || settings == 0) return Fit(text);
+        }
+    }
+
+    private static string Compose(RecordingSummary s, int settingsShown)
+    {
         var b = new StringBuilder();
         void Line(string text = "") => b.Append(text).Append('\n');
         static string N(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
@@ -28,6 +38,7 @@ public static class ReportBuilder
         Line();
         Line($"**{verdict}** (confidence: {l.Confidence}). This is about average FPS, not hitches.");
         Line();
+        if (s.Notes is { } notes) { Line($"User's notes: {notes}"); Line(); }
         Line("## Evidence");
         Line($"- FPS: average {N(s.Fps.Avg)}, 1% low {N(s.Fps.P1)}, 0.1% low {N(s.Fps.P01)}");
         Line($"- Frame time: median {N(s.FrameMs.Median)} ms, 99th percentile {N(s.FrameMs.P99)} ms, longest {N(s.FrameMs.Max)} ms");
@@ -40,6 +51,13 @@ public static class ReportBuilder
             if (s.Presentation.Cap.PotentialFps is double pot)
                 Line($"- Potential GPU-side FPS: about {N(pot)} (estimated from GPU Busy, not measured; the CPU may not reach it)");
         }
+        if (s.Presentation.Cap is { SettingFps: double limit, Setting: var how })
+            Line(how switch
+            {
+                "matches" => $"- The game's settings have a {N(limit)} FPS frame limit on, matching the measured cap",
+                "exceeded" => $"- The settings file has a {N(limit)} FPS frame limit on, but the measured rate exceeded it: it was not active",
+                _ => $"- The game's settings have a {N(limit)} FPS frame limit on; no steady cap at that rate was measured",
+            });
         Line($"- Presentation: {string.Join(", ", s.Presentation.Modes.Select(m => $"{m.Mode} {N(m.Pct)}%"))}; V-Sync {(s.Presentation.Vsync ? "on" : "off")}");
         Line($"- Analysed {Clock(s.AnalysedRange.From)}–{Clock(s.AnalysedRange.To)} of {Clock(s.DurationSec)}");
         foreach (var x in s.Excluded.Take(4)) Line($"- Excluded {Clock(x.From)}–{Clock(x.To)}: {x.Reason}");
@@ -55,12 +73,33 @@ public static class ReportBuilder
             Line("Labels say what was measured, not why.");
         }
         Line();
+        Line("## Hardware during the recording");
+        if (s.Telemetry is not { } t) Line("Not measured.");
+        else
+        {
+            foreach (var c in t.Conclusions()) Line($"- **{c}**");
+            foreach (var f in t.Figures()) Line($"- {f}");
+        }
+        var sys = s.System;
+        var machine = new[]
+        {
+            sys.Gpu, sys.Driver is null ? null : $"driver {sys.Driver}", sys.Cpu, sys.RamGb is double gb ? $"{N(gb)} GB RAM" : null,
+            sys.Resolution is null ? null : $"desktop {sys.Resolution}" + (sys.Hz is int hz ? $" at {hz} Hz" : ""),
+            sys.Windows, sys.PowerPlan is null ? null : $"power plan {sys.PowerPlan}",
+            sys.GameMode is bool gm ? $"Game Mode {(gm ? "on" : "off")}" : null,
+            sys.GpuScheduling is bool gs ? $"GPU scheduling {(gs ? "on" : "off")}" : null,
+        }.Where(x => !string.IsNullOrEmpty(x)).ToList();
+        if (machine.Count > 0) Line("- " + string.Join("; ", machine));
+        Line();
         Line("## Settings");
         if (s.Settings is not { Count: > 0 }) Line("Not captured.");
         else
         {
-            foreach (var kv in s.Settings.Take(12)) Line($"- {kv.Key}: {kv.Value}");
-            if (s.Settings.Count > 12) Line($"- …and {s.Settings.Count - 12} more (see summary.json)");
+            if (s.SettingsSource is { } src)
+                Line($"From {src.File}" + (src.ModifiedUtc is null ? "" : $", last written {src.ModifiedUtc}") +
+                     (src.LevelNamesVerified ? "." : ". Names not verified against the game; \"(raw)\" values are the file's own numbers."));
+            foreach (var chunk in s.Settings.Take(settingsShown).Select(kv => $"{kv.Key}: {kv.Value}").Chunk(4)) Line("- " + string.Join("; ", chunk));
+            if (s.Settings.Count > settingsShown) Line($"- …and {s.Settings.Count - settingsShown} more (see summary.json)");
         }
         Line();
         Line("## Unknown");
@@ -92,7 +131,7 @@ public static class ReportBuilder
         }
         if (h.Count > 0) Test("For hitches: close background programs and overlays, change nothing else, and compare hitches per minute.");
 
-        return Fit(b.ToString());
+        return b.ToString();
     }
 
     private static string Fit(string text)
