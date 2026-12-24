@@ -58,6 +58,8 @@ public sealed partial class SettingsCapturer
 
     public void Remember(GameRecord game, IEnumerable<ChosenFile> files) => _choices?.Set(SafeId(game.Id), files);
 
+    public bool HasChoice(GameRecord game) => _choices?.Get(SafeId(game.Id)) is { Count: > 0 };
+
     /// <summary>Forgets the user's choice, so rules and the catalogue apply again.</summary>
     public void Forget(GameRecord game) => _choices?.Clear(SafeId(game.Id));
 
@@ -73,14 +75,15 @@ public sealed partial class SettingsCapturer
     /// Step one of "Find it for me". After this the user changes one graphics setting and closes the game. Only lists and
     /// reads files; it never touches the game's process.
     /// </summary>
-    public SettingsListing StartFind(GameRecord game)
+    public SettingsListing StartFind(GameRecord game, CancellationToken cancel = default)
     {
-        var listing = List(game);
+        var listing = List(game, cancel);
         var names = FolderNames(game);
         bool Related(string path) => path.Split('\\').Any(s => names.Contains(LudusaviParser.Normalise(s)));
 
         foreach (var path in listing.Files.Keys.Where(Related).OrderByDescending(p => listing.Files[p].ModifiedUtc).Take(MaxBaselines))
         {
+            cancel.ThrowIfCancellationRequested();
             var (file, _) = _examiner.Examine(path, "", "");
             if (file.Status == SettingsFileStatus.Read) listing.Before[path] = file;
         }
@@ -102,7 +105,7 @@ public sealed partial class SettingsCapturer
             .Where(d => names.Contains(LudusaviParser.Normalise(Path.GetFileName(d)))).Take(20).ToList();
     }
 
-    private SettingsListing List(GameRecord game)
+    private SettingsListing List(GameRecord game, CancellationToken cancel)
     {
         var listing = new SettingsListing();
         var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -112,6 +115,7 @@ public sealed partial class SettingsCapturer
             queue.Enqueue((new DirectoryInfo(root), 0));
             while (queue.Count > 0 && listing.Files.Count < MaxListed && clock.Elapsed < TimeSpan.FromSeconds(20))
             {
+                cancel.ThrowIfCancellationRequested();
                 var (dir, depth) = queue.Dequeue();
                 try
                 {
@@ -138,9 +142,9 @@ public sealed partial class SettingsCapturer
             .Select(d => d!).Distinct(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Step two: the few files that changed and hold graphics settings, best first, for the user to confirm.</summary>
-    public IReadOnlyList<FindCandidate> FinishFind(GameRecord game, SettingsListing before)
+    public IReadOnlyList<FindCandidate> FinishFind(GameRecord game, SettingsListing before, CancellationToken cancel = default)
     {
-        var after = List(game);
+        var after = List(game, cancel);
         // "Not listed before" only counts for files written since: a cut-off listing must not invent new files.
         var since = before.StartedUtc.AddSeconds(-2);
         var changed = after.Files.Where(f => before.Files.TryGetValue(f.Key, out var old) ? old != f.Value : f.Value.ModifiedUtc >= since)
@@ -149,6 +153,7 @@ public sealed partial class SettingsCapturer
         var found = new List<FindCandidate>();
         foreach (var (path, _) in changed)
         {
+            cancel.ThrowIfCancellationRequested();
             if (_resolver.Tokenise(path, game) is not { } token) continue;
             var (file, problem) = _examiner.Examine(path, _resolver.Generalise(token), ConfigFileExaminer.EngineHint(token));
             if (problem != FileProblem.None) continue;

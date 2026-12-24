@@ -9,7 +9,7 @@ namespace GameBench.Platform.Recording;
 internal static class RecordingBuilder
 {
     public static RecordingMeta Build(string id, DateTime createdUtc, CaptureSet set, Func<IReadOnlyList<GameRecord>> games, Func<HardwareInfo> hardware,
-                                      Dictionary<string, SettingsSnapshot>? snapshots, Action<string> log, bool captureMachine = false)
+                                      Action<string> log, bool captureMachine = false)
     {
         T? Optional<T>(string what, Func<T> get)
         {
@@ -25,7 +25,6 @@ internal static class RecordingBuilder
             Id = id, CreatedUtc = createdUtc, GameId = game?.Id ?? "", GameName = game?.Name ?? "", Process = pick.Name, Pid = pick.Pid, Swap = pick.Swap,
             DurationSec = pick.DurationSec, Frames = pick.Frames.Count, RefreshHz = hw?.Display.MaxHzAtResolution ?? 0, Gpu = hw?.Gpu.Name ?? "", Cpu = hw?.Cpu ?? "",
             Processes = set.Processes.Select(p => new ProcessInfo { Name = p.Name, Pid = p.Pid, Swap = p.Swap, Frames = p.Frames.Count, DurationSec = p.DurationSec }).ToList(),
-            Settings = game is not null && snapshots is not null && snapshots.TryGetValue(game.Id, out var snap) ? snap : null,
             Machine = captureMachine ? Optional("system details", () => MachineInfo.Capture(hw)) : null,
         };
         meta.Title = $"{(meta.GameName.Length > 0 ? meta.GameName : meta.Process)} · {meta.CreatedUtc.ToLocalTime():MMM d, HH:mm}";
@@ -82,7 +81,7 @@ public static class RecordingRecovery
 
             if (!PresentMonCsv.HasFrameRows(csv)) { log($"Unfinished recording {id} has no frames; left in {dir}."); return false; }
             var set = PresentMonCsv.ReadAll(csv);                       // tolerates a truncated last line
-            var meta = RecordingBuilder.Build(id, StartTime(id, hold, csv), set, () => games, hardware, null, log);
+            var meta = RecordingBuilder.Build(id, StartTime(id, hold, csv), set, () => games, hardware, log);
             store.Save(meta);
             store.DeleteMarker(id);
             log($"Recovered unfinished recording {id}: {meta.Process}, {meta.Frames:N0} frames, {meta.DurationSec:0} s.");

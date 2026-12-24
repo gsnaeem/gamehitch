@@ -83,7 +83,8 @@ public sealed partial class SettingsCapturer
     {
         var name = Compact(game.Name);
         AddFiles(snapshot, _rules.Games.Where(r =>
-            (game.Store == Store.Steam && r.SteamAppIds.Contains(game.StoreAppId)) || r.Names.Any(n => name.Contains(n, StringComparison.Ordinal)))
+            (game.Store == Store.Steam && r.SteamAppIds.Contains(game.StoreAppId)) || r.Names.Any(n => name.Contains(n, StringComparison.Ordinal))
+            || r.Exes.Any(x => game.ExeNames.Contains(x, StringComparer.OrdinalIgnoreCase)))
             .SelectMany(r => r.Files).ToList(), game);
     }
 

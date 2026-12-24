@@ -21,6 +21,8 @@ public sealed class GameRule
     /// <summary>Matched against the game name with everything but letters and digits removed.</summary>
     public List<string> Names { get; set; } = new();
     public List<string> SteamAppIds { get; set; } = new();
+    /// <summary>Also matched by the game's program name, for libraries that list it under another title.</summary>
+    public List<string> Exes { get; set; } = new();
     public List<FileRule> Files { get; set; } = new();
 }
 
@@ -61,7 +63,7 @@ public sealed class LocationRules
           { "path": "{SavedGames}/Respawn/Apex/local/videoconfig.txt", "format": "KeyValues", "engine": "source", "graphicsOnly": true },
           { "path": "{SavedGames}/Respawn/Apex/local/settings.cfg", "format": "Cvar", "engine": "source" },
           { "path": "{SavedGames}/Respawn/Apex/profile/profile.cfg", "format": "Cvar", "engine": "source" } ] },
-        { "id": "battlefield-6", "names": ["battlefield6"], "steamAppIds": ["2807960"], "files": [
+        { "id": "battlefield-6", "names": ["battlefield6"], "steamAppIds": ["2807960"], "exes": ["bf6.exe"], "files": [
           { "path": "{Documents}/Battlefield 6/settings/PROFSAVE*_profile", "format": "Cvar", "engine": "frostbite" },
           { "path": "{Documents}/Battlefield 6/settings/steam/PROFSAVE*_profile", "format": "Cvar", "engine": "frostbite" } ] },
         { "id": "ea-sports-fc-27", "names": ["easportsfc27"], "files": [

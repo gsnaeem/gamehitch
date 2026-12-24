@@ -26,8 +26,8 @@ The build is not code-signed yet, so Windows SmartScreen may say "Windows protec
 
 ## What you get
 
-- **The report.** Average FPS, the 1% low (the frame rate over the slowest 1% of the time), the number of stutters, and what held the frame rate back: graphics card, processor, a frame-rate limit, or unclear, each with its share of the time. It also has an FPS-over-time chart, one thing to try next, and a **Details** section with the frame-time distribution, the stutters, what was left out of the numbers, trimming (skip the first 30 seconds, or cut the ends), the game settings at the time where GameBench can read them, your notes, a CSV export, and the first frames as raw data.
-- **Compare.** Two recordings side by side, with the differences in FPS and stutters, and the settings that changed. For example: [docs/images/compare-light-1280x800.png](docs/images/compare-light-1280x800.png) (made-up sample data).
+- **The report.** Average FPS, the 1% low (the frame rate over the slowest 1% of the time), the number of stutters, and what held the frame rate back: graphics card, processor, a frame-rate limit, or unclear, each with its share of the time. It also has an FPS-over-time chart, one thing to try next, and a **Details** section with the frame-time distribution, the stutters, what was left out of the numbers, trimming (skip the first 30 seconds, or cut the ends), the game settings at the time where GameBench could read them, your notes, a CSV export, and the first frames as raw data.
+- **Compare.** Two recordings side by side, with the differences in FPS and stutters, and the game settings and PC changes between them, before and after. For example: [docs/images/compare-light-1280x800.png](docs/images/compare-light-1280x800.png) (made-up sample data).
 - **Copy for AI.** Copies the report as text, ready to paste into a chat assistant.
 - **Share as image.** A PNG card you can save or copy.
 - **Files.** Each recording is a folder in `%LOCALAPPDATA%\GameBench\recordings\`, named by its start time:
@@ -39,6 +39,7 @@ The build is not code-signed yet, so Windows SmartScreen may say "Windows protec
   | `timeline.csv` | One row per second |
   | `telemetry.csv` | Hardware readings about once a second while recording |
   | `capture.csv` | Every presented frame from PresentMon. Large. |
+  | `settings.json` | The game's graphics settings, read when recording started, when it stopped, and after the game closed |
   | `recording.json` | GameBench's own metadata |
 
   The `recordings` folder also holds `README.md`, which explains every file, unit and definition, and `index.json`, which lists the recordings. AI agents can read these files directly. Not every recording has every file.
@@ -49,7 +50,8 @@ GameBench reads frame timing from Windows' own event tracing (ETW), through Inte
 
 - GameBench does not inject code into a game or hook it. It does not change game files, and it installs no driver.
 - The "Recording" and "Saved" notice is an ordinary small window of GameBench's own, shown on top for about a second and a half. It is not drawn by the game, and you can turn it off in Settings.
-- When a recording starts, GameBench reads a few game settings files, read-only, for the games listed under [Limits](#limits).
+- GameBench reads the game's settings files, read-only, when a recording starts, when it stops, and after the game closes. It keeps the graphics values.
+- To know where games keep their settings, GameBench downloads a public list from GitHub about once a week: the [Ludusavi Manifest](https://github.com/mtkennerly/ludusavi-manifest). Your games are looked up in it on your PC. The request says nothing about you or your games, though GitHub sees your IP address, as with any download. You can turn this off in Settings, which also deletes the downloaded copy.
 - No anti-cheat company has reviewed or approved GameBench, and we have not verified how PresentMon behaves alongside anti-cheat software. Do not treat GameBench as guaranteed safe. If you are unsure whether a game's anti-cheat allows it, check with the game's publisher before you use it.
 - **Recordings stay on your PC.** GameBench has no account and no usage tracking, and it does not send your recordings, your settings or anything about you or your games anywhere. A recording holds frame times, hardware readings, and the names (not the paths) of the busiest running programs. If you paste a report into an AI assistant, that is your choice, and the report then goes where that assistant sends it.
 
@@ -59,7 +61,10 @@ GameBench reads frame timing from Windows' own event tracing (ETW), through Inte
 - GameBench measures the frames a game presents. It cannot see inside the game, and it cannot see what caused a stutter. The report labels each stutter with what was measured during it, not a cause.
 - The "what is holding it back" answer is an estimate from how busy the graphics card was. The report gives its confidence.
 - Hardware readings: NVIDIA graphics cards report temperature, clock speeds and power through the NVIDIA driver. Other graphics cards report usage and memory from Windows performance counters. **There is no CPU temperature or CPU power reading.**
-- Game settings are read only for the games in the [`profiles/`](profiles/) folder (Apex Legends, Fortnite, PlanetSide 2, Rocket League, generic Unreal Engine games) and for Battlefield 6. The profiles are marked as not yet verified against the games. For other games, write your settings in the Notes box.
+- GameBench cannot find or read every game's settings. It tries its own rules first, then the downloaded list. If neither works, **Find my settings** (in the report, or in Settings) can look for the file while you change a setting in the game, or you can pick the file yourself. You can always write your settings in the Notes box.
+- Settings GameBench has no name for are shown as written in the game's file. Battlefield 6, for example, saves most quality levels as numbers.
+- Some games save their settings only when they close, and some keep them online or in a form GameBench cannot read. "No saved change" does not prove that nothing changed. The reading after the game closes needs GameBench to be still running.
+- Settings reading is new and has been tested with few real games so far.
 - The installer is not code-signed yet. See [Install](#install).
 
 ## If something goes wrong
@@ -106,4 +111,5 @@ docs/                    INSTALL.md, the UI design guide (design/), and old desi
 ## Credits and licences
 
 - **Intel PresentMon 2.6.0.** Copyright (C) 2017-2024 Intel Corporation. Released under the MIT licence. The licence is in [tools/PresentMon/LICENSE.txt](tools/PresentMon/LICENSE.txt) and is shipped with the app.
+- **Ludusavi Manifest.** Copyright (c) Matthew T. Kennerly. MIT licence. Its data is compiled mainly from [PCGamingWiki](https://www.pcgamingwiki.com), whose content is under CC BY-NC-SA 3.0. GameBench downloads it on your PC. It is not part of this repository or the installer.
 - **Licence:** to be decided before the public release.

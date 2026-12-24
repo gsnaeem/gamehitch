@@ -52,7 +52,10 @@ public sealed class ConfigReader
     }
 }
 
-/// <summary>The settings that were active when a recording started, in both machine form (levels) and human form (labels).</summary>
+/// <summary>
+/// The short, readable form of a recording's settings (see SettingsDigest). Recordings made by earlier versions carry one
+/// inside recording.json.
+/// </summary>
 public sealed class SettingsSnapshot
 {
     public string ProfileId { get; set; } = "";
@@ -67,72 +70,4 @@ public sealed class SettingsSnapshot
     /// <summary>The frame limit switched on in the file; null when off or unknown.</summary>
     public double? FrameLimitFps { get; set; }
     public bool? FrameGen { get; set; }
-}
-
-public static class SettingsSnapshotter
-{
-    /// <summary>Adds the games GameBench reads without a JSON profile. A snapshot already there is kept.</summary>
-    public static Dictionary<string, SettingsSnapshot> AddBuiltIn(Dictionary<string, SettingsSnapshot>? snapshots, IEnumerable<GameRecord> games, string? documents = null)
-    {
-        var result = snapshots ?? new();
-        foreach (var game in games.Where(g => Battlefield6Settings.Is(g) && !result.ContainsKey(g.Id)))
-        {
-            try { if (Battlefield6Settings.Read(documents) is { } snap) result[game.Id] = snap; }
-            catch { /* unreadable settings: just no snapshot */ }
-        }
-        return result;
-    }
-
-    /// <summary>Snapshot every game that has a usable profile (cheap: a few small files). Keyed by game id.</summary>
-    public static Dictionary<string, SettingsSnapshot> Capture(IEnumerable<(GameRecord game, ProfileBinding bind)> games)
-    {
-        var result = new Dictionary<string, SettingsSnapshot>();
-        foreach (var (game, bind) in games)
-        {
-            try
-            {
-                if (Capture(bind) is { } snap) result[game.Id] = snap;
-            }
-            catch { /* unreadable or locked config: just no snapshot */ }
-        }
-        return result;
-    }
-
-    /// <summary>A value that matches a level exactly gets the level's name; anything else is kept as the file's own value,
-    /// marked "(raw)". No nearest-level guessing: this records what was set.</summary>
-    private static SettingsSnapshot? Capture(ProfileBinding bind)
-    {
-        var docs = bind.Files.ToDictionary(f => f.File.Id, ConfigReader.Open);
-        var snap = new SettingsSnapshot { ProfileId = bind.Profile.Id, ProfileName = bind.Profile.DisplayName, Verified = bind.Profile.Verified };
-        foreach (var s in bind.Profile.Settings)
-        {
-            var raw = docs[s.File].Get(s);
-            if (string.IsNullOrWhiteSpace(raw)) continue;
-            int level = s.Levels.FindIndex(l => ConfigReader.ValueEquals(l.Value, raw));
-            if (level >= 0) snap.Levels[s.Id] = level;
-            snap.Labels[s.Label] = level >= 0 ? s.Levels[level].Label ?? s.Levels[level].Value : $"{raw} (raw)";
-        }
-
-        string? Raw(string file, SettingLocator at) => docs.TryGetValue(file, out var d) ? d.Get(new ProfileSetting { Locator = at }) : null;
-        double? Positive(string? text) => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) && v > 0 && double.IsFinite(v) ? v : null;
-        if (bind.Profile.FrameCap is { } cap && Positive(Raw(cap.File, cap.Locator)) is double fps)
-        {
-            snap.FrameLimitFps = fps;                                  // 0 means no limit
-            snap.Labels["Frame rate limit"] = fps.ToString("0.##", CultureInfo.InvariantCulture) + " FPS";
-        }
-        // Unreal keeps the window and V-Sync keys in the same section as the frame limit
-        if (bind.Profile.Config.Adapter == "ue-gameusersettings" && bind.Profile.FrameCap is { Locator.Section: { } section } ue)
-        {
-            string? Key(string key) => Raw(ue.File, new SettingLocator { Section = section, Key = key });
-            if (Positive(Key("ResolutionSizeX")) is double w && Positive(Key("ResolutionSizeY")) is double h) snap.Labels["Resolution"] = $"{w:0}x{h:0}";
-            if (Key("bUseVSync") is { } vsync) snap.Labels["V-Sync"] = vsync.Equals("True", StringComparison.OrdinalIgnoreCase) ? "On" : vsync.Equals("False", StringComparison.OrdinalIgnoreCase) ? "Off" : $"{vsync} (raw)";
-            if (Key("FullscreenMode") is { } mode) snap.Labels["Fullscreen mode"] = $"{mode} (raw)";
-        }
-        if (snap.Labels.Count == 0) return null;
-
-        var used = bind.Files[0];
-        snap.SourceFile = used.File.PathTemplate;                       // the pattern, so no user folder names
-        snap.SourceModifiedUtc = File.GetLastWriteTimeUtc(used.Path);
-        return snap;
-    }
 }

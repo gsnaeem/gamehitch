@@ -19,6 +19,8 @@
                     <local:Icon Data="{StaticResource IconShield}" Size="14" Margin="0,0,7,0"/>
                     <TextBlock Text="Your recordings stay on this PC." Style="{StaticResource Subtle}" FontSize="12.5"/>
                 </StackPanel>
+                <TextBlock Text="GameBench may download a public list from GitHub that says where games keep their settings. Nothing about you is sent, and you can turn it off in Settings."
+                           Style="{StaticResource Subtle}" FontSize="11.5" TextAlignment="Center" Margin="0,8,0,0" MaxWidth="400"/>
             </StackPanel>
 
             <StackPanel Width="480" VerticalAlignment="Center" Visibility="{Binding FirstRunDone, Converter={StaticResource BoolToVis}}">

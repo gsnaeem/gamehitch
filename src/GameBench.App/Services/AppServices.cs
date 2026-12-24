@@ -1,4 +1,5 @@
 using System.IO;
+using System.Net.Http;
 using System.Text;
 using GameBench.Core;
 using GameBench.Platform;
@@ -6,6 +7,7 @@ using GameBench.Platform.Config;
 using GameBench.Platform.Discovery;
 using GameBench.Platform.Engine;
 using GameBench.Platform.Recording;
+using GameBench.Platform.SettingsCapture;
 using GameBench.Platform.Sys;
 using GameBench.Platform.Telemetry;
 
@@ -22,6 +24,21 @@ public sealed record Outside
     public Func<bool> PendingSignOut { get; init; } = () => !Elevation.InPerformanceLogUsers() && GroupMembership.ListedAsPerformanceLogUser();
     /// <summary>Null: the real capture through the bundled frame reader.</summary>
     public Func<Action<string>, Func<CancellationToken, Task<ICaptureHost>>>? Capture { get; init; }
+    /// <summary>Where the downloaded list and the user's chosen files are kept; null: GameBench's data folder.</summary>
+    public string? SettingsData { get; init; }
+    /// <summary>Null: the real user folders, registry and network.</summary>
+    public UserFolders? Folders { get; init; }
+    public ICurrentUserRegistry? Registry { get; init; }
+    public HttpMessageHandler? CatalogueHandler { get; init; }
+    public CatalogueLimits? CatalogueLimits { get; init; }
+    public Func<IReadOnlyCollection<string>> RunningPrograms { get; init; } = SettingsRecorder.RunningPrograms;
+    public SettingsTiming SettingsTiming { get; init; } = new();
+    /// <summary>The open-file dialog; null when the player cancels.</summary>
+    public Func<string?> PickFile { get; init; } = () =>
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Pick the game's settings file", CheckFileExists = true };
+        return dialog.ShowDialog() == true ? dialog.FileName : null;
+    };
 }
 
 /// <summary>Everything the view models share: settings, hardware, the game library, the recorder, the logs.</summary>
@@ -51,6 +68,12 @@ public sealed class AppServices
 
     public event Action? GamesChanged;
 
+    public LudusaviCatalogue Catalogue { get; }
+    public UserChoiceStore Choices { get; }
+    public SettingsRecorder SettingsRecorder { get; }
+    /// <summary>True while a recording is being made or saved: no scanning and no downloading then.</summary>
+    public bool Measuring => Recorder.State is RecorderState.Starting or RecorderState.Recording or RecorderState.Saving or RecorderState.Testing;
+
     public static string SessionLogPath => Path.Combine(AppPaths.Logs, "session.log");
     public string LogText { get { lock (_log) return string.Join(Environment.NewLine, _log); } }
 
@@ -63,8 +86,13 @@ public sealed class AppServices
         Startup = Outside.Startup();
         _hardware = Task.Run(Outside.Hardware);
         foreach (var e in Profiles.LoadErrors) Log("Profile error: " + e);
+        var data = Outside.SettingsData ?? AppPaths.Root;
+        Catalogue = new LudusaviCatalogue(data, Outside.CatalogueHandler, Outside.CatalogueLimits);
+        Choices = new UserChoiceStore(data);
+        SettingsRecorder = new SettingsRecorder(Store, () => Games, g => Capturer(g).Capture(g), ProfileFor, () => Measuring,
+                                                Outside.RunningPrograms, Outside.SettingsTiming);
         Recorder = new Recorder((Outside.Capture ?? Recorder.DefaultConnector)(Log), () => Games, () => _hardware.GetAwaiter().GetResult(), Store,
-                                () => SettingsSnapshotter.Capture(Bound));
+                                SettingsRecorder);
         Recorder.Log += Log;
     }
 
@@ -77,6 +105,56 @@ public sealed class AppServices
     }
 
     public void Play(Cue cue) { if (Settings.SoundsEnabled) Sounds.Play(cue, Settings.SoundVolume); }
+
+    public GameBench.Core.Profiles.GameProfile? ProfileFor(GameRecord game) => SettingsDigest.ProfileFor(game, Profiles.Profiles);
+
+    /// <summary>A reader for one game's settings: the built-in places, those its profile names, and the list if allowed.</summary>
+    public SettingsCapturer Capturer(GameRecord game)
+    {
+        var rules = LocationRules.BuiltIn();
+        rules.Games.AddRange(SettingsDigest.Rules(game, Profiles.Profiles));
+        return new SettingsCapturer(rules, Outside.Folders, Outside.Registry, choices: Choices,
+                                    catalogue: Settings.LookUpSettingsLocations ? Catalogue : null);
+    }
+
+    // ---- the public list of settings locations ---------------------------------------------------------------------
+    private CancellationTokenSource _listCancel = new();
+    private Task _listWork = Task.CompletedTask;
+
+    /// <summary>Downloads the list if one is due and allowed. Does nothing while recording.</summary>
+    public Task RefreshCatalogueAsync() => _listWork = Refresh(_listWork, _listCancel.Token);
+
+    private async Task Refresh(Task before, CancellationToken cancel)
+    {
+        await before;
+        try
+        {
+            if (!Settings.LookUpSettingsLocations || cancel.IsCancellationRequested) return;
+            var result = await Catalogue.RefreshAsync(true, () => Measuring, cancel);
+            if (result is CatalogueRefresh.Updated or CatalogueRefresh.Failed) Log("List of settings locations: " + result.ToString().ToLowerInvariant());
+            // read it now, while idle, rather than in the middle of a recording
+            if (!Measuring && !cancel.IsCancellationRequested) await Task.Run(Catalogue.Load);
+        }
+        catch (Exception ex) { Log("Updating the list of settings locations failed: " + ex.GetType().Name); }
+    }
+
+    /// <summary>The user's switch. Off stops any download and deletes the copy.</summary>
+    public async Task SetCatalogueAsync(bool on)
+    {
+        Settings.LookUpSettingsLocations = on;
+        Settings.Save();
+        if (on)
+        {
+            if (_listCancel.IsCancellationRequested) _listCancel = new();
+            await RefreshCatalogueAsync();
+            return;
+        }
+        _listCancel.Cancel();
+        await _listWork;
+        if (Settings.LookUpSettingsLocations) return;             // switched back on meanwhile
+        try { Catalogue.Delete(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log("Couldn't delete the downloaded list."); }
+    }
 
     public async Task RescanAsync()
     {
@@ -116,7 +194,7 @@ public sealed class AppServices
     public async Task ShutdownAsync()
     {
         // one failing part must not stop the recording from being saved
-        try { _watcher?.Dispose(); Hotkey.Dispose(); }
+        try { _watcher?.Dispose(); Hotkey.Dispose(); _listCancel.Cancel(); }
         catch (Exception ex) { Log("Shutdown: " + ex.Message); }
         await Recorder.DisposeAsync();
         _file.Dispose();

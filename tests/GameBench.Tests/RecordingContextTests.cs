@@ -1,3 +1,6 @@
+using GameBench.Core.Profiles;
+using GameBench.Platform.SettingsCapture;
+using GameBench.Core.Settings;
 using System.Text;
 using System.Text.Json;
 using GameBench.Core;
@@ -176,31 +179,38 @@ public class RecordingFilesTests : TempDirTest
     }
 }
 
+internal static class Read
+{
+    /// <summary>Reads one file through the settings engine, as a recording would.</summary>
+    public static (GameSettingsSnapshot Raw, SettingsSnapshot? Digest) File(string dir, string file, SettingsFormat format, GameProfile? profile, string engine = "")
+    {
+        var rules = new LocationRules();
+        rules.Games.Add(new GameRule { Id = "t", Names = new() { "g" }, Files = new() { new FileRule { Path = "{InstallDir}/" + file, Format = format, Engine = engine } } });
+        var game = new GameRecord { Id = "g", Name = "g", Store = Store.Epic, InstallDir = dir };
+        var raw = new SettingsCapturer(rules, new UserFolders(null, null, null, null, null, null), forbidden: Array.Empty<string>()).Capture(game);
+        return (raw, SettingsDigest.Digest(raw, profile));
+    }
+}
+
 public class Battlefield6SettingsTests : TempDirTest
 {
-    private string Write(string relative, string text, int ageDays = 0)
-    {
-        var path = Path.Combine(Dir, "Battlefield 6", "settings", relative);
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, text);
-        File.SetLastWriteTimeUtc(path, new DateTime(2026, 6, 20, 0, 0, 0, DateTimeKind.Utc).AddDays(-ageDays));
-        return path;
-    }
-
     private const string Sample =
         "GstKeyBinding.default.Fire 1\nGstInput.MouseSensitivity 0.5\nGstRender.HUD-Enemy -1\nGstRender.ResolutionWidth 2560\nGstRender.ResolutionHeight 1440\n" +
         "GstRender.TextureQuality 2\nGstRender.FrameRateLimit 120.000000\nGstRender.FrameRateLimiterEnable 1\nGstRender.NVIDIAFrameGenerationEnabled 0\n" +
         "GstRender.FrameGeneration 0\nGstRender.ResolutionHertz 164.990997\n";
 
-    [Fact]
-    public void ReadsGraphicsKeysFromTheNewestFileAndNothingElse()
+    private SettingsSnapshot? Digest(string text)
     {
-        Write("PROFSAVE_profile", "GstRender.TextureQuality 0\n", ageDays: 30);
-        Write(@"steam\PROFSAVE_profile", "GstRender.TextureQuality 1\n", ageDays: 10);
-        Write("PROFSAVEbf6mp_profile", Sample);
-        var s = Battlefield6Settings.Read(Dir)!;
-        Assert.Equal(@"Documents\Battlefield 6\settings\PROFSAVEbf6mp_profile", s.SourceFile);
-        Assert.Equal(new DateTime(2026, 6, 20, 0, 0, 0, DateTimeKind.Utc), s.SourceModifiedUtc);
+        File.WriteAllText(Path.Combine(Dir, "PROFSAVE_profile"), text);
+        return Read.File(Dir, "PROFSAVE_profile", SettingsFormat.KeyValues, null).Digest;
+    }
+
+    [Fact]
+    public void KeepsTheValuesPlayersSawBeforeAndNothingElse()
+    {
+        var s = Digest(Sample)!;
+        Assert.EndsWith("PROFSAVE_profile", s.SourceFile);
+        Assert.NotNull(s.SourceModifiedUtc);
         Assert.Equal("2560x1440", s.Labels["Resolution"]);
         Assert.Equal("2 (raw)", s.Labels["Texture quality"]);
         Assert.Equal("On", s.Labels["Frame rate limiter"]);
@@ -213,45 +223,39 @@ public class Battlefield6SettingsTests : TempDirTest
     }
 
     [Fact]
-    public void ALimiterThatIsOffSetsNoLimit()
+    public void ALimiterThatIsOffSetsNoLimitAndFrameGenerationOnIsReported()
     {
-        Write("PROFSAVE_profile", Sample.Replace("FrameRateLimiterEnable 1", "FrameRateLimiterEnable 0"));
-        Assert.Null(Battlefield6Settings.Read(Dir)!.FrameLimitFps);
+        var s = Digest(Sample.Replace("FrameRateLimiterEnable 1", "FrameRateLimiterEnable 0").Replace("NVIDIAFrameGenerationEnabled 0", "NVIDIAFrameGenerationEnabled 1"))!;
+        Assert.Null(s.FrameLimitFps);
+        Assert.True(s.FrameGen);
+    }
+
+    [Fact]
+    public void TheBuiltInRulesFindBattlefieldByItsProgramName()
+    {
+        var docs = Path.Combine(Dir, "Documents");
+        Directory.CreateDirectory(Path.Combine(docs, "Battlefield 6", "settings", "steam"));
+        File.WriteAllText(Path.Combine(docs, "Battlefield 6", "settings", "steam", "PROFSAVE_profile"), Sample);
+        var game = new GameRecord { Id = "x", Name = "Renamed by the player", Store = Store.Manual, InstallDir = Path.Combine(Dir, "none"), ExeNames = new() { "bf6.exe" } };
+        var capturer = new SettingsCapturer(folders: new UserFolders(Dir, docs, null, null, null, null), forbidden: Array.Empty<string>());
+        Assert.Equal(120, SettingsDigest.Digest(capturer.Capture(game), null)!.FrameLimitFps);
     }
 
     [Theory]
     [InlineData("")]
     [InlineData("\0\0\u0001garbage")]
     [InlineData("GstRender.\nGstRender.TextureQuality\nGstKeyBinding.x 1\n")]
-    public void MalformedFilesGiveNoSnapshotAndFallBackToAnOlderGoodOne(string bad)
-    {
-        Write("PROFSAVE_profile", bad);
-        Assert.Null(Battlefield6Settings.Read(Dir));
-        Write("PROFSAVEbf6mp_profile", "GstRender.MeshQuality nonsense\n", ageDays: 5);
-        Assert.Equal("nonsense (raw)", Battlefield6Settings.Read(Dir)!.Labels["Mesh quality"]);
-    }
-
-    [Fact]
-    public void IsAddedForBattlefieldWithoutAProfileAndKeepsAnExistingSnapshot()
-    {
-        Write("PROFSAVE_profile", Sample);
-        var bf = new GameRecord { Id = "ea:bf6", Name = "Battlefield 6", Store = Store.Ea, InstallDir = "x" };
-        var other = new GameRecord { Id = "o", Name = "Other", Store = Store.Steam, InstallDir = "x" };
-        Assert.Equal(new[] { "ea:bf6" }, SettingsSnapshotter.AddBuiltIn(null, new[] { bf, other }, Dir).Keys);
-        var mine = new SettingsSnapshot { ProfileId = "mine" };
-        Assert.Same(mine, SettingsSnapshotter.AddBuiltIn(new() { ["ea:bf6"] = mine }, new[] { bf }, Dir)["ea:bf6"]);
-    }
+    public void MalformedFilesGiveNoSnapshot(string bad) => Assert.Null(Digest(bad));
 }
 
 public class ProfileSnapshotTests : TempDirTest
 {
     private SettingsSnapshot Snapshot(string profile, string name, string text)
     {
-        var path = Path.Combine(Dir, name);
-        File.WriteAllText(path, text);
+        File.WriteAllText(Path.Combine(Dir, name), text);
         var p = TestEnv.Profile(profile);
-        var g = new GameRecord { Id = "g", Name = "g", Store = Store.Epic, InstallDir = Dir };
-        return SettingsSnapshotter.Capture(new[] { (g, new ProfileBinding(p, new[] { new ResolvedFile(p.Config.Files[0], path) })) })["g"];
+        var format = p.Config.Files[0].Format == "kv-cfg" ? SettingsFormat.KeyValues : SettingsFormat.Ini;
+        return Read.File(Dir, name, format, p, p.Config.Adapter == "ue-gameusersettings" ? "unreal" : "").Digest!;
     }
 
     [Theory]
@@ -278,6 +282,15 @@ public class ProfileSnapshotTests : TempDirTest
         var rl = Snapshot("rocket-league", "TASystemSettings.ini", "[SystemSettings]\nDetailMode=1\nCustomFPS=0\n");
         Assert.Null(rl.FrameLimitFps);                                            // 0 is no limit
         Assert.StartsWith("{Documents}", TestEnv.Profile("rocket-league").Config.Files[0].PathTemplate);
+    }
+
+    [Fact]
+    public void ProfileNamesAreUsedForSettingsAndTheirLevels()
+    {
+        var s = Snapshot("rocket-league", "TASystemSettings.ini", "[SystemSettings]\nDetailMode=1\nMaxAnisotropy=4\n");
+        Assert.Equal("rocket-league", s.ProfileId);
+        Assert.Equal("Quality", s.Labels["Render detail"]);
+        Assert.Equal("4x", s.Labels["Anisotropic filtering"]);
     }
 }
 

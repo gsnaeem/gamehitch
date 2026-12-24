@@ -69,9 +69,9 @@ public class RecordingSafetyTests : IDisposable
     private static HardwareInfo Hw() => new(new GpuInfo("Test GPU", "NVIDIA", 12L << 30, ""), "Test CPU", 32, new DisplayInfo(2560, 1440, 165, 165, "x"));
 
     private async Task<Recorder> Armed(ScriptHost host, Func<IReadOnlyList<GameRecord>>? games = null, Func<HardwareInfo>? hw = null,
-                                       Func<Dictionary<string, GameBench.Platform.Config.SettingsSnapshot>>? snapshots = null)
+                                       SettingsRecorder? settings = null)
     {
-        var rec = new Recorder(_ => Task.FromResult<ICaptureHost>(host), games ?? (() => Array.Empty<GameRecord>()), hw ?? Hw, _store, snapshots);
+        var rec = new Recorder(_ => Task.FromResult<ICaptureHost>(host), games ?? (() => Array.Empty<GameRecord>()), hw ?? Hw, _store, settings);
         rec.Log += _log.Enqueue;
         await rec.ArmAsync();
         return rec;
@@ -83,12 +83,14 @@ public class RecordingSafetyTests : IDisposable
     public async Task OptionalPartsThatFailDoNotFailTheSave()
     {
         var rec = await Armed(new ScriptHost(), () => throw new InvalidOperationException("library"), () => throw new InvalidOperationException("hardware"),
-                              () => throw new InvalidOperationException("config"));
+                              new SettingsRecorder(_store, () => throw new InvalidOperationException("library"),
+                                  _ => new(), _ => null, () => false, () => throw new InvalidOperationException("processes")));
         await rec.StartAsync(new AppSettings());
         var meta = await rec.StopAsync();
         Assert.NotNull(meta);
         Assert.Single(_store.List());
-        foreach (var what in new[] { "library", "hardware", "config" }) Assert.Contains(_log, l => l.Contains(what));
+        foreach (var what in new[] { "library", "hardware" }) Assert.Contains(_log, l => l.Contains(what));
+        await Wait.Until(() => _log.Any(l => l.Contains("running games")));
         Assert.False(File.Exists(_store.MarkerPath(meta!.Id)));
     }
 
@@ -146,7 +148,7 @@ public class RecordingSafetyTests : IDisposable
     {
         var gate = new TaskCompletionSource();
         var snap = new ManualResetEventSlim();
-        var rec = await Armed(new ScriptHost { StartGate = gate }, snapshots: () => { snap.Wait(10000); return new(); });
+        var rec = await Armed(new ScriptHost { StartGate = gate }, hw: () => { snap.Wait(10000); return Hw(); });
         var start = rec.ToggleAsync(new AppSettings());
         Assert.Equal(RecorderState.Starting, rec.State);
         await rec.ToggleAsync(new AppSettings());                                 // second press: ignored
@@ -183,7 +185,7 @@ public class RecordingSafetyTests : IDisposable
     {
         var gate = new TaskCompletionSource();
         var snap = new ManualResetEventSlim(duringStart);
-        var rec = await Armed(new ScriptHost { StartGate = duringStart ? gate : null }, snapshots: () => { snap.Wait(10000); return new(); });
+        var rec = await Armed(new ScriptHost { StartGate = duringStart ? gate : null }, hw: () => { snap.Wait(10000); return Hw(); });
         var start = rec.StartAsync(new AppSettings());
         Task? stop = null;
         if (!duringStart) { await start; stop = rec.StopAsync(); }
@@ -201,7 +203,7 @@ public class RecordingSafetyTests : IDisposable
     public async Task ClosingGivesUpAfterItsBoundAndLeavesTheCaptureToRecover()
     {
         var snap = new ManualResetEventSlim();
-        var rec = await Armed(new ScriptHost(), snapshots: () => { snap.Wait(10000); return new(); });
+        var rec = await Armed(new ScriptHost(), hw: () => { snap.Wait(10000); return Hw(); });
         rec.ShutdownTimeout = TimeSpan.FromMilliseconds(200);
         await rec.StartAsync(new AppSettings());
         await rec.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
