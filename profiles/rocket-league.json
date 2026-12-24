@@ -4,7 +4,7 @@
   "displayName": "Rocket League",
   "engine": "unreal3",
   "verified": false,
-  "notes": "Starter profile built from the game's own TASystemSettings.ini keys. Weights are priors; GameBench re-calibrates them from your measured GPU/CPU time. Rocket League is CPU-bound on most modern GPUs, so expect the CPU-side advice to matter.",
+  "notes": "UNVERIFIED against the game: level names and whether CustomFPS is the frame limit in force. Starter profile built from the game's own TASystemSettings.ini keys. Weights are priors; GameBench re-calibrates them from your measured GPU/CPU time. Rocket League is CPU-bound on most modern GPUs, so expect the CPU-side advice to matter.",
   "match": {
     "nameContains": [
       "Rocket League"
@@ -22,7 +22,7 @@
     "files": [
       {
         "id": "sys",
-        "pathTemplate": "%USERPROFILE%\\Documents\\My Games\\Rocket League\\TAGame\\Config\\TASystemSettings.ini",
+        "pathTemplate": "{Documents}\\My Games\\Rocket League\\TAGame\\Config\\TASystemSettings.ini",
         "format": "ini",
         "writeLocation": "user-data",
         "rewritesOnExit": true

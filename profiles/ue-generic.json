@@ -4,7 +4,7 @@
   "displayName": "Unreal Engine game (generic GameUserSettings.ini)",
   "engine": "unreal5",
   "verified": false,
-  "notes": "Fallback for any Unreal Engine 4/5 game whose GameUserSettings.ini is found under %LOCALAPPDATA%\\<Project>\\Saved\\Config. Uses only the standard sg.* scalability groups, which many (not all) games honour.",
+  "notes": "UNVERIFIED per game: a game may ignore these standard Unreal keys. Fallback for any Unreal Engine 4/5 game whose GameUserSettings.ini is found under %LOCALAPPDATA%\\<Project>\\Saved\\Config. Uses only the standard sg.* scalability groups, which many (not all) games honour.",
   "match": {
     "exeGlobs": [
       "*-Win64-Shipping.exe",
