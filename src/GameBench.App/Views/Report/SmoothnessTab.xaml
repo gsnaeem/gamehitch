@@ -23,7 +23,7 @@
         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition x:Name="SideColumn" Width="344"/></Grid.ColumnDefinitions>
 
         <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-            <local:FillViewport Viewport="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
+            <local:FillViewport x:Name="Fill" VerticalAlignment="Top" Viewport="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" MaxFill="800">
                 <Grid x:Name="Main" Margin="0,0,0,14">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
@@ -43,7 +43,7 @@
                             <TextBlock Text="Slowest" Style="{StaticResource Legend}"/>
                             <TextBlock Text="Lower is better; a spike is a stutter." Style="{StaticResource Subtle}" VerticalAlignment="Center"/>
                         </WrapPanel>
-                        <local:TimeChart MinHeight="130" Data="{Binding FrameChart}" ZoomCommand="{Binding ZoomCommand}" StutterCommand="{Binding ChooseStutterCommand}"
+                        <local:TimeChart MinHeight="130" MaxHeight="480" Data="{Binding FrameChart}" ZoomCommand="{Binding ZoomCommand}" StutterCommand="{Binding ChooseStutterCommand}"
                                          PointCommand="{Binding LookAtCommand}" AutomationProperties.Name="Frame times over time"
                                          AutomationProperties.HelpText="Left and Right read values. Enter looks closely at that moment. Drag, or Shift with Left or Right then Enter, to zoom. 0 shows all."/>
                     </DockPanel>

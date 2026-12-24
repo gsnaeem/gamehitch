@@ -59,7 +59,7 @@
     </UserControl.Resources>
 
     <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-        <Grid Margin="28,14,28,16" MaxWidth="1080" DataContext="{Binding Compare}">
+        <Grid Margin="28,14,28,16" MaxWidth="1920" DataContext="{Binding Compare}">
             <StackPanel>
                 <!-- Header: game name and Before / After pickers -->
                 <WrapPanel VerticalAlignment="Center" Margin="0,0,0,2">
@@ -67,12 +67,12 @@
                     <StackPanel Orientation="Horizontal" Margin="0,0,10,4" Visibility="{Binding CanCompare, Converter={StaticResource BoolToVis}}">
                         <Line X2="16" Stroke="{DynamicResource ChartCompareA}" StrokeThickness="2" StrokeDashArray="2.5 1.5" VerticalAlignment="Center" Margin="0,0,6,0"/>
                         <TextBlock Text="Before" Style="{StaticResource Muted}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                        <ComboBox MinWidth="180" MaxWidth="310" Height="30" ItemsSource="{Binding Choices}" SelectedItem="{Binding First}" AutomationProperties.Name="Before"/>
+                        <ComboBox MinWidth="180" MaxWidth="420" Height="30" ItemsSource="{Binding Choices}" SelectedItem="{Binding First}" AutomationProperties.Name="Before"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,4" Visibility="{Binding CanCompare, Converter={StaticResource BoolToVis}}">
                         <Rectangle Width="16" Height="2.5" Fill="{DynamicResource Accent}" VerticalAlignment="Center" Margin="0,0,6,0"/>
                         <TextBlock Text="After" Style="{StaticResource Muted}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                        <ComboBox MinWidth="180" MaxWidth="310" Height="30" ItemsSource="{Binding Choices}" SelectedItem="{Binding Second}" AutomationProperties.Name="After"/>
+                        <ComboBox MinWidth="180" MaxWidth="420" Height="30" ItemsSource="{Binding Choices}" SelectedItem="{Binding Second}" AutomationProperties.Name="After"/>
                     </StackPanel>
                 </WrapPanel>
 
@@ -196,7 +196,7 @@
                             </StackPanel>
                             <TextBlock Text="Frame rate over time" Style="{StaticResource Section}" VerticalAlignment="Center"/>
                         </DockPanel>
-                        <local:TimeChart Height="162" Data="{Binding Chart}" AutomationProperties.Name="{Binding Headline, StringFormat=Frame rate over time for both recordings. {0}}"/>
+                        <local:TimeChart x:Name="CompareChart" Height="162" MinHeight="162" Data="{Binding Chart}" AutomationProperties.Name="{Binding Headline, StringFormat=Frame rate over time for both recordings. {0}}"/>
 
                         <!-- Bottom two columns: What changed in the game | Your PC and stutters -->
                         <Grid x:Name="BottomGrid" Margin="0,12,0,0">

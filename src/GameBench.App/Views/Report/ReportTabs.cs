@@ -13,16 +13,18 @@ public partial class OverviewTab : UserControl
     public OverviewTab()
     {
         InitializeComponent();
-        SizeChanged += (_, e) => Arrange(e.NewSize.Width < 760);
+        SizeChanged += (_, e) => Arrange(e.NewSize.Width);
     }
 
     public void ScrollToTop() => Scroll.ScrollToTop();
 
-    private void Arrange(bool narrow)
+    private void Arrange(double width)
     {
+        bool narrow = width < 760;
+        SideColumn.Width = new GridLength(narrow ? 0 : width >= 1400 ? 320 : 264);
+        Fill.MaxFill = narrow ? double.PositiveInfinity : 680;
         if (narrow == _narrow) return;
         _narrow = narrow;
-        SideColumn.Width = new GridLength(narrow ? 0 : 264);
         Grid.SetRow(PcPanel, narrow ? 1 : 0);
         Grid.SetColumn(PcPanel, narrow ? 0 : 1);
         Grid.SetColumnSpan(PcPanel, narrow ? 2 : 1);
@@ -53,7 +55,7 @@ public partial class SmoothnessTab : UserControl
     public SmoothnessTab()
     {
         InitializeComponent();
-        SizeChanged += (_, e) => Arrange(e.NewSize.Width < 760);
+        SizeChanged += (_, e) => Arrange(e.NewSize.Width);
         // clicking the row already chosen, or Enter on it, goes back to that moment after zooming elsewhere
         List.PreviewMouseLeftButtonUp += (_, e) => { if (e.OriginalSource is DependencyObject o && ItemsControl.ContainerFromElement(List, o) is ListBoxItem item) Choose(item); };
         List.KeyDown += (_, e) => { if (e.Key == Key.Enter && e.OriginalSource is ListBoxItem item) { Choose(item); e.Handled = true; } };
@@ -90,12 +92,14 @@ public partial class SmoothnessTab : UserControl
     }
 
     /// <summary>In a narrow window the list goes under the strip, and how long frames took goes last.</summary>
-    private void Arrange(bool narrow)
+    private void Arrange(double width)
     {
+        bool narrow = width < 760;
+        SideColumn.Width = new GridLength(narrow ? 0 : width >= 1400 ? 420 : 344);
+        Fill.MaxFill = narrow ? double.PositiveInfinity : 800;
         if (narrow == _narrow) return;
         _narrow = narrow;
         var root = (Grid)Content;
-        SideColumn.Width = new GridLength(narrow ? 0 : 344);
         if (narrow) { root.Children.Remove(Side); Main.Children.Add(Side); }
         else { Main.Children.Remove(Side); root.Children.Add(Side); }
         Grid.SetColumn(Side, narrow ? 0 : 1);
@@ -116,7 +120,7 @@ public partial class GameSettingsTab : UserControl
     public GameSettingsTab()
     {
         InitializeComponent();
-        SizeChanged += (_, e) => SideColumn.Width = new GridLength(e.NewSize.Width < 760 ? 230 : 320);
+        SizeChanged += (_, e) => SideColumn.Width = new GridLength(e.NewSize.Width < 760 ? 230 : e.NewSize.Width >= 1400 ? 420 : 320);
     }
 
     public void ScrollToTop() { Scroll.ScrollToTop(); SideScroll.ScrollToTop(); }

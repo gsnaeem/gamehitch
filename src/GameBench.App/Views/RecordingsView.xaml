@@ -56,7 +56,7 @@
     </UserControl.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-        <Grid Margin="28,18,28,26" MaxWidth="1080">
+        <Grid Margin="28,18,28,26" MaxWidth="1680">
             <StackPanel DataContext="{Binding Library}">
                 <StackPanel>
                     <TextBlock Text="Recordings" Style="{StaticResource PageTitle}"/>
