@@ -30,6 +30,7 @@ The build is not code-signed yet, so Windows SmartScreen may say "Windows protec
 - **Compare.** Two recordings side by side, with the differences in FPS and stutters, average PC use in each, and the game settings and PC changes between them, before and after. For example: [docs/images/compare-light-1280x800.png](docs/images/compare-light-1280x800.png) (made-up sample data).
 - **Copy for AI.** Copies the report as text, ready to paste into a chat assistant.
 - **Share as image.** A PNG card you can save or copy.
+- **AI agents.** An AI app on your PC can read your recordings and compare runs through a local, read-only MCP server. See [docs/MCP.md](docs/MCP.md).
 - **Files.** Each recording is a folder in `%LOCALAPPDATA%\GameBench\recordings\`, named by its start time:
 
   | File | What it is |
@@ -53,7 +54,7 @@ GameBench reads frame timing from Windows' own event tracing (ETW), through Inte
 - GameBench reads the game's settings files, read-only, when a recording starts, when it stops, and after the game closes. It keeps the graphics values.
 - To know where games keep their settings, GameBench downloads a public list from GitHub about once a week: the [Ludusavi Manifest](https://github.com/mtkennerly/ludusavi-manifest). Your games are looked up in it on your PC. The request says nothing about you or your games, though GitHub sees your IP address, as with any download. You can turn this off in Settings, which also deletes the downloaded copy.
 - No anti-cheat company has reviewed or approved GameBench, and we have not verified how PresentMon behaves alongside anti-cheat software. Do not treat GameBench as guaranteed safe. If you are unsure whether a game's anti-cheat allows it, check with the game's publisher before you use it.
-- **Recordings stay on your PC.** GameBench has no account and no usage tracking, and it does not send your recordings, your settings or anything about you or your games anywhere. A recording holds frame times, hardware readings, and the names (not the paths) of the busiest running programs. If you paste a report into an AI assistant, that is your choice, and the report then goes where that assistant sends it.
+- **Recordings stay on your PC.** GameBench has no account and no usage tracking, and it does not send your recordings, your settings or anything about you or your games anywhere. A recording holds frame times, hardware readings, and the names (not the paths) of the busiest running programs. If you paste a report into an AI assistant, or [connect one](docs/MCP.md), that is your choice, and what it reads then goes where that assistant sends it.
 
 ## Limits
 
@@ -111,5 +112,6 @@ docs/                    INSTALL.md, the UI design guide (design/), and old desi
 ## Credits and licences
 
 - **Intel PresentMon 2.6.0.** Copyright (C) 2017-2024 Intel Corporation. Released under the MIT licence. The licence is in [tools/PresentMon/LICENSE.txt](tools/PresentMon/LICENSE.txt) and is shipped with the app.
+- **Model Context Protocol C# SDK** (`ModelContextProtocol.Core` 2.5.0). Apache-2.0, with some earlier contributions under MIT. The licence is in [third-party/ModelContextProtocol-LICENSE.txt](third-party/ModelContextProtocol-LICENSE.txt) and is shipped with the app.
 - **Ludusavi Manifest.** Copyright (c) Matthew T. Kennerly. MIT licence. Its data is compiled mainly from [PCGamingWiki](https://www.pcgamingwiki.com), whose content is under CC BY-NC-SA 3.0. GameBench downloads it on your PC. It is not part of this repository or the installer.
 - **Licence:** to be decided before the public release.

@@ -21,6 +21,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The official MCP C# SDK (Apache-2.0), for the MCP server mode of GameBench.exe. The Core package is enough: no hosting layer. -->
+    <PackageReference Include="ModelContextProtocol.Core" Version="[2.5.0]" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="GameBench.Tests" />
   </ItemGroup>
 
@@ -28,6 +33,7 @@
   <ItemGroup>
     <None Include="..\..\tools\PresentMon\PresentMon.exe" Link="PresentMon.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <None Include="..\..\tools\PresentMon\LICENSE.txt" Link="PresentMon-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('..\..\tools\PresentMon\LICENSE.txt')" />
+    <None Include="..\..\third-party\ModelContextProtocol-LICENSE.txt" Link="ModelContextProtocol-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\profiles\*.json" Link="profiles\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
