@@ -111,7 +111,7 @@ public static class SettingsHistory
     }
 
     internal static GameProfile? Profile(string? id) => string.IsNullOrEmpty(id) ? null
-        : new ProfileRepository(AppPaths.BundledProfiles, AppPaths.UserProfiles).Profiles.FirstOrDefault(p => p.Id == id);
+        : new ProfileRepository(AppPaths.BundledProfiles, Path.Combine(AppPaths.Root, "profiles")).Profiles.FirstOrDefault(p => p.Id == id);   // not UserProfiles: that creates the folder
 
     private static List<SettingChange> Differences(Dictionary<string, string> before, Dictionary<string, string> after)
     {

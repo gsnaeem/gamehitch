@@ -136,6 +136,16 @@
                     </DockPanel>
                 </Border>
 
+                <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="0,14">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Copy setup" Command="{Binding CopyAgentSetupCommand}" VerticalAlignment="Center" AutomationProperties.Name="Copy the AI agent setup"/>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                            <TextBlock Text="AI agents" Style="{StaticResource Strong}"/>
+                            <TextBlock Text="Let an AI app read your recordings, never change them; what it reads goes to that app." Style="{StaticResource Muted}" FontSize="13" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
                 <ToggleButton Style="{StaticResource Disclosure}" Content="Troubleshooting" Tag="Test recording, check what's wrong, log" IsChecked="{Binding TroubleOpen}" Margin="0,20,0,0"/>
                 <StackPanel Visibility="{Binding TroubleOpen, Converter={StaticResource BoolToVis}}" Margin="0,14,0,0">
                     <WrapPanel>

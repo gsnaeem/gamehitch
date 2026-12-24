@@ -21,6 +21,7 @@ public sealed class SettingsViewModel : Observable
         OpenDataCommand = new RelayCommand(() => Open(AppPaths.Recordings));
         OpenLogCommand = new RelayCommand(() => Process.Start("explorer.exe", $"/select,\"{AppServices.SessionLogPath}\""));
         CopyLogCommand = new RelayCommand(() => { Clipboard.SetText(_s.LogText); Toast?.Invoke("Log copied"); });
+        CopyAgentSetupCommand = new RelayCommand(CopyAgentSetup);
         TestCommand = new RelayCommand(TestAsync, () => _s.Recorder.State == RecorderState.Ready);
         DiagnoseCommand = new RelayCommand(DiagnoseAsync, () => _s.Recorder.State == RecorderState.Ready);
         FindCommand = new RelayCommand(() => { if (Game is { } g) FindRequested?.Invoke(g); });
@@ -56,6 +57,23 @@ public sealed class SettingsViewModel : Observable
     public ICommand OpenDataCommand { get; }
     public ICommand OpenLogCommand { get; }
     public ICommand CopyLogCommand { get; }
+    public ICommand CopyAgentSetupCommand { get; }
+
+    // ---- AI agents ------------------------------------------------------------------------------------------------------
+    /// <summary>What an MCP client needs to start the server, with this copy's real path.</summary>
+    public static string AgentSetup(string exe) => System.Text.Json.JsonSerializer.Serialize(
+        new { mcpServers = new { gamebench = new { command = exe, args = new[] { McpHost.Argument } } } },
+        new System.Text.Json.JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+
+    private void CopyAgentSetup()
+    {
+        try
+        {
+            Clipboard.SetText(AgentSetup(Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "GameBench.exe")));
+            Toast?.Invoke("Setup copied. Paste it into your AI app's MCP settings.");
+        }
+        catch (Exception ex) { _s.Log("Copying the setup failed: " + ex.Message); Toast?.Invoke("Windows didn't allow copying. Try again."); }
+    }
     public ICommand TestCommand { get; }
     public ICommand DiagnoseCommand { get; }
     public ICommand PrepareCommand => _home.PrepareCommand;
