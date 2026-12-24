@@ -1,97 +1,123 @@
-# Builds GameBench-Setup.exe (IExpress self-extracting installer) and GameBench-portable.zip into dist/.
-#   powershell -ExecutionPolicy Bypass -File build\package.ps1
-# Requires the .NET 10 SDK. Everything else (IExpress) ships with Windows.
-param([string]$Dotnet = "$env:USERPROFILE\.dotnet\dotnet.exe")
+# Builds the release files into dist\ (not committed):
+#   dist\app\                        self-contained win-x64 publish: the payload of the installer and of the portable zip
+#   dist\GameBench-portable-<v>.zip  unzip anywhere and run GameBench.exe (no installer, no Start menu entry)
+#   dist\GameBench-Setup-<v>.exe     per-machine installer, compiled only when Inno Setup 6 (ISCC.exe) is found
+#   dist\SHA256SUMS.txt              SHA-256 of every file above (the format sha256sum uses)
+#
+#   powershell -ExecutionPolicy Bypass -File build\package.ps1 [-SkipTests] [-Dotnet <path to dotnet.exe>]
+#
+# The version comes from <Version> in Directory.Build.props and nowhere else.
+# Works from paths with spaces, and in Windows PowerShell 5.1 or PowerShell 7.
+#
+# OPTIONAL CODE SIGNING: skipped entirely unless GAMEBENCH_SIGN_PFX is set.
+#   GAMEBENCH_SIGN_PFX           path to a code-signing certificate (.pfx)
+#   GAMEBENCH_SIGN_PFX_PASSWORD  its password (from a secret store; never commit it)
+#   GAMEBENCH_SIGN_TIMESTAMP_URL RFC 3161 timestamp server (optional; default http://timestamp.digicert.com)
+# Signed: GameBench.exe (before it is zipped and installed) and the installer.
+param(
+    [string]$Dotnet = "$env:USERPROFILE\.dotnet\dotnet.exe",
+    [switch]$SkipTests
+)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $dist = Join-Path $root 'dist'
 $app = Join-Path $dist 'app'
-$stage = Join-Path $dist 'installer-stage'
-if (-not (Test-Path $Dotnet)) { $Dotnet = (Get-Command dotnet -ErrorAction Stop).Source }
+$installerScript = Join-Path $PSScriptRoot 'installer\GameBench.iss'
 
-Remove-Item $dist -Recurse -Force -ErrorAction SilentlyContinue
-New-Item -ItemType Directory -Force $app, $stage | Out-Null
+# ---- version: one place -------------------------------------------------------------------------------------------
+$propsPath = Join-Path $root 'Directory.Build.props'
+$version = ([xml](Get-Content -Raw -LiteralPath $propsPath)).SelectSingleNode('/Project/PropertyGroup/Version').InnerText.Trim()
+if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Directory.Build.props <Version> must be x.y.z, got '$version'" }
+$fileVersion = "$version.0"
+Write-Host "GameBench $version"
 
-Write-Host '== tests'
-& $Dotnet test (Join-Path $root 'tests\GameBench.Tests') -v q --nologo | Select-Object -Last 3
-if ($LASTEXITCODE -ne 0) { throw 'tests failed' }
+if (-not (Test-Path -LiteralPath $Dotnet)) { $Dotnet = (Get-Command dotnet -ErrorAction Stop).Source }
 
-Write-Host '== publish (self-contained, single file)'
-& $Dotnet publish (Join-Path $root 'src\GameBench.App') -c Release -r win-x64 --self-contained true `
+# ---- helpers -------------------------------------------------------------------------------------------------------
+function Get-Iscc {
+    $onPath = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+    if ($onPath) { return $onPath.Source }
+    foreach ($base in @(${env:ProgramFiles(x86)}, $env:ProgramFiles, $env:LOCALAPPDATA)) {
+        if (-not $base) { continue }
+        $candidate = Join-Path $base 'Inno Setup 6\ISCC.exe'
+        if (Test-Path -LiteralPath $candidate) { return $candidate }
+    }
+    return $null
+}
+
+function Invoke-OptionalSigning([string]$file) {
+    if (-not $env:GAMEBENCH_SIGN_PFX) { return }
+    Write-Host "== signing $(Split-Path $file -Leaf)"
+    $password = $env:GAMEBENCH_SIGN_PFX_PASSWORD
+    $cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2 `
+        -ArgumentList $env:GAMEBENCH_SIGN_PFX, $password, ([System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]'EphemeralKeySet')
+    $ts = if ($env:GAMEBENCH_SIGN_TIMESTAMP_URL) { $env:GAMEBENCH_SIGN_TIMESTAMP_URL } else { 'http://timestamp.digicert.com' }
+    $sig = Set-AuthenticodeSignature -FilePath $file -Certificate $cert -HashAlgorithm SHA256 -TimestampServer $ts
+    if ($sig.Status -ne 'Valid') { throw "signing failed for $file : $($sig.StatusMessage)" }
+}
+
+function Get-Hash-Line([string]$file) {
+    $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+    return "$hash  $(Split-Path $file -Leaf)"
+}
+
+# ---- 1. tests -------------------------------------------------------------------------------------------------------
+if (-not $SkipTests) {
+    Write-Host '== tests'
+    & $Dotnet test "$(Join-Path $root 'tests\GameBench.Tests\GameBench.Tests.csproj')" -c Release --nologo -v q
+    if ($LASTEXITCODE -ne 0) { throw 'tests failed' }
+}
+
+# ---- 2. clean and publish -------------------------------------------------------------------------------------------
+if (Test-Path -LiteralPath $dist) { Remove-Item -LiteralPath $dist -Recurse -Force }
+New-Item -ItemType Directory -Force $app | Out-Null
+
+Write-Host '== publish (self-contained, single file, win-x64)'
+& $Dotnet publish "$(Join-Path $root 'src\GameBench.App\GameBench.App.csproj')" -c Release -r win-x64 --self-contained true `
     -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true `
-    -p:DebugType=none -p:DebugSymbols=false -o $app --nologo -v q
+    -p:DebugType=none -p:DebugSymbols=false "-p:Version=$version" `
+    -o $app --nologo -v q
 if ($LASTEXITCODE -ne 0) { throw 'publish failed' }
-Get-ChildItem $app | Select-Object Name, @{n = 'MB'; e = { [math]::Round($_.Length / 1MB, 1) } } | Format-Table -AutoSize | Out-String | Write-Host
 
+foreach ($must in 'GameBench.exe', 'PresentMon.exe', 'profiles') {
+    if (-not (Test-Path -LiteralPath (Join-Path $app $must))) { throw "publish is missing $must" }
+}
+Invoke-OptionalSigning (Join-Path $app 'GameBench.exe')
+
+# ---- 3. portable zip ------------------------------------------------------------------------------------------------
 Write-Host '== portable zip'
-Copy-Item (Join-Path $PSScriptRoot 'installer\Uninstall.ps1') $app
-Compress-Archive -Path (Join-Path $app '*') -DestinationPath (Join-Path $dist 'GameBench-portable.zip') -Force
+$portable = Join-Path $dist "GameBench-portable-$version.zip"
+Compress-Archive -Path (Join-Path $app '*') -DestinationPath $portable -Force
 
-Write-Host '== installer'
-# IExpress flattens folders, so the app ships as app.zip; Install.ps1 unpacks it itself.
-Compress-Archive -Path (Join-Path $app '*') -DestinationPath (Join-Path $stage 'app.zip') -Force
-Copy-Item (Join-Path $PSScriptRoot 'installer\Install.ps1'), (Join-Path $PSScriptRoot 'installer\Uninstall.ps1') $stage
-Set-Content (Join-Path $stage 'setup.cmd') '@echo off
-powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "%~dp0Install.ps1"' -Encoding ascii
+# ---- 4. installer ---------------------------------------------------------------------------------------------------
+$setup = Join-Path $dist "GameBench-Setup-$version.exe"
+$iscc = Get-Iscc
+if ($iscc) {
+    Write-Host "== installer ($iscc)"
+    $isccArgs = @(
+        "/DAppVersion=$version",
+        "/DFileVersion=$fileVersion",
+        "/DPayloadDir=$app",
+        "/DOutputDir=$dist",
+        $installerScript
+    )
+    & $iscc @isccArgs
+    if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
+    if (-not (Test-Path -LiteralPath $setup)) { throw "Inno Setup did not produce $setup" }
+    Invoke-OptionalSigning $setup
+} else {
+    Write-Host 'Inno Setup 6 (ISCC.exe) not found: installer NOT built. Install Inno Setup 6 and run this again.'
+}
 
-$setup = Join-Path $stage 'GameBench-Setup.exe'   # IExpress only works when sed, sources and target share one folder
-$sed = Join-Path $stage 'setup.sed'
-@"
-[Version]
-Class=IEXPRESS
-SEDVersion=3
-[Options]
-PackagePurpose=InstallApp
-ShowInstallProgramWindow=0
-HideExtractAnimation=1
-UseLongFileName=1
-InsideCompressed=0
-CAB_FixedSize=0
-CAB_ResvCodeSigning=0
-RebootMode=N
-InstallPrompt=%InstallPrompt%
-DisplayLicense=%DisplayLicense%
-FinishMessage=%FinishMessage%
-TargetName=%TargetName%
-FriendlyName=%FriendlyName%
-AppLaunched=%AppLaunched%
-PostInstallCmd=%PostInstallCmd%
-AdminQuietInstCmd=%AdminQuietInstCmd%
-UserQuietInstCmd=%UserQuietInstCmd%
-SourceFiles=SourceFiles
-[Strings]
-InstallPrompt=
-DisplayLicense=
-FinishMessage=
-TargetName=$setup
-FriendlyName=GameBench Setup
-AppLaunched=cmd.exe /c .\setup.cmd
-PostInstallCmd=<None>
-AdminQuietInstCmd=
-UserQuietInstCmd=
-FILE0="setup.cmd"
-FILE1="Install.ps1"
-FILE2="Uninstall.ps1"
-FILE3="app.zip"
-[SourceFiles]
-SourceFiles0=$stage\
-[SourceFiles0]
-%FILE0%=
-%FILE1%=
-%FILE2%=
-%FILE3%=
-"@ | Set-Content $sed -Encoding ascii
+# ---- 5. checksums ---------------------------------------------------------------------------------------------------
+$files = @($portable) + @(if (Test-Path -LiteralPath $setup) { $setup })
+$lines = $files | ForEach-Object { Get-Hash-Line $_ }
+$sums = Join-Path $dist 'SHA256SUMS.txt'
+Set-Content -LiteralPath $sums -Value $lines -Encoding ascii
 
-# IExpress does not understand quoted arguments, so the build path must not contain spaces.
-if ($sed -match '\s') { throw "Build path contains spaces ($sed); clone the repo to a path without spaces to build the installer." }
-$p = Start-Process -FilePath "$env:WINDIR\System32\iexpress.exe" -ArgumentList '/N', $sed, '/Q' -Wait -PassThru -WindowStyle Hidden
-Write-Host "iexpress exit code $($p.ExitCode)"
-for ($i = 0; $i -lt 60 -and -not (Test-Path $setup); $i++) { Start-Sleep 1 }
-if (-not (Test-Path $setup)) { throw 'IExpress did not produce the installer' }
-Start-Sleep 2
-Move-Item $setup (Join-Path $dist 'GameBench-Setup.exe') -Force
-$setup = Join-Path $dist 'GameBench-Setup.exe'
-
-Get-ChildItem $dist -File | Select-Object Name, @{n = 'MB'; e = { [math]::Round($_.Length / 1MB, 1) } } | Format-Table -AutoSize | Out-String | Write-Host
-Write-Host "Installer: $setup"
+Write-Host ''
+Get-ChildItem -LiteralPath $dist -File | ForEach-Object {
+    '{0,-40} {1,8:N1} MB' -f $_.Name, ($_.Length / 1MB)
+}
+Write-Host "Done: $dist"
