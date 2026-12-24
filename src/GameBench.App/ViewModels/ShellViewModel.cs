@@ -28,6 +28,7 @@ public sealed class ShellViewModel : Observable
     public ReportViewModel Report { get; }
     public CompareViewModel Compare { get; }
     public SettingsViewModel Settings { get; }
+    public FindViewModel Find { get; }
 
     public ShellViewModel(AppServices s, INotice notice, FactsCache? cache = null)
     {
@@ -39,7 +40,12 @@ public sealed class ShellViewModel : Observable
         Report = new ReportViewModel(s, Analyser, Library);
         Compare = new CompareViewModel(s, Analyser, Library);
         Settings = new SettingsViewModel(s, Home);
+        Find = new FindViewModel(s);
         Settings.Toast += ShowToast;
+        Settings.FindRequested += Find.Open;
+        FindSettingsCommand = new RelayCommand(() => { if (Report.FindGame is { } game) Find.Open(game); });
+        Home.StateChanged += Find.OnRecorderChanged;
+        s.SettingsRecorder.Changed += id => Ui.Post(() => OnSettingsSaved(id));
         Settings.ThemeChosen += ThemeManager.Apply;
         Home.Saved += m => Ui.Post(() => _ = OnSavedAsync(m));
         Home.StateChanged += () => Raise(string.Empty);
@@ -58,6 +64,7 @@ public sealed class ShellViewModel : Observable
     public ICommand RenameCommand { get; }
     public ICommand DeleteCommand { get; }
     public ICommand CompareCommand { get; }
+    public ICommand FindSettingsCommand { get; }
 
     private RecordingRow? Row(object? p) => p as RecordingRow ?? (Report.Meta is { } m ? Library.Rows.FirstOrDefault(r => r.Meta.Id == m.Id) : null);
 
@@ -101,6 +108,13 @@ public sealed class ShellViewModel : Observable
         // never takes focus: the report is simply waiting when the user comes back
         if (!WindowActive() || Page is Page.Home or Page.Recordings) OpenReport(m);
         else ShowToast($"Saved your {Words.GameName(m)} recording. It's in Recordings.");
+    }
+
+    /// <summary>The game's settings arrive a moment after a recording is saved, and again after the game closes.</summary>
+    private void OnSettingsSaved(string id)
+    {
+        if (Report.Meta?.Id == id) Report.RefreshSettings();
+        if (IsCompare) Compare.RefreshSettings(id);
     }
 
     // ---- first run --------------------------------------------------------------------------------------------------

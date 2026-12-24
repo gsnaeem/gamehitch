@@ -39,7 +39,7 @@ public sealed class RecordingMeta
     public double RangeFrom { get; set; }
     public double RangeTo { get; set; }
     public List<ProcessInfo> Processes { get; set; } = new();
-    /// <summary>Settings read from the game's config file when recording started (only for games with a profile).</summary>
+    /// <summary>Only in recordings made by earlier versions; newer ones keep settings.json beside this file.</summary>
     public SettingsSnapshot? Settings { get; set; }
     /// <summary>The PC when the recording was saved; null for older and recovered recordings.</summary>
     public MachineInfo? Machine { get; set; }

@@ -1,6 +1,8 @@
 using System.Windows;
 using System.Windows.Input;
 using GameBench.Core.Analysis;
+using GameBench.Core.Settings;
+using GameBench.Platform.Recording;
 
 namespace GameBench.App;
 
@@ -11,6 +13,12 @@ public sealed record CompareChoice(RecordingRow Row)
 }
 
 public sealed record DeltaCell(string Value, string Detail, string Tone);
+
+/// <param name="Group">The heading above this line; null when it belongs to the heading before.</param>
+public sealed record ChangeRow(string? Group, string Name, string Before, string After, bool AsWritten)
+{
+    public bool HasGroup => Group is not null;
+}
 
 /// <summary>Two recordings side by side: what changed, without claiming why.</summary>
 public sealed class CompareViewModel : Observable
@@ -25,6 +33,7 @@ public sealed class CompareViewModel : Observable
     {
         _s = s; _analyser = analyser; _library = library;
         SwapCommand = new RelayCommand(() => { (_first, _second) = (_second, _first); Refresh(); });
+        ShowAllCommand = new RelayCommand(() => { _showAll = true; RaiseAll(); });
     }
 
     public ICommand SwapCommand { get; }
@@ -43,9 +52,68 @@ public sealed class CompareViewModel : Observable
     public string Headline { get; private set; } = "";
     public IReadOnlyList<DeltaCell> Deltas { get; private set; } = Array.Empty<DeltaCell>();
     public ChartData? Chart { get; private set; }
-    public IReadOnlyList<SettingRow> Differences { get; private set; } = Array.Empty<SettingRow>();
-    public bool HasDifferences => Differences.Count > 0;
-    public string DifferencesNote { get; private set; } = "";
+    // ---- what the player changed ------------------------------------------------------------------------------------
+    private IReadOnlyList<ChangeRow> _changes = Array.Empty<ChangeRow>();
+    private bool _showAll;
+    public ICommand ShowAllCommand { get; }
+    public string OutcomeText { get; private set; } = "";
+    public IReadOnlyList<ChangeRow> Changes => _showAll ? _changes : _changes.Take(SettingLines.Shown).ToList();
+    public bool HasChanges => _changes.Count > 0;
+    public bool HasMore => !_showAll && _changes.Count > SettingLines.Shown;
+    public string ShowAllText => $"Show all {_changes.Count}";
+    public bool HasAsWritten => _changes.Any(c => c.AsWritten);
+    public IReadOnlyList<SettingRow> SystemChanges { get; private set; } = Array.Empty<SettingRow>();
+    public bool HasSystemChanges => SystemChanges.Count > 0;
+    public IReadOnlyList<string> Notices { get; private set; } = Array.Empty<string>();
+    public string HowFound { get; private set; } = "";
+    public bool HasHowFound => HowFound.Length > 0;
+    public IReadOnlyList<SettingRow> Notes { get; private set; } = Array.Empty<SettingRow>();
+    public bool HasNotes => Notes.Count > 0;
+    public bool AskPlayer { get; private set; }
+
+    /// <summary>The player's answer, kept in the notes of the "after" recording.</summary>
+    public string PlayerNote
+    {
+        get => _b?.Meta.Notes ?? "";
+        set
+        {
+            if (_b is null || _b.Meta.Notes == value) return;
+            _b.Meta.Notes = value;
+            _library.Save(_b.Meta);
+        }
+    }
+
+    /// <summary>A recording's settings were saved: work the comparison out again if it is on screen.</summary>
+    public void RefreshSettings(string id)
+    {
+        if (!Ready || _a!.Meta.Id != id && _b!.Meta.Id != id) return;
+        BuildSettings();
+        RaiseAll();
+    }
+
+    private void BuildSettings()
+    {
+        static SystemSettings System(Analysed x) => SettingsHistory.SystemFor(x.Meta, x.Analysis.PresentModes.FirstOrDefault().Mode,
+            x.Analysis.Limiter.Verdict == LimiterKind.Cap ? x.Analysis.Limiter.CapFps : null);
+        var report = SettingsHistory.Compare(_s.Store, _a!.Meta, System(_a), _b!.Meta, System(_b));
+        var c = report.Comparison;
+        OutcomeText = c.Headline;
+        SettingGroup? last = null;
+        _changes = c.Changes.Select(x =>
+        {
+            var heading = x.Group == last ? null : SettingLines.Title(x.Group);
+            last = x.Group;
+            return new ChangeRow(heading, x.Name, x.Before ?? "Not there", x.After ?? "Not there", x.IsRaw);
+        }).ToList();
+        SystemChanges = c.SystemChanges.Select(x => new SettingRow(x.Name, x.Before, x.After)).ToList();
+        Notices = c.Notices;
+        HowFound = report.HowFound is { } how ? $"Settings found using {how}." : "";
+        AskPlayer = c.AskPlayer;
+        string before = _a.Meta.Notes.Trim(), after = _b.Meta.Notes.Trim();
+        Notes = before != after && !(AskPlayer && before.Length == 0)
+            ? new[] { new SettingRow("Your notes", before.Length > 0 ? before : "None", after.Length > 0 ? after : "None") }
+            : Array.Empty<SettingRow>();
+    }
 
     private bool _matchLength = true;
     public bool MatchLength { get => _matchLength; set { if (value && !_matchLength) { _matchLength = true; BuildChart(); } } }
@@ -74,7 +142,7 @@ public sealed class CompareViewModel : Observable
     private async Task Load()
     {
         int version = ++_version;
-        _a = _b = null; Error = ""; RaiseAll();
+        _a = _b = null; Error = ""; _showAll = false; RaiseAll();
         if (_first is null || _second is null || !CanCompare) return;
         try
         {
@@ -119,19 +187,7 @@ public sealed class CompareViewModel : Observable
                           a.Limiter.Verdict == b.Limiter.Verdict ? "Held back by the same thing in both" : $"Held back before by: {Words.LimitName(a.Limiter.Verdict).ToLowerInvariant()}", "Text"),
         };
 
-        var sa = _a.Meta.Settings?.Labels; var sb = _b.Meta.Settings?.Labels;
-        var rows = new List<SettingRow>();
-        if (sa is not null && sb is not null)
-            foreach (var k in sa.Keys.Union(sb.Keys))
-            {
-                string va = sa.GetValueOrDefault(k, "Not saved"), vb = sb.GetValueOrDefault(k, "Not saved");
-                if (va != vb) rows.Add(new SettingRow(k, va, vb));
-            }
-        if (_a.Meta.Notes.Trim() != _b.Meta.Notes.Trim())
-            rows.Add(new SettingRow("Your notes", _a.Meta.Notes.Trim() is { Length: > 0 } na ? na : "None", _b.Meta.Notes.Trim() is { Length: > 0 } nb ? nb : "None"));
-        Differences = rows;
-        DifferencesNote = sa is null || sb is null ? "Game settings weren't saved for both recordings. Add notes to a recording to keep track of what you changed."
-            : rows.Count == 0 ? "The saved settings were the same." : "Only what changed";
+        BuildSettings();
         BuildChart();
     }
 

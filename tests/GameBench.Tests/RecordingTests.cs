@@ -314,11 +314,11 @@ public class RecorderTests : IDisposable
     private static GameBench.Platform.Sys.HardwareInfo Hw() =>
         new(new GameBench.Platform.Sys.GpuInfo("Test GPU", "NVIDIA", 12L << 30, ""), "Test CPU", 32, new GameBench.Platform.Sys.DisplayInfo(2560, 1440, 165, 165, "x"));
 
-    private Recorder Make(FakeHost host, IReadOnlyList<GameRecord>? lib = null, Dictionary<string, GameBench.Platform.Config.SettingsSnapshot>? snaps = null)
+    private Recorder Make(FakeHost host, IReadOnlyList<GameRecord>? lib = null)
     {
         // recordings live under AppPaths.Recordings so the request validator accepts the path; the store itself is rooted there too
         var store = new RecordingStore();
-        return new Recorder(_ => Task.FromResult<ICaptureHost>(host), () => lib ?? Array.Empty<GameRecord>(), Hw, store, snaps is null ? null : () => snaps);
+        return new Recorder(_ => Task.FromResult<ICaptureHost>(host), () => lib ?? Array.Empty<GameRecord>(), Hw, store);
     }
 
     [Fact]
@@ -326,8 +326,7 @@ public class RecorderTests : IDisposable
     {
         var host = new FakeHost();
         var lib = new[] { new GameRecord { Id = "ea:bf6", Name = "Battlefield 6", Store = Store.Ea, InstallDir = "x", ExeNames = new() { "bf6.exe" } } };
-        var snap = new GameBench.Platform.Config.SettingsSnapshot { ProfileId = "p", Labels = { ["Shadows"] = "High" } };
-        var rec = Make(host, lib, new() { ["ea:bf6"] = snap });
+        var rec = Make(host, lib);
         RecordingMeta? saved = null; rec.Saved += m => saved = m;
         Assert.Equal(RecorderState.NotArmed, rec.State);
         await rec.ArmAsync();
@@ -352,7 +351,6 @@ public class RecorderTests : IDisposable
         Assert.Equal(4242, meta.Pid);
         Assert.InRange(meta.DurationSec, 19, 21);
         Assert.Equal("Test GPU", meta.Gpu);
-        Assert.Equal("High", meta.Settings!.Labels["Shadows"]);             // settings read when recording STARTED
         Assert.Equal(new[] { RecorderState.Starting, RecorderState.Recording, RecorderState.Saving, RecorderState.Ready }, states);
         Assert.Single(new RecordingStore().List(), m => m.Id == meta.Id);
     }

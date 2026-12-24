@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Input;
+using GameBench.Core;
 using GameBench.Platform;
 using GameBench.Platform.Recording;
 
@@ -22,11 +23,34 @@ public sealed class SettingsViewModel : Observable
         CopyLogCommand = new RelayCommand(() => { Clipboard.SetText(_s.LogText); Toast?.Invoke("Log copied"); });
         TestCommand = new RelayCommand(TestAsync, () => _s.Recorder.State == RecorderState.Ready);
         DiagnoseCommand = new RelayCommand(DiagnoseAsync, () => _s.Recorder.State == RecorderState.Ready);
+        FindCommand = new RelayCommand(() => { if (Game is { } g) FindRequested?.Invoke(g); });
+        s.GamesChanged += () => { Raise(nameof(Games)); Raise(nameof(Game)); Raise(nameof(HasGames)); };
         home.StateChanged += () => { Raise(nameof(PermissionText)); Raise(nameof(CanPrepare)); Raise(nameof(CanStopAsking)); Raise(nameof(LogText)); };
     }
 
     public event Action<string>? Toast;
     public event Action<string>? ThemeChosen;
+    public event Action<GameRecord>? FindRequested;
+
+    // ---- game settings files ----------------------------------------------------------------------------------------
+    public bool LookUpSettings
+    {
+        get => _s.Settings.LookUpSettingsLocations;
+        set
+        {
+            if (value == _s.Settings.LookUpSettingsLocations) return;
+            Pending = _s.SetCatalogueAsync(value);
+            Raise();
+        }
+    }
+    /// <summary>The last download or deletion started by the switch.</summary>
+    public Task Pending { get; private set; } = Task.CompletedTask;
+    public string Attribution => GameBench.Platform.SettingsCapture.LudusaviCatalogue.Attribution;
+    public IReadOnlyList<GameRecord> Games => _s.Games.OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+    public bool HasGames => _s.Games.Count > 0;
+    private GameRecord? _game;
+    public GameRecord? Game { get => _s.Games.FirstOrDefault(g => g.Id == _game?.Id) ?? Games.FirstOrDefault(); set { if (value is not null) Set(ref _game, value); } }
+    public ICommand FindCommand { get; }
 
     public ICommand PreviewSoundCommand { get; }
     public ICommand OpenDataCommand { get; }

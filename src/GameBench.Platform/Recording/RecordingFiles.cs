@@ -82,7 +82,11 @@ public static class RecordingFiles
     internal static void Forget(RecordingStore store, Action<string> log) =>
         Attempt("index.json", log, () => { lock (Gate) if (File.Exists(Path.Combine(store.Root, "index.json"))) UpdateIndex(store, null, log); });
 
-    private static RecordingSummary WriteFolder(RecordingStore store, string dir, Action<string> log)
+    /// <summary>The content of summary.json and report.md for a saved recording, worked out now. Throws if it can't be read.</summary>
+    public static RecordingSummary Summarize(RecordingStore store, string id, Action<string> log) =>
+        Read(store, Path.Combine(store.Root, id), log).Summary;
+
+    private static (RecordingSummary Summary, List<FrameRow> Frames, RecordingAnalysis Analysis) Read(RecordingStore store, string dir, Action<string> log)
     {
         var meta = JsonSerializer.Deserialize<RecordingMeta>(ReadShared(Path.Combine(dir, "recording.json")), Json)
                    ?? throw new InvalidDataException("recording.json is empty");
@@ -98,7 +102,17 @@ public static class RecordingFiles
         var csv = Path.Combine(dir, "telemetry.csv");
         if (File.Exists(csv)) Attempt("telemetry", log, () => telemetry = TelemetryCsv.Parse(ReadShared(csv).Split('\n')));
 
-        var m = meta.Machine; var settings = meta.Settings;
+        var m = meta.Machine;
+        var captured = CapturedSettings.Read(dir, meta.Process);
+        var settings = captured?.Digest ?? meta.Settings;
+        ChangesSummary? changes = null;
+        Attempt("the previous recording", log, () =>
+        {
+            if (SettingsHistory.Previous(store, meta) is not { } previous) return;
+            var cap = analysis.Limiter.Verdict == LimiterKind.Cap ? analysis.Limiter.CapFps : null;
+            changes = SettingsHistory.Compare(store, previous, SettingsHistory.SystemFromDisk(store, previous),
+                meta, SettingsHistory.SystemFor(meta, analysis.PresentModes.FirstOrDefault().Mode, cap)).ToSummary();
+        });
         static string? Text(string? s) => string.IsNullOrWhiteSpace(s) || s.StartsWith("Unknown", StringComparison.OrdinalIgnoreCase) ? null : s;
         var summary = RecordingSummary.Build(new SummaryContext
         {
@@ -117,12 +131,19 @@ public static class RecordingFiles
             FrameLimitFps = settings?.FrameLimitFps,
             FrameGen = set.GeneratedFramesSkipped > 0 ? true : settings?.FrameGen,
             Telemetry = telemetry,
+            Changes = changes,
         }, analysis);
+        return (summary, process.Frames, analysis);
+    }
+
+    private static RecordingSummary WriteFolder(RecordingStore store, string dir, Action<string> log)
+    {
+        var (summary, frames, analysis) = Read(store, dir, log);
 
         // each on its own: one that can't be written doesn't cost the others
         Attempt("summary.json", log, () => Write(Path.Combine(dir, "summary.json"), summary.ToJson()));
         Attempt("report.md", log, () => Write(Path.Combine(dir, "report.md"), ReportBuilder.Markdown(summary)));
-        Attempt("timeline.csv", log, () => Write(Path.Combine(dir, "timeline.csv"), TimelineCsv.Build(process.Frames, analysis)));
+        Attempt("timeline.csv", log, () => Write(Path.Combine(dir, "timeline.csv"), TimelineCsv.Build(frames, analysis)));
         return summary;
     }
 
