@@ -389,7 +389,7 @@ public class RecorderTests : IDisposable
         rec2.Failed += e => failure = e;
         await rec2.ArmAsync();
         await rec2.StartAsync(new AppSettings());
-        await Task.Delay(800);
+        for (int i = 0; i < 300 && (failure is null || rec2.State != RecorderState.Ready); i++) await Task.Delay(100);
         Assert.NotNull(failure);
         Assert.Contains("access denied", failure!.Message);                 // exit code 6 gets its own, specific explanation
         Assert.Equal(RecorderState.Ready, rec2.State);
@@ -473,12 +473,16 @@ public class StandbyStreamTests : IDisposable
     [Fact]
     public async Task RowsAreKeptOnlyWhileASegmentIsOpen_AndTheHeaderIsWrittenEvenIfItArrivesLate()
     {
-        // stand-in for PresentMon: silent for ~3 s, prints a CSV, then stays alive a little longer
+        // stand-in for PresentMon: silent until the test says so (a file appears), prints a CSV, then stays alive until told to end
         var src = Path.Combine(_dir, "source.txt");
         Synth.WriteCsv(src, new[] { new Synth.Segment(5, 5.0, 8.0) }, app: "bf6.exe", pid: 7);
         int expected = File.ReadAllLines(src).Length - 1;
-        Assert.DoesNotContain(' ', src);                                     // cmd /c gets a raw command line (no quoting needed)
-        var psi = new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c ping -n 4 127.0.0.1 >nul & type {src} & ping -n 4 127.0.0.1 >nul") { CreateNoWindow = true };
+        var bat = Path.Combine(_dir, "source.cmd");
+        File.WriteAllText(bat, string.Join("\r\n", "@echo off", "cd /d \"%~dp0\"",
+            ":a", "if not exist go1 (ping -n 2 127.0.0.1 >nul & goto a)", "type source.txt",
+            ":b", "if not exist go2 (ping -n 2 127.0.0.1 >nul & goto b)", ""));
+        void Go(int n) => File.WriteAllText(Path.Combine(_dir, "go" + n), "");
+        var psi = new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/d /c \"\"{bat}\"\"") { CreateNoWindow = true };
 
         var (s, err) = await StandbyStream.StartProcessAsync(psi, "gb_test_standby", CancellationToken.None);
         Assert.Null(err);
@@ -486,9 +490,17 @@ public class StandbyStreamTests : IDisposable
         Assert.True(stream.Alive);
         var csv = Path.Combine(_dir, "seg.csv");
         stream.BeginSegment(csv);                                            // before the header has arrived
-        await Task.Delay(2500);                                              // the CSV is printed during this window
+        Go(1);
+        int Written()
+        {
+            using var r = new StreamReader(new FileStream(csv, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+            int n = 0; while (r.ReadLine() is not null) n++;
+            return n;
+        }
+        for (int i = 0; i < 300 && Written() < expected + 1; i++) await Task.Delay(100);
         long rows = await stream.EndSegmentAsync();
         Assert.Equal(expected, rows);
+        Go(2);
         var lines = File.ReadAllLines(csv);
         Assert.StartsWith("Application,", lines[0]);
         Assert.Equal(expected + 1, lines.Length);
