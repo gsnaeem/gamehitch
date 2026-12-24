@@ -128,6 +128,25 @@ public sealed class CsvAccumulator
 
 public static class PresentMonCsv
 {
+    /// <summary>Is there anything in the file beyond the header? True when it can't be read, so that it is never thrown away unseen.</summary>
+    public static bool HasFrameRows(string path)
+    {
+        if (!File.Exists(path)) return false;
+        try
+        {
+            using var sr = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+            bool header = false;
+            while (sr.ReadLine() is { } line)
+            {
+                if (string.IsNullOrWhiteSpace(line.Trim('\0'))) continue;
+                if (header) return true;
+                header = true;
+            }
+            return false;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return true; }
+    }
+
     /// <summary>Parse a finished CSV. Streams the file in large chunks (a 2-hour recording is a few hundred MB).</summary>
     public static CaptureSet ReadAll(string path, IProgress<double>? progress = null)
     {
