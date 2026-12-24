@@ -76,9 +76,7 @@ public sealed partial class SettingsCapturer
     public SettingsListing StartFind(GameRecord game)
     {
         var listing = List(game);
-        var names = new[] { game.Name, Path.GetFileName(Path.TrimEndingDirectorySeparator(game.InstallDir)) }
-            .Concat(Config.ConfigPaths.UnrealProjectNames(game))
-            .Select(LudusaviParser.Normalise).Where(n => n.Length >= 3).Distinct().ToList();
+        var names = FolderNames(game);
         bool Related(string path) => path.Split('\\').Any(s => names.Contains(LudusaviParser.Normalise(s)));
 
         foreach (var path in listing.Files.Keys.Where(Related).OrderByDescending(p => listing.Files[p].ModifiedUtc).Take(MaxBaselines))
@@ -89,11 +87,26 @@ public sealed partial class SettingsCapturer
         return listing;
     }
 
+    private static List<string> FolderNames(GameRecord game) =>
+        new[] { game.Name, Path.GetFileName(Path.TrimEndingDirectorySeparator(game.InstallDir)) }
+            .Concat(Config.ConfigPaths.UnrealProjectNames(game))
+            .Select(LudusaviParser.Normalise).Where(n => n.Length >= 3).Distinct().ToList();
+
+    /// <summary>Folders named after the game, up to two levels down ("Studio/Game"), so a time limit cannot cut them off.</summary>
+    private IEnumerable<string> RelatedFolders(GameRecord game)
+    {
+        var names = FolderNames(game);
+        var options = new EnumerationOptions { IgnoreInaccessible = true, RecurseSubdirectories = true, MaxRecursionDepth = 1,
+            AttributesToSkip = FileAttributes.ReparsePoint };
+        return FindRoots(game).SelectMany(root => Directory.EnumerateDirectories(root, "*", options).Take(5000))
+            .Where(d => names.Contains(LudusaviParser.Normalise(Path.GetFileName(d)))).Take(20).ToList();
+    }
+
     private SettingsListing List(GameRecord game)
     {
         var listing = new SettingsListing();
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        foreach (var root in FindRoots(game))
+        foreach (var root in RelatedFolders(game).Concat(FindRoots(game)))
         {
             var queue = new Queue<(DirectoryInfo, int)>();
             queue.Enqueue((new DirectoryInfo(root), 0));
