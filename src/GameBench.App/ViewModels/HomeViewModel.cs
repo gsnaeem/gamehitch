@@ -11,6 +11,9 @@ public enum HomeMode { Ready, Empty, Starting, Recording, Saving, Problem }
 
 public sealed record Problem(string Status, string Title, string Text, string Action, IReadOnlyList<string> Steps, bool Secondary = false);
 
+public sealed record HomeGameRow(GameGroup Group, string Name, string When, double Avg, double Low, double Refresh, double RulerMax,
+                                 string AvgText, string LowText, LimiterKind Limit, string LimitText, string BrushKey, string AccessibleName);
+
 /// <summary>Home, and the recording flow behind it: permission, the one hotkey, the notice and the sounds.</summary>
 public sealed class HomeViewModel : Observable
 {
@@ -96,7 +99,10 @@ public sealed class HomeViewModel : Observable
     // ---- what to press -----------------------------------------------------------------------------------------------
     public string HotkeyText => Words.Hotkey(_s.Settings.Hotkey);
     public IReadOnlyList<string> HotkeyKeys => Words.HotkeyKeys(_s.Settings.Hotkey);
-    public string Instruction => HasHotkeyError ? "Choose a new hotkey in Settings" : $"Press {HotkeyText} in your game";
+    public string Instruction => HasHotkeyError ? "Choose a new hotkey in Settings" : "Start your game, then press";
+    public string HeroDetail => HasHotkeyError
+        ? "GameBench couldn't register your hotkey. Use Start now below, or pick another hotkey in Settings."
+        : "Play as usual. Press the same keys again to stop, and your report is ready.";
     private string _hotkeyError = "";
     public string HotkeyError { get => _hotkeyError; private set { Set(ref _hotkeyError, value); Raise(nameof(HasHotkeyError)); } }
     public bool HasHotkeyError => HotkeyError.Length > 0;
@@ -106,7 +112,7 @@ public sealed class HomeViewModel : Observable
         var error = _s.Hotkey.Register(_s.Settings.Hotkey);
         if (error is not null) _s.Log("Hotkey: " + error);
         HotkeyError = error is null ? "" : $"{HotkeyText} is already taken or can't be used, so the hotkey won't work. Pick another one in Settings.";
-        foreach (var n in new[] { nameof(HotkeyText), nameof(HotkeyKeys), nameof(Instruction) }) Raise(n);
+        foreach (var n in new[] { nameof(HotkeyText), nameof(HotkeyKeys), nameof(Instruction), nameof(HeroDetail) }) Raise(n);
     }
 
     // ---- errors ------------------------------------------------------------------------------------------------------
@@ -116,20 +122,74 @@ public sealed class HomeViewModel : Observable
 
     // ---- latest result and games -------------------------------------------------------------------------------------
     public RecordingRow? Latest => _library.Latest;
-    public string LatestSub => Latest is not { } r ? "" : string.Join(" · ", new[] { r.When, Words.Duration(r.Meta.DurationSec), LatestLimit }.Where(x => x.Length > 0));
-    private string LatestLimit => Latest?.Facts is not { } f ? "" : f.Limit switch
+    public string LatestGameName => Latest?.GameName ?? "";
+    public string LatestWhen => Latest is not { } r ? ""
+        : string.Join(", ", new[] { Words.CustomTitle(r.Meta), r.When, Words.Duration(r.Meta.DurationSec) }.Where(x => !string.IsNullOrEmpty(x)));
+    public double LatestAvgValue => Latest?.Facts?.Avg ?? Latest?.Meta.AvgFps ?? 0;
+    public double LatestLowValue => Latest?.Facts?.P1 ?? Latest?.Meta.P1Fps ?? 0;
+    public double LatestRefreshValue => Latest?.Meta.RefreshHz > 0 ? Latest.Meta.RefreshHz : _s.Hardware?.Display.CurrentHz ?? 0;
+    public LimiterKind LatestLimitKind => Latest?.Facts?.Limit ?? LimiterKind.Unknown;
+    public string LatestRulerBrush => RulerBrushFor(LatestLimitKind);
+    public string LatestLimitText => Latest?.Facts is not { } f ? "Reading…" : f.Limit switch
     {
         LimiterKind.Gpu or LimiterKind.Cpu => (f.Confidence == Confidence.Low ? "Probably held back by the " : "Held back by the ") + Words.LimitName(f.Limit).ToLowerInvariant(),
         LimiterKind.Cap => "Frame rate limit",
         LimiterKind.Mixed => "Mixed",
-        _ => "",
+        _ => "Not clear",
     };
-    public string LatestTitle => Latest is not { } r ? "" : Words.CustomTitle(r.Meta) is { } t ? $"{r.GameName} · {t}" : r.GameName;
+    public string LatestLimitTone => LatestLimitKind switch { LimiterKind.Gpu => "Gpu", LimiterKind.Cpu => "Cpu", _ => "Other" };
+    public string LatestSmoothness => Words.HomeSmoothness(Latest?.Facts);
+    public string LatestAccessibleName => Latest is not { } r ? ""
+        : $"Open latest report: {r.GameName}, {LatestWhen}, {Words.Num(LatestAvgValue)} FPS average, 1% low {Words.Num(LatestLowValue)}, {LatestLimitText}. {LatestSmoothness}";
+
+    public double HomeRulerMax
+    {
+        get
+        {
+            if (Latest is null) return 200;
+            var rows = OtherGameRows();
+            double maxAvg = Math.Max(LatestAvgValue, rows.Select(r => r.Facts?.Avg ?? r.Meta.AvgFps).DefaultIfEmpty(0).Max());
+            double maxHz = Math.Max(LatestRefreshValue, rows.Select(RefreshFor).DefaultIfEmpty(0).Max());
+            return PaceRuler.Scale(0, maxAvg, maxHz);
+        }
+    }
+
+    private double RefreshFor(RecordingRow r) => r.Meta.RefreshHz > 0 ? r.Meta.RefreshHz : _s.Hardware?.Display.CurrentHz ?? 0;
+    private static string RulerBrushFor(LimiterKind k) => k switch { LimiterKind.Gpu => "Gpu", LimiterKind.Cpu => "Cpu", LimiterKind.Cap => "Other", _ => "Accent" };
+
+    private List<RecordingRow> OtherGameRows() => Latest is null ? new List<RecordingRow>()
+        : _library.Rows.GroupBy(r => r.GameName).Where(g => g.Key != Latest.GameName).Take(5).Select(g => g.First()).ToList();
+
     /// <summary>The latest game is already shown above, so it is not listed again.</summary>
-    public IReadOnlyList<GameGroup> OtherGames => Latest is null ? Array.Empty<GameGroup>()
-        : _library.Rows.GroupBy(r => r.GameName).Where(g => g.Key != Latest.GameName).Take(5)
-                  .Select(g => new GameGroup(g.Key, g.ToList(), Array.Empty<double>())).ToList();
+    public IReadOnlyList<HomeGameRow> OtherGames
+    {
+        get
+        {
+            if (Latest is null) return Array.Empty<HomeGameRow>();
+            double max = HomeRulerMax;
+            return _library.Rows.GroupBy(r => r.GameName).Where(g => g.Key != Latest.GameName).Take(5).Select(g =>
+            {
+                var r = g.First();
+                var group = new GameGroup(g.Key, g.ToList(), Array.Empty<double>());
+                double avg = r.Facts?.Avg ?? r.Meta.AvgFps, low = r.Facts?.P1 ?? r.Meta.P1Fps, hz = RefreshFor(r);
+                var limit = r.Facts?.Limit ?? LimiterKind.Unknown;
+                string limitText = r.Facts is null ? "Reading…" : Words.LimitShort(r.Facts.Limit, r.Facts.Confidence);
+                return new HomeGameRow(group, g.Key, r.When, avg, low, hz, max,
+                    $"{Words.Num(avg)} FPS", $"1% low {Words.Num(low)}", limit, limitText, RulerBrushFor(limit), r.AccessibleName);
+            }).ToList();
+        }
+    }
     public bool HasOtherGames => OtherGames.Count > 0;
+    public string OtherGamesCaption
+    {
+        get
+        {
+            var rates = OtherGameRows().Select(RefreshFor).Where(h => h > 0).Select(h => Math.Round(h)).Distinct().ToList();
+            if (rates.Count == 1) return $"Bar runs from 1% low to average. Dashed line is your {Words.Num(rates[0])} Hz screen.";
+            if (rates.Count > 1) return "Bar runs from 1% low to average. Dashed line is each screen's refresh rate.";
+            return "Bar runs from 1% low to average.";
+        }
+    }
 
     // ---- problems ----------------------------------------------------------------------------------------------------
     /// <summary>The game with anti-cheat that is running now, if any. Looks only at the list of running names.</summary>
@@ -266,13 +326,14 @@ public sealed class HomeViewModel : Observable
     public LiveStats? Live { get; private set; }
     private double _elapsed;
     public string Elapsed => _elapsed >= 3600 ? Words.Clock(_elapsed) : $"{(int)_elapsed / 60:00}:{(int)_elapsed % 60:00}";
-    public string LiveFps => Live is null ? "–" : Words.Num(Live.Fps);
-    public string LiveLowest => LiveFpsHistory.Count == 0 ? "–" : Words.Num(LiveFpsHistory.Min());
+    public string LiveFps => Live is null ? "--" : Words.Num(Live.Fps);
+    public string LiveLowest => LiveFpsHistory.Count == 0 ? "--" : Words.Num(LiveFpsHistory.Min());
     public string RecordingTitle => Live is { } l && _s.Games.FirstOrDefault(g => g.ExeNames.Contains(l.Process, StringComparer.OrdinalIgnoreCase)) is { } game
         ? $"Recording {game.Name}" : Live is null ? "Waiting for frames" : "Recording";
     private bool _noFrames;
     /// <summary>Shown once a recording has gone a while without a frame.</summary>
     public bool HasFrameWarning => _noFrames && Live is null;
+    internal void PreviewNoFrames() { Live = null; _noFrames = true; Raise(nameof(RecordingTitle)); Raise(nameof(HasFrameWarning)); }
     public ChartData? LiveChart { get; private set; }
     /// <summary>False while the window is hidden or minimised: nothing is redrawn then.</summary>
     public bool Visible { get; set; } = true;

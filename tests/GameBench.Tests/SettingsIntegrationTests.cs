@@ -330,7 +330,7 @@ public class SettingsViewModelTests : TempDirTest
 
         var c = shell.Compare;
         Assert.Equal("15 graphics settings changed.", c.OutcomeText);
-        Assert.Equal((12, true, "Show all 15"), (c.Changes.Count, c.HasMore, c.ShowAllText));
+        Assert.Equal((CompareViewModel.CollapsedCount, true, "Show all 15"), (c.Changes.Count, c.HasMore, c.ShowAllText));
         c.ShowAllCommand.Execute(null);
         Assert.Equal((15, false), (c.Changes.Count, c.HasMore));
         Assert.True(c.HasAsWritten);

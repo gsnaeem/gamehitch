@@ -34,7 +34,7 @@ The build is not code-signed yet, so Windows SmartScreen may say "Windows protec
   - **Notes and trim:** your notes, what was left out of the numbers, and trimming menus or loading screens off the ends.
 
   Drag across a chart to zoom. Zooming changes only what the charts show; trimming changes the numbers.
-- **Compare.** Two recordings side by side, with the differences in FPS and stutters, average PC use in each, and the game settings and PC changes between them, before and after. For example: [docs/images/compare-light-1280x800.png](docs/images/compare-light-1280x800.png) (made-up sample data).
+- **Compare.** One page with the two recordings side by side (the older run is **Before**): a verdict sentence with any cautions, both runs' numbers next to real frame strips on the same time scale, frame rate over time in real minutes, what changed in the game's settings (first few, with **Show all** to expand the rest in place), and PC use and stutters before and after. For example: [docs/images/compare-light-1280x800.png](docs/images/compare-light-1280x800.png) (made-up sample data).
 - **Copy for AI.** Copies the report as text, ready to paste into a chat assistant.
 - **Save as image.** A PNG card with the game, the numbers, the verdict and your PC parts.
 - **AI agents.** An AI app on your PC can read your recordings and compare runs through a local, read-only MCP server. See [docs/MCP.md](docs/MCP.md).

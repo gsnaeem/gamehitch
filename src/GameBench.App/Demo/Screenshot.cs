@@ -39,11 +39,11 @@ internal static class Screenshot
 
     private static readonly string[] All =
     {
-        "firstrun", "firstrun-done", "home-ready", "home-recording", "home-starting", "home-saving", "home-problem-permission",
+        "firstrun", "firstrun-done", "home-ready", "home-recording", "home-noframes", "home-starting", "home-saving", "home-problem-permission",
         "home-problem-declined", "home-problem-signout", "home-problem-helper", "home-problem-anticheat", "home-problem-hotkey",
         "home-empty", "recordings", "recordings-search", "recordings-empty", "report", "report-smoothness", "report-stutter", "report-hardware", "report-settings", "report-notes", "report-nosettings",
         "report-nosettings-overview", "report-nohardware", "report-trimmed",
-        "compare", "compare-all", "compare-nochange", "compare-legacy", "settings", "settings-advanced",
+        "compare", "compare-all", "compare-nochange", "compare-legacy", "compare-diffgames", "compare-missingframes", "compare-empty", "settings", "settings-advanced",
         "find-start", "find-forget", "find-change", "find-working", "find-results", "find-none", "find-file", "find-problem", "find-done", "find-recording",
         "settings-check", "dialog-delete", "dialog-quit", "dialog-tray", "share", "tray", "overlay-recording", "overlay-saved", "overlay-error",
     };
@@ -121,7 +121,7 @@ internal static class Screenshot
         var cacheFile = Path.Combine(Path.GetTempPath(), "gb-cache-" + Guid.NewGuid().ToString("N")[..8] + ".json");
         var shell = new ShellViewModel(services, new NoNotice(), new FactsCache(cacheFile));
         var home = shell.Home;
-        bool empty = screen is "home-empty" or "recordings-empty";
+        bool empty = screen is "home-empty" or "recordings-empty" or "compare-empty";
         if (!empty) { await shell.Library.ReloadAsync(); await shell.Library.Indexed; }
         else SetEmpty(shell.Library);
         RecordingRow Row(string game) => shell.Library.Rows.First(r => r.GameName == game);
@@ -134,6 +134,10 @@ internal static class Screenshot
                 home.PreviewState = RecorderState.Recording;
                 for (int i = 0; i < 30; i++)
                     home.OnLive(new LiveStats("bf6.exe", 100, 130 + i, 132 + 11 * Math.Sin(i / 3.0) - (i == 19 ? 46 : 0), 1), 133 + i);
+                break;
+            case "home-noframes":
+                home.PreviewState = RecorderState.Recording;
+                home.PreviewNoFrames();
                 break;
             case "home-starting": home.PreviewState = RecorderState.Starting; break;
             case "home-saving": home.PreviewState = RecorderState.Saving; break;
@@ -164,8 +168,24 @@ internal static class Screenshot
                 }
                 await report.ChangesPending;
                 break;
-            case "compare" or "compare-all" or "compare-nochange" or "compare-legacy":
+            case "compare" or "compare-all" or "compare-nochange" or "compare-legacy" or "compare-diffgames" or "compare-missingframes" or "compare-empty":
                 shell.Go(Page.Compare);
+                if (screen == "compare-empty") { shell.Compare.Open(); break; }
+                if (screen == "compare-diffgames")
+                {
+                    shell.Compare.Open(Row("Battlefield 6").Meta.Id);
+                    shell.Compare.First = shell.Compare.Choices.First(c => c.Row.GameName == "Cyberpunk 2077");
+                    shell.Compare.Second = shell.Compare.Choices.First(c => c.Row.GameName == "Battlefield 6");
+                    await shell.Compare.Pending;
+                    break;
+                }
+                if (screen == "compare-missingframes")
+                {
+                    shell.Compare.Open(Row("Battlefield 6").Meta.Id);
+                    await shell.Compare.Pending;
+                    shell.Compare.PreviewMissingBeforeStrip();
+                    break;
+                }
                 shell.Compare.Open(Row(screen == "compare-nochange" ? "Cyberpunk 2077" : screen == "compare-legacy" ? "Rocket League" : "Battlefield 6").Meta.Id);
                 await shell.Compare.Pending;
                 if (screen == "compare-all") shell.Compare.ShowAllCommand.Execute(null);
@@ -203,8 +223,8 @@ internal static class Screenshot
                 var card = ShareCard.For(shell.Report, services.Hardware);
                 return await Capture(card, ShareCard.Width, ShareCard.Height, scale);
             }
-            // pages that scroll are drawn whole, so everything on them can be looked at
-            int tall = screen.StartsWith("compare") ? (screen == "compare-all" ? 2300 : 1900) : screen == "settings-advanced" ? 1000 : 0;
+            // pages that scroll are drawn whole only when expanded, so normal screenshots show what fits at the target window size
+            int tall = screen == "compare-all" ? 1600 : screen == "settings-advanced" ? 1000 : 0;
             var view = new ShellView { DataContext = shell, Width = width, Height = Math.Max(height, tall) };
             return await Capture(view, width, (int)view.Height, scale);
         }
