@@ -4,7 +4,7 @@
   "displayName": "Apex Legends",
   "engine": "source-respawn",
   "verified": false,
-  "notes": "Starter profile: only the videoconfig.txt keys whose meaning is well known (volumetric lighting, ambient occlusion, anisotropic filtering, impact marks, effects CPU level). Shadow, model-detail and texture-streaming keys are not mapped yet. Apex has no FPS-cap key in videoconfig.txt, so no cap is written.",
+  "notes": "UNVERIFIED against the game: key meanings and level names. Starter profile: only the videoconfig.txt keys whose meaning is well known (volumetric lighting, ambient occlusion, anisotropic filtering, impact marks, effects CPU level). Shadow, model-detail and texture-streaming keys are not mapped yet. Apex has no FPS-cap key in videoconfig.txt, so no cap is written.",
   "match": {
     "steamAppId": 1172470
   },

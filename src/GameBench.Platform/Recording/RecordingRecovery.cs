@@ -9,7 +9,7 @@ namespace GameBench.Platform.Recording;
 internal static class RecordingBuilder
 {
     public static RecordingMeta Build(string id, DateTime createdUtc, CaptureSet set, Func<IReadOnlyList<GameRecord>> games, Func<HardwareInfo> hardware,
-                                      Dictionary<string, SettingsSnapshot>? snapshots, Action<string> log)
+                                      Dictionary<string, SettingsSnapshot>? snapshots, Action<string> log, bool captureMachine = false)
     {
         T? Optional<T>(string what, Func<T> get)
         {
@@ -26,6 +26,7 @@ internal static class RecordingBuilder
             DurationSec = pick.DurationSec, Frames = pick.Frames.Count, RefreshHz = hw?.Display.MaxHzAtResolution ?? 0, Gpu = hw?.Gpu.Name ?? "", Cpu = hw?.Cpu ?? "",
             Processes = set.Processes.Select(p => new ProcessInfo { Name = p.Name, Pid = p.Pid, Swap = p.Swap, Frames = p.Frames.Count, DurationSec = p.DurationSec }).ToList(),
             Settings = game is not null && snapshots is not null && snapshots.TryGetValue(game.Id, out var snap) ? snap : null,
+            Machine = captureMachine ? Optional("system details", () => MachineInfo.Capture(hw)) : null,
         };
         meta.Title = $"{(meta.GameName.Length > 0 ? meta.GameName : meta.Process)} · {meta.CreatedUtc.ToLocalTime():MMM d, HH:mm}";
         try
@@ -54,6 +55,7 @@ public static class RecordingRecovery
             try { if (Recover(store, id, games, hardware, log)) recovered++; }
             catch (Exception ex) { log($"Could not recover recording {id} (kept in {dir}): {ex.Message}"); }
         }
+        RecordingFiles.Backfill(store, log);                        // recovered and older recordings get their summary files
         return recovered;
     }
 
