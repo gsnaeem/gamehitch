@@ -12,7 +12,8 @@ install .NET.
 4. On the options page, choose:
    - **Create a desktop shortcut**: off by default.
    - **Start GameBench with Windows**: on by default. GameBench then starts in the background, with no window,
-     each time you sign in. Turn it off here, or later in Windows Task Manager (Startup tab).
+     each time you sign in. Turn it off here, later in GameBench's Settings (**Start with Windows**), or in Windows
+     Task Manager (Startup tab).
 5. Finish. GameBench opens as you, not as an administrator. Find it in the Start menu.
 
 The installer also adds GameBench to **Settings > Apps > Installed apps**, and it adds your account to the Windows
@@ -38,8 +39,8 @@ frame timing without asking every time. It takes effect after you sign out and b
 
 ## Upgrade
 
-Run the newer `GameBench-Setup-<version>.exe`. It replaces the program files in place. Close GameBench first. The
-installer offers to close it for you. Recordings and settings are kept.
+Run the newer `GameBench-Setup-<version>.exe`. It replaces the program files in place. Quit GameBench first
+(right-click its tray icon); Setup asks you to if it is still running. Recordings and settings are kept.
 
 If you installed an older per-user copy (from `%LOCALAPPDATA%\Programs\GameBench`), the installer removes that copy,
 its shortcuts and its old uninstall entry. It leaves `%LOCALAPPDATA%\GameBench` alone, so your recordings and
@@ -50,8 +51,9 @@ settings carry over.
 Open **Settings > Apps > Installed apps**, choose **GameBench**, then **Uninstall**. The uninstaller removes the
 program, the shortcuts, the autostart entry and the recording permission it added.
 
-It then asks: **Also delete your GameBench recordings and settings?** The default is **No**, which keeps them in
-`%LOCALAPPDATA%\GameBench`. Choose **Yes** only if you no longer need them.
+When it can find your profile, it asks: **Also delete your GameBench recordings and settings?** The default is **No**,
+which keeps them in `%LOCALAPPDATA%\GameBench`. Choose **Yes** only if you no longer need them. A silent uninstall
+always keeps them.
 
 ## Portable (no installer)
 
@@ -64,9 +66,10 @@ The portable copy has no Start menu entry and no autostart. Its recording permis
 for administrator approval when it records. Its settings and recordings are kept in `%LOCALAPPDATA%\GameBench`, as
 with the installed copy.
 
-Do not use the portable copy in a folder that other people can write to. GameBench runs the bundled `PresentMon.exe`
-with administrator rights when it records. Anyone who can replace files in that folder could change what runs.
-The installed copy in `C:\Program Files\GameBench` does not have this problem.
+Do not use the portable copy in a folder that other people can write to. When it records, GameBench runs the bundled
+`PresentMon.exe`. If your account is not in **Performance Log Users**, it runs PresentMon through a helper that Windows
+starts with administrator rights after you approve the prompt. Anyone who can replace files in the portable folder
+could change what runs. The installed copy in `C:\Program Files\GameBench` does not have this problem.
 
 ## Checking the download
 
@@ -86,7 +89,7 @@ not run the file.
 |---|---|
 | The program (installed) | `C:\Program Files\GameBench` |
 | Recordings, settings, logs | `%LOCALAPPDATA%\GameBench` (for example `C:\Users\<you>\AppData\Local\GameBench`) |
-| Installer log (if something went wrong) | `%ProgramData%\GameBench\installer.log` |
+| Log of the recording-permission step (if something went wrong) | `%ProgramData%\GameBench\installer.log` |
 
-If recording still asks for administrator approval after you sign out and back in, see the troubleshooting section of
-the [README](../README.md).
+If recording still asks for administrator approval after you sign out and back in, see
+[If something goes wrong](../README.md#if-something-goes-wrong) in the README.
