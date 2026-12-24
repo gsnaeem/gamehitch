@@ -127,14 +127,17 @@ public sealed class HomeViewModel : Observable
         : string.Join(", ", new[] { Words.CustomTitle(r.Meta), r.When, Words.Duration(r.Meta.DurationSec) }.Where(x => !string.IsNullOrEmpty(x)));
     public double LatestAvgValue => Latest?.Facts?.Avg ?? Latest?.Meta.AvgFps ?? 0;
     public double LatestLowValue => Latest?.Facts?.P1 ?? Latest?.Meta.P1Fps ?? 0;
+    public string LatestAvgText => Words.Num(LatestAvgValue);
+    public string LatestLowText => Words.Num(LatestLowValue);
+    public string LatestStuttersCount => Latest?.Facts is { } f ? Words.Num(f.Stutters) : "";
+    public string LatestStuttersUnit => Latest?.Facts is not { } f ? "Reading…" : f.Stutters == 1 ? "stutter" : "stutters";
+    public IReadOnlyList<double?>? LatestTrace => Latest?.Facts?.Trace;
     public double LatestRefreshValue => Latest?.Meta.RefreshHz > 0 ? Latest.Meta.RefreshHz : _s.Hardware?.Display.CurrentHz ?? 0;
     public LimiterKind LatestLimitKind => Latest?.Facts?.Limit ?? LimiterKind.Unknown;
-    public string LatestRulerBrush => RulerBrushFor(LatestLimitKind);
     public string LatestLimitText => Latest?.Facts is not { } f ? "Reading…" : Words.LimitShort(f.Limit, f.Confidence);
     public string LatestLimitTone => LatestLimitKind switch { LimiterKind.Gpu => "Gpu", LimiterKind.Cpu => "Cpu", _ => "Other" };
-    public string LatestSmoothness => Words.HomeSmoothness(Latest?.Facts);
     public string LatestAccessibleName => Latest is not { } r ? ""
-        : $"Open latest report: {r.GameName}, {LatestWhen}, {Words.Num(LatestAvgValue)} FPS average, 1% low {Words.Num(LatestLowValue)}, {LatestLimitText}. {LatestSmoothness}";
+        : $"Open latest report: {r.GameName}, {LatestWhen}, {LatestAvgText} FPS avg, {LatestLowText} 1% low, {(r.Facts is { } f ? Words.Stutters(f.Stutters) : "Reading…")}, {LatestLimitText}";
 
     public double HomeRulerMax
     {
@@ -164,7 +167,7 @@ public sealed class HomeViewModel : Observable
             return _library.Rows.GroupBy(r => r.GameName).Where(g => g.Key != Latest.GameName).Take(5).Select(g =>
             {
                 var r = g.First();
-                var group = new GameGroup(g.Key, g.ToList(), Array.Empty<double>());
+                var group = new GameGroup(g.Key, g.ToList(), 0);
                 double avg = r.Facts?.Avg ?? r.Meta.AvgFps, low = r.Facts?.P1 ?? r.Meta.P1Fps, hz = RefreshFor(r);
                 var limit = r.Facts?.Limit ?? LimiterKind.Unknown;
                 string limitText = r.Facts is null ? "Reading…" : Words.LimitShort(r.Facts.Limit, r.Facts.Confidence);
@@ -174,6 +177,15 @@ public sealed class HomeViewModel : Observable
         }
     }
     public bool HasOtherGames => OtherGames.Count > 0;
+    public string OtherGamesRefreshLegend
+    {
+        get
+        {
+            var rates = OtherGameRows().Select(RefreshFor).Where(h => h > 0).Select(h => Math.Round(h)).Distinct().ToList();
+            return rates.Count == 1 ? $"{Words.Num(rates[0])} Hz" : rates.Count > 1 ? "Screen Hz" : "";
+        }
+    }
+    public bool HasOtherGamesRefreshLegend => OtherGamesRefreshLegend.Length > 0;
     public string OtherGamesCaption
     {
         get

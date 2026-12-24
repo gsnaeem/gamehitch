@@ -54,7 +54,6 @@ public static class Words
     /// <summary>The game's name; for something GameBench doesn't know, the app's file name without ".exe".</summary>
     public static string GameName(RecordingMeta m) => m.GameName.Length > 0 ? m.GameName : AppName(m.Process);
     public static string AppName(string exe) => exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? exe[..^4] : exe.Length > 0 ? exe : "Unknown game";
-    public static string Initial(string name) => name.Length > 0 ? name[..1].ToUpperInvariant() : "?";
 
     /// <summary>What the user called the recording, or null while it still has the automatic name.</summary>
     public static string? CustomTitle(RecordingMeta m)
@@ -173,18 +172,6 @@ public static class Words
         reason.StartsWith("startup", StringComparison.OrdinalIgnoreCase) ? "Startup"
         : reason.StartsWith("focus", StringComparison.OrdinalIgnoreCase) ? "Game not in front"
         : reason.StartsWith("loading", StringComparison.OrdinalIgnoreCase) ? "Loading" : "Not gameplay";
-
-    // ---- home --------------------------------------------------------------------------------------------------------
-    /// <summary>Short phrase describing the smoothness of a recording on Home's latest result card.</summary>
-    public static string HomeSmoothness(Facts? f)
-    {
-        if (f is null) return "Reading…";
-        bool uneven = f.Avg > 0 && f.P1 > 0 && f.P1 / f.Avg < 0.5;
-        string count = f.Stutters == 1 ? "1 stutter" : $"{f.Stutters} stutters";
-        if (f.Stutters == 0 && !uneven) return "Smooth · 0 stutters";
-        if (f.Stutters == 0) return "0 stutters · uneven lows";
-        return count;
-    }
 
     // ---- comparing ---------------------------------------------------------------------------------------------------
     public static int PercentChange(double before, double after) => before > 0 ? (int)Math.Round((after - before) / before * 100) : 0;

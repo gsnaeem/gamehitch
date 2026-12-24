@@ -2,6 +2,7 @@ using System.IO;
 using GameBench.App;
 using GameBench.Core.Analysis;
 using GameBench.Core.Settings;
+using GameBench.Core.Summary;
 using GameBench.Platform.Recording;
 using GameBench.Platform.Sys;
 using GameBench.Platform.Telemetry;
@@ -84,20 +85,23 @@ public class HomeCompareTests : IDisposable
     }
 
     [Fact]
-    public void HomeSmoothnessAndHotkeyErrorState()
+    public void HotkeyErrorStateAndTraceScaleRules()
     {
-        Assert.Contains("Reading", Words.HomeSmoothness(null));
-        Assert.Equal("Smooth · 0 stutters", Words.HomeSmoothness(new Facts("k", 120, 100, 0, 0, LimiterKind.Gpu, Confidence.High)));
-        Assert.Equal("1 stutter", Words.HomeSmoothness(new Facts("k", 120, 100, 1, 0.2, LimiterKind.Cpu, Confidence.High)));
-        Assert.Equal("20 stutters", Words.HomeSmoothness(new Facts("k", 120, 90, 20, 4.0, LimiterKind.Cpu, Confidence.High)));
-        Assert.Equal("1 stutter", Words.HomeSmoothness(new Facts("k", 120, 90, 1, 6.0, LimiterKind.Cpu, Confidence.High)));
-
         _keys.Taken = true;
         var shell = new ShellViewModel(Services(), new NoNotice(), new FactsCache(_cache));
         Assert.True(shell.Home.HasHotkeyError);
         Assert.Equal("Choose a new hotkey in Settings", shell.Home.Instruction);
         Assert.Equal("–", shell.Home.LiveFps);
         Assert.Equal("–", shell.Home.LiveLowest);
+
+        double?[] nearData = { 120, 130, null, 110 };
+        var maxNear = TraceLine.ScaleMax(nearData, 0, 165);
+        Assert.True(TraceLine.ShouldShowRefresh(130, 165, maxNear));
+
+        var lowData = new double?[] { 40, 45, 50 };
+        var maxFar = TraceLine.ScaleMax(lowData, 0, 240);
+        Assert.False(TraceLine.ShouldShowRefresh(50, 240, maxFar));
+        Assert.Equal(200, TraceLine.ScaleMax(lowData, 200, 165));
     }
 
     [Fact]
@@ -119,6 +123,12 @@ public class HomeCompareTests : IDisposable
         Assert.Contains(shell.Home.OtherGames, g => g.Name == "Gamma " + tag);
         Assert.All(shell.Home.OtherGames, g => Assert.Equal(shell.Home.HomeRulerMax, g.RulerMax));
         Assert.True(shell.Home.HomeRulerMax >= shell.Home.OtherGames.Max(g => g.Avg));
+        var distinctHz = shell.Home.OtherGames.Select(g => Math.Round(g.Refresh)).Where(h => h > 0).Distinct().ToList();
+        string expectedLegend = distinctHz.Count == 1 ? $"{Words.Num(distinctHz[0])} Hz" : distinctHz.Count > 1 ? "Screen Hz" : "";
+        Assert.Equal(expectedLegend, shell.Home.OtherGamesRefreshLegend);
+        Assert.Equal(distinctHz.Count > 0, shell.Home.HasOtherGamesRefreshLegend);
+        Assert.NotNull(shell.Home.LatestTrace);
+        Assert.NotEmpty(shell.Home.LatestTrace);
     }
 
     [Fact]
@@ -193,5 +203,48 @@ public class HomeCompareTests : IDisposable
         Assert.Equal("+37 FPS  ·  −0.6 stutters/min", Words.CompareHeadline(122, 159, 0.7, 0.1));
         Assert.Equal("−20 FPS  ·  +1.5 stutters/min", Words.CompareHeadline(100, 80, 0.5, 2.0));
         Assert.Equal("Same FPS", Words.CompareHeadline(100, 101, 0.5, 0.6));
+    }
+
+    [Fact]
+    public async Task CompareBuildsPairedSharesForPcAndStutters()
+    {
+        var services = Services();
+        var now = DateTime.UtcNow;
+        var a = SaveRun(services.Store, "Bars", now.AddMinutes(-20), durationSec: 60, gpuMs: 10, cpuMs: 5, spikeEvery: 15, spikeMs: 70);
+        var b = SaveRun(services.Store, "Bars", now.AddMinutes(-10), durationSec: 60, gpuMs: 8, cpuMs: 5, spikeEvery: 30, spikeMs: 70);
+
+        void WriteTel(string id, double gpu, double cpu, double vram, double ram)
+        {
+            using var w = new StreamWriter(Path.Combine(services.Store.Root, id, "telemetry.csv"));
+            w.WriteLine(TelemetryCsv.Header);
+            for (int t = 1; t <= 58; t += 2)
+                w.WriteLine(TelemetryCsv.Row(new TelemetrySample
+                {
+                    T = t, GpuUtilPct = gpu, CpuPct = cpu,
+                    VramUsedMb = vram, VramTotalMb = 12288,
+                    RamUsedMb = ram * 1024, RamTotalMb = 32 * 1024,
+                }));
+        }
+        WriteTel(a.Id, 60, 30, 6144, 16);
+        WriteTel(b.Id, 90, 45, 9216, 24);
+
+        var shell = new ShellViewModel(services, new NoNotice(), new FactsCache(_cache));
+        await shell.Library.ReloadAsync();
+        shell.Compare.Open(b.Id);
+        await shell.Compare.Pending;
+
+        var gpuRow = shell.Compare.PcAndStutters.Single(r => r.Name == PcReadings.GraphicsUse);
+        Assert.InRange(gpuRow.BeforeShare, 0.59, 0.61);
+        Assert.InRange(gpuRow.AfterShare, 0.89, 0.91);
+        Assert.Contains("before 60%", gpuRow.AccessibleName);
+        Assert.Contains("after 90%", gpuRow.AccessibleName);
+
+        var vramRow = shell.Compare.PcAndStutters.Single(r => r.Name == PcReadings.VideoMemory);
+        Assert.InRange(vramRow.BeforeShare, 0.49, 0.51);
+        Assert.InRange(vramRow.AfterShare, 0.74, 0.76);
+
+        var stutterRow = shell.Compare.PcAndStutters.Single(r => r.Name.StartsWith("Stutters"));
+        Assert.Equal(1.0, Math.Max(stutterRow.BeforeShare, stutterRow.AfterShare), 3);
+        Assert.True(stutterRow.BeforeShare > stutterRow.AfterShare);
     }
 }

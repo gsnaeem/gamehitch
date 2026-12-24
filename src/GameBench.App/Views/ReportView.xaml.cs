@@ -77,7 +77,6 @@ public partial class ReportView : UserControl
         if (Shell is not { Report.Meta: { } meta } shell) return;
         if (shell.Library.Rows.FirstOrDefault(r => r.Meta.Id == meta.Id) is not { } row) return;
         var menu = new ContextMenu { PlacementTarget = (UIElement)sender, Placement = PlacementMode.Bottom };
-        menu.Items.Add(Menus.Item("Rename", () => shell.RenameCommand.Execute(row)));
         menu.Items.Add(Menus.Item("Save as image", () => SaveImage(shell)));
         menu.Items.Add(Menus.Item("Show files", () => Process.Start("explorer.exe", $"\"{shell.Services.Store.Dir(meta.Id)}\"")));
         menu.Items.Add(new Separator());

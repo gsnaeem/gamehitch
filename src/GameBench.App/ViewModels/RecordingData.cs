@@ -69,12 +69,57 @@ public sealed class Analyser
 }
 
 /// <summary>The few numbers a list row needs, so the list doesn't re-read every capture each time.</summary>
-public sealed record Facts(string Key, double Avg, double P1, int Stutters, double PerMin, LimiterKind Limit, Confidence Confidence)
+public sealed record Facts(string Key, double Avg, double P1, int Stutters, double PerMin, LimiterKind Limit, Confidence Confidence, double?[]? Trace = null)
 {
-    public static string KeyFor(RecordingMeta m) => FormattableString.Invariant($"{RecordingSummary.CurrentAnalysis}|{m.Process}|{m.Pid}|{m.Swap}|{m.RangeFrom:0}|{m.RangeTo:0}");
+    public const int MaxTracePoints = 120;
+
+    public static string KeyFor(RecordingMeta m) =>
+        FormattableString.Invariant($"t1|{RecordingSummary.CurrentAnalysis}|{m.Process}|{m.Pid}|{m.Swap}|{m.RangeFrom:0}|{m.RangeTo:0}");
 
     public static Facts From(Analysed a) => new(KeyFor(a.Meta), a.Analysis.Summary.AvgFps, a.Analysis.Summary.P1Fps,
-        a.Analysis.Hitches.Count, a.Analysis.Hitches.PerMin, a.Analysis.Limiter.Verdict, a.Analysis.Limiter.Confidence);
+        a.Analysis.Hitches.Count, a.Analysis.Hitches.PerMin, a.Analysis.Limiter.Verdict, a.Analysis.Limiter.Confidence,
+        BuildTrace(a.Analysis.Timeline, MaxTracePoints));
+
+    /// <summary>At most <paramref name="maxPoints"/> average-FPS samples over the measured recording; gaps are null (never NaN).</summary>
+    public static double?[] BuildTrace(IReadOnlyList<TimelinePoint> timeline, int maxPoints = MaxTracePoints)
+    {
+        if (timeline.Count == 0 || maxPoints <= 0) return Array.Empty<double?>();
+        static double? Clean(double v) => double.IsFinite(v) && v > 0 ? Math.Round(v, 1) : null;
+        if (timeline.Count <= maxPoints)
+            return timeline.Select(p => p.Frames > 0 ? Clean(p.AvgFps) : null).ToArray();
+
+        var result = new double?[maxPoints];
+        for (int i = 0; i < maxPoints; i++)
+        {
+            int from = i * timeline.Count / maxPoints;
+            int to = Math.Max(from + 1, (i + 1) * timeline.Count / maxPoints);
+            double sum = 0; int count = 0;
+            for (int j = from; j < to && j < timeline.Count; j++)
+            {
+                var p = timeline[j];
+                if (p.Frames > 0 && double.IsFinite(p.AvgFps) && p.AvgFps > 0) { sum += p.AvgFps; count++; }
+            }
+            result[i] = count > 0 ? Math.Round(sum / count, 1) : null;
+        }
+        return result;
+    }
+
+    public bool Equals(Facts? other) =>
+        other is not null
+        && Key == other.Key && Avg == other.Avg && P1 == other.P1
+        && Stutters == other.Stutters && PerMin == other.PerMin
+        && Limit == other.Limit && Confidence == other.Confidence
+        && (ReferenceEquals(Trace, other.Trace)
+            || (Trace is not null && other.Trace is not null && Trace.SequenceEqual(other.Trace)));
+
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Key); hash.Add(Avg); hash.Add(P1); hash.Add(Stutters);
+        hash.Add(PerMin); hash.Add(Limit); hash.Add(Confidence);
+        hash.Add(Trace?.Length ?? -1);
+        return hash.ToHashCode();
+    }
 }
 
 public sealed class FactsCache
@@ -90,7 +135,7 @@ public sealed class FactsCache
         catch { _items = new(); }
     }
 
-    public Facts? Get(RecordingMeta m) { lock (_gate) return _items.TryGetValue(m.Id, out var f) && f.Key == Facts.KeyFor(m) ? f : null; }
+    public Facts? Get(RecordingMeta m) { lock (_gate) return _items.TryGetValue(m.Id, out var f) && f is not null && f.Key == Facts.KeyFor(m) && f.Trace is not null ? f : null; }
     public void Put(string id, Facts f) { lock (_gate) { _items[id] = f; Save(); } }
     public void Remove(string id) { lock (_gate) if (_items.Remove(id)) Save(); }
     private void Save() { try { File.WriteAllText(_path, JsonSerializer.Serialize(_items)); } catch { /* only a cache */ } }
