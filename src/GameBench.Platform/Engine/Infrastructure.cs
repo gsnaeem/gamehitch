@@ -32,6 +32,19 @@ public sealed class AppSettings
     public OptimizeMode Goal { get; set; } = OptimizeMode.Balanced;
     public bool ArmOnStartup { get; set; } = true;
 
+    /// <summary>"system" (follow Windows), "dark" or "light".</summary>
+    public string Theme { get; set; } = "system";
+    /// <summary>The small "Recording" / "Saved" notice shown over the game.</summary>
+    public bool NoticeEnabled { get; set; } = true;
+    /// <summary>"TopLeft", "TopRight", "BottomLeft" or "BottomRight".</summary>
+    public string NoticeCorner { get; set; } = "TopRight";
+    public bool SoundsEnabled { get; set; } = true;
+    /// <summary>0 to 100.</summary>
+    public int SoundVolume { get; set; } = 60;
+    /// <summary>"Closing keeps GameBench in the tray" has been explained.</summary>
+    public bool TrayHintShown { get; set; }
+    public bool FirstRunDone { get; set; }
+
     public static AppSettings Load()
     {
         try { return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(AppPaths.SettingsFile)) ?? new(); } catch { return new(); }

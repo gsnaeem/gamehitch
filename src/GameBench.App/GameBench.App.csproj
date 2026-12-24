@@ -8,7 +8,9 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>GameBench</AssemblyName>
     <RootNamespace>GameBench.App</RootNamespace>
-    
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>GameBench.ico</ApplicationIcon>
+
     <Version>0.1.0</Version>
     <Product>GameBench</Product>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
@@ -19,14 +21,15 @@
     <ProjectReference Include="..\GameBench.Platform\GameBench.Platform.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="GameBench.Tests" />
+  </ItemGroup>
+
   <!-- Ship PresentMon + game profiles next to the exe (tools/ and profiles/ at repo root are the source of truth). -->
   <ItemGroup>
     <None Include="..\..\tools\PresentMon\PresentMon.exe" Link="PresentMon.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <None Include="..\..\tools\PresentMon\LICENSE.txt" Link="PresentMon-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('..\..\tools\PresentMon\LICENSE.txt')" />
     <None Include="..\..\profiles\*.json" Link="profiles\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="ScottPlot.WPF" Version="5.1.59" />
   </ItemGroup>
 
 </Project>

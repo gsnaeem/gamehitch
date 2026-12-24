@@ -1,24 +1,9 @@
-using System.Globalization;
 using System.IO;
 using System.Windows;
-using System.Windows.Data;
 using GameBench.Platform;
 using GameBench.Platform.Telemetry;
 
 namespace GameBench.App;
-
-public sealed class BoolToVisConverter : IValueConverter
-{
-    public bool Invert { get; set; }
-    public object Convert(object value, Type t, object p, CultureInfo c) => (value is true) ^ Invert ? Visibility.Visible : Visibility.Collapsed;
-    public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
-}
-
-public sealed class ZeroToVisibleConverter : IValueConverter
-{
-    public object Convert(object value, Type t, object p, CultureInfo c) => value is int n && n == 0 ? Visibility.Visible : Visibility.Collapsed;
-    public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
-}
 
 public partial class App : Application
 {
@@ -48,60 +33,17 @@ public partial class App : Application
             catch (Exception ex) { File.AppendAllText(Path.Combine(AppPaths.Logs, "helper.log"), $"{DateTime.Now:o} {ex}\n"); code = 1; }
             Shutdown(code); return;
         }
-
-        // Off-screen render of the real window to a PNG, using throwaway demo data: UI verification that never touches the user's screen or data.
+        // Off-screen render of every screen with throwaway demo data: nothing appears on the user's screen or in their files.
         if (a.Length >= 2 && a[0] == "--screenshot")
         {
-            await Screenshot.RenderAsync(a[1], page: ArgAfter(a, "--page") ?? "Recordings", compare: a.Contains("--compare"), pick: ArgAfter(a, "--pick"),
-                                         scroll: double.TryParse(ArgAfter(a, "--scroll"), out var sc) ? sc : 0);
-            Shutdown(0); return;
+            int code = 0;
+            try { await Screenshot.RunAsync(a[1], a.Skip(2).ToArray()); }
+            catch (Exception ex) { File.WriteAllText(Path.Combine(Directory.CreateDirectory(a[1]).FullName, "error.txt"), ex.ToString()); code = 1; }
+            Shutdown(code); return;
         }
 
-        DispatcherUnhandledException += (_, ex) =>
-        {
-            File.AppendAllText(Path.Combine(AppPaths.Logs, "crash.log"), $"{DateTime.Now:o} {ex.Exception}\n");
-            MessageBox.Show(ex.Exception.Message + "\n\nDetails were written to " + Path.Combine(AppPaths.Logs, "crash.log"), "GameBench", MessageBoxButton.OK, MessageBoxImage.Error);
-            ex.Handled = true;
-        };
-
-        var instance = SingleInstance.TryAcquire(beforeSignal: () => AllowSetForegroundWindow(-1));
-        if (instance is null) { Shutdown(0); return; }              // the running window comes to the front instead
-        _instance = instance;
-
-        var services = new AppServices();
-        var shell = new ShellViewModel(services);
-        var w = new MainWindow { DataContext = shell };
-        var gate = new ShutdownGate();
-        w.Closing += (_, ev) =>
-        {
-            if (gate.Done) return;
-            ev.Cancel = true; w.IsEnabled = false;
-            _ = gate.RunAsync(async () => { await System.Windows.Threading.Dispatcher.Yield(); await services.ShutdownAsync(); },    // never exit from inside Closing
-                              () => Shutdown(0), ex => services.Log("Shutdown failed: " + ex), TimeSpan.FromMinutes(3));
-        };
-        w.Show();
-        instance.Listen(() => Dispatcher.BeginInvoke(() => BringToFront(w)));
-        var scan = services.RescanAsync();
-        _ = RefreshAfterRecoveryAsync(services, shell, scan);
-        // The one admin prompt happens now, with the app on screen — never in the middle of a game.
-        if (services.Settings.ArmOnStartup) await shell.Recorder.ArmAsync();
-        await scan;
-    }
-
-    private SingleInstance? _instance;                              // held until the process ends
-
-    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool AllowSetForegroundWindow(int processId);
-
-    private static void BringToFront(Window w)
-    {
-        if (w.WindowState == WindowState.Minimized) w.WindowState = WindowState.Normal;
-        w.Activate();
-        w.Topmost = true; w.Topmost = false;
-    }
-
-    private static async Task RefreshAfterRecoveryAsync(AppServices services, ShellViewModel shell, Task scan)
-    {
-        if (await services.RecoverRecordingsAsync(scan) > 0) shell.Recordings.Reload();
+        var host = new AppHost(this, background: a.Contains(RunKeyStartup.BackgroundArg));
+        await host.StartAsync();
     }
 
     /// <summary>Part of --selfcheck that needs the UI thread: can the hotkey be registered, and what is stored.</summary>
@@ -125,6 +67,4 @@ public partial class App : Application
         sb.AppendLine($"Settings    max recording {settings.MaxRecordMinutes} min, arm on startup {settings.ArmOnStartup}, goal {settings.Goal}");
         return sb.ToString();
     }
-
-    private static string? ArgAfter(string[] a, string name) => a.SkipWhile(x => x != name).Skip(1).FirstOrDefault();
 }
