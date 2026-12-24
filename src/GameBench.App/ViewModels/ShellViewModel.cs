@@ -42,7 +42,6 @@ public sealed class ShellViewModel : Observable
         Settings = new SettingsViewModel(s, Home);
         Find = new FindViewModel(s);
         Settings.Toast += ShowToast;
-        Settings.FindRequested += Find.Open;
         FindSettingsCommand = new RelayCommand(() => { if (Report.FindGame is { } game) Find.Open(game); });
         Home.StateChanged += Find.OnRecorderChanged;
         s.SettingsRecorder.Changed += id => Ui.Post(() => OnSettingsSaved(id));
