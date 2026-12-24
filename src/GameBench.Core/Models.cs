@@ -32,8 +32,9 @@ public sealed record GameRecord
 }
 
 /// <summary>One presented frame from PresentMon (application frames only).</summary>
+/// <remarks><see cref="GpuWaitMs"/> is -1 when PresentMon gave no GPUWait value.</remarks>
 public readonly record struct FrameRow(double TimeSec, double FrameMs, double GpuBusyMs, double CpuBusyMs, int SyncInterval,
-                                       byte PresentMode = 0, float DisplayLatencyMs = 0);
+                                       byte PresentMode = 0, float DisplayLatencyMs = 0, float GpuWaitMs = -1);
 
 /// <summary>All frames PresentMon saw for one process (name + pid), time axis = cumulative frame time.</summary>
 public sealed class ProcessCapture

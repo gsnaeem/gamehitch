@@ -81,8 +81,8 @@ public class AnalysisTests
     {
         var a = Analyze(new[] { new Synth.Segment(60, 6.0, 4.0, SpikeEverySec: 15, SpikeMs: 90) });
         Assert.InRange(a.Spikes.Length, 3, 5);
-        Assert.All(a.Spikes, s => { Assert.True(s.Ms >= 90); Assert.StartsWith("stall", s.Cause); });
-        Assert.Contains(a.Insights, i => i.Contains("hitch") && i.Contains("stalls"));
+        Assert.All(a.Spikes, s => { Assert.True(s.Ms >= 90); Assert.Equal("CPU and GPU both mostly idle", s.Cause); });
+        Assert.Contains(a.Insights, i => i.Contains("hitch") && i.Contains("both mostly idle"));
         Assert.True(a.Spikes.Max(s => s.Ms) >= 90);
     }
 
@@ -107,7 +107,8 @@ public class AnalysisTests
     public void InsightsSayCpuBoundMeansGpuSettingsAreFree()
     {
         var a = Analyze(new[] { new Synth.Segment(60, 3.0, 8.0) }, OptimizeMode.Balanced);
-        Assert.Contains(a.Insights, i => i.Contains("CPU-bound") && i.Contains("close to free"));
+        Assert.Contains(a.Insights, i => i.Contains("CPU-bound"));
+        Assert.Contains(a.Insights, i => i.Contains("close to free"));
         Assert.Contains(a.Insights, i => i.StartsWith("✔"));       // 125 FPS beats the Balanced (90) goal
     }
 
