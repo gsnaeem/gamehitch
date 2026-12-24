@@ -19,7 +19,7 @@
         </Style>
     </UserControl.Resources>
     <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" Focusable="False">
-        <Grid Margin="28,18,28,26" MaxWidth="720" HorizontalAlignment="Stretch" DataContext="{Binding Settings}">
+        <Grid Margin="28,18,28,26" MaxWidth="840" HorizontalAlignment="Stretch" DataContext="{Binding Settings}">
             <StackPanel>
                 <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="0,0,0,12">
                     <TextBlock Text="Settings" Style="{StaticResource PageTitle}"/>

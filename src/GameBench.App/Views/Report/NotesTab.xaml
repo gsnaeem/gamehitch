@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:GameBench.App">
     <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-        <Grid Margin="0,14,0,18">
+        <Grid Margin="0,14,0,18" MaxWidth="1400" HorizontalAlignment="Left">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="40"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
             <StackPanel>
                 <TextBlock Text="Notes" Style="{StaticResource Section}" Margin="0,0,0,8"/>
