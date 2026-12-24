@@ -22,6 +22,7 @@ public sealed class StandbyStream : IDisposable
     private TextWriter? _seg;
     private string? _segError;                      // why the current segment stopped being written
     private long _rows;
+    private readonly Action<string>? _endSession;
 
     /// <summary>Test hook: opens the segment's writer some other way (e.g. one that fails like a full disk).</summary>
     public Func<string, TextWriter>? OpenSegment { get; set; }
@@ -31,9 +32,9 @@ public sealed class StandbyStream : IDisposable
     private readonly TaskCompletionSource<CaptureExit> _exited = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public bool Alive => !_exited.Task.IsCompleted;
 
-    private StandbyStream(Process pm, string session)
+    private StandbyStream(Process pm, string session, Action<string>? endSession)
     {
-        _pm = pm; Session = session;
+        _pm = pm; Session = session; _endSession = endSession;
         _flush = new Timer(_ => { lock (_gate) { try { _seg?.Flush(); } catch (Exception ex) { FailSegment(ex); } } }, null, 500, 500);   // live stats tail the file
     }
 
@@ -48,16 +49,18 @@ public sealed class StandbyStream : IDisposable
             StandardOutputEncoding = new UTF8Encoding(false), WorkingDirectory = AppPaths.Captures,
         };
         foreach (var a in PresentMonArgs.Build(request)) psi.ArgumentList.Add(a);
-        return await StartProcessAsync(psi, request.SessionName, ct);
+        return await StartProcessAsync(psi, request.SessionName, ct, EtwSessions.Stop);
     }
 
     /// <summary>Runs any process that writes PresentMon-style CSV to stdout (PresentMon itself, or a stand-in in tests).</summary>
-    public static async Task<(StandbyStream? stream, string? error)> StartProcessAsync(ProcessStartInfo psi, string session, CancellationToken ct)
+    /// <param name="endSession">Ends the process's trace session when it is stopped; a stand-in has none.</param>
+    public static async Task<(StandbyStream? stream, string? error)> StartProcessAsync(ProcessStartInfo psi, string session, CancellationToken ct,
+                                                                                      Action<string>? endSession = null)
     {
         psi.UseShellExecute = false; psi.RedirectStandardOutput = true; psi.RedirectStandardError = true;
         psi.StandardOutputEncoding ??= new UTF8Encoding(false);
         var pm = Process.Start(psi) ?? throw new InvalidOperationException("Could not start PresentMon.");
-        var s = new StandbyStream(pm, session);
+        var s = new StandbyStream(pm, session, endSession);
         pm.ErrorDataReceived += (_, e) => { if (e.Data is not null) lock (s._err) s._err.AppendLine(e.Data); };
         pm.BeginErrorReadLine();
         _ = Task.Run(s.PumpAsync);
@@ -145,7 +148,7 @@ public sealed class StandbyStream : IDisposable
     public void Stop()
     {
         try { if (!_pm.HasExited) _pm.Kill(entireProcessTree: true); } catch { }
-        EtwSessions.Stop(Session);
+        _endSession?.Invoke(Session);
     }
 
     public void Dispose()

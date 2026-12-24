@@ -4,7 +4,7 @@ using System.Windows.Threading;
 
 namespace GameBench.App;
 
-public enum NoticeKind { Recording, Saved, Failed }
+public enum NoticeKind { Recording, Saved, Failed, NoFrames }
 
 public interface INotice
 {

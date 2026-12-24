@@ -14,6 +14,7 @@ public partial class NoticePill : UserControl
         {
             NoticeKind.Recording => ("Recording", Color.FromRgb(0xF0, 0x6A, 0x6A)),
             NoticeKind.Saved => ("Saved", Color.FromRgb(0x4C, 0xD4, 0x8B)),
+            NoticeKind.NoFrames => ("No frames yet", Color.FromRgb(0xF2, 0xB4, 0x4C)),
             _ => ("Couldn't record", Color.FromRgb(0xF2, 0xB4, 0x4C)),
         };
         Dot.Fill = new SolidColorBrush(colour);
