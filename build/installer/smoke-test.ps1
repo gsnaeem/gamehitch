@@ -49,9 +49,10 @@ function Test-OrdinaryUsersCannotWrite([string]$path) {
     $writeMask = [Security.AccessControl.FileSystemRights]('WriteData, AppendData, WriteExtendedAttributes, WriteAttributes, Delete, ChangePermissions, TakeOwnership')
     $ordinary = @('S-1-5-32-545', 'S-1-5-11', 'S-1-1-0')
     $bad = @()
-    foreach ($rule in (Get-Acl -LiteralPath $path).Access) {
+    # as SIDs: some names (app package accounts) can't be translated back
+    foreach ($rule in (Get-Acl -LiteralPath $path).GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
         if ($rule.AccessControlType -ne 'Allow') { continue }
-        $sid = $rule.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value
+        $sid = $rule.IdentityReference.Value
         if ($ordinary -contains $sid -and ([int]($rule.FileSystemRights -band $writeMask)) -ne 0) { $bad += "$($rule.IdentityReference): $($rule.FileSystemRights)" }
     }
     return $bad
