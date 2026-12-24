@@ -154,7 +154,13 @@ public class RecordingFilesTests : TempDirTest
             rec.Saved += m => filesAtSaved = File.Exists(Path.Combine(store.Root, m.Id, "summary.json"));
             await rec.ArmAsync();
             await rec.StartAsync(new AppSettings());
-            await Task.Delay(2600);                                               // a couple of telemetry readings
+            // the header and at least one reading; opening the Windows counters can take seconds on a cold machine
+            bool HasReading() => Directory.EnumerateFiles(store.Root, "telemetry.csv", SearchOption.AllDirectories).Any(f =>
+            {
+                using var r = new StreamReader(new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+                return TelemetryCsv.Parse(r.ReadToEnd().Split('\n')).Count > 0;
+            });
+            for (int i = 0; i < 300 && !HasReading(); i++) await Task.Delay(100);
             var meta = await rec.StopAsync();
             await rec.DisposeAsync();                                             // waits for the files
             Assert.NotNull(meta);
