@@ -101,9 +101,10 @@
 
                         <Border Style="{StaticResource Hairline}" Padding="0,14,0,0" Margin="0,12,0,0">
                             <StackPanel>
-                                <TextBlock Text="What did you change?" Style="{StaticResource Section}" Margin="0,0,0,4"/>
+                                <TextBlock Text="What changed" Style="{StaticResource Section}" Margin="0,0,0,4"/>
                                 <TextBlock Text="{Binding OutcomeText}" Style="{StaticResource Body}" AutomationProperties.LiveSetting="Polite"/>
                                 <TextBlock Text="{Binding HowFound}" Style="{StaticResource Subtle}" Visibility="{Binding HasHowFound, Converter={StaticResource BoolToVis}}"/>
+                                <TextBlock Text="Some settings are shown as written in the game's file." Style="{StaticResource Subtle}" Visibility="{Binding HasAsWritten, Converter={StaticResource BoolToVis}}"/>
                                 <ItemsControl ItemsSource="{Binding Notices}" IsTabStop="False" Margin="0,6,0,0">
                                     <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" Style="{StaticResource Muted}" FontSize="12.5"/></DataTemplate></ItemsControl.ItemTemplate>
                                 </ItemsControl>
@@ -130,7 +131,6 @@
                                                             <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
                                                             <StackPanel Margin="0,0,12,0">
                                                                 <TextBlock Text="{Binding Name}" Style="{StaticResource Strong}" FontSize="13" TextWrapping="Wrap"/>
-                                                                <TextBlock Text="as written in the game's file" Style="{StaticResource Subtle}" FontSize="11" Visibility="{Binding AsWritten, Converter={StaticResource BoolToVis}}"/>
                                                             </StackPanel>
                                                             <TextBlock Grid.Column="1" Text="{Binding Before}" Style="{StaticResource Body}" FontSize="13" Margin="0,0,12,0"/>
                                                             <TextBlock Grid.Column="2" Text="{Binding After}" Style="{StaticResource Body}" FontSize="13" FontWeight="SemiBold"/>

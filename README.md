@@ -1,81 +1,115 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
-
 # GameBench
 
-**Record a play session with one hotkey. See exactly what limited your frame rate. Change a setting, record again, compare.**
+GameBench records how smoothly a game runs, with one hotkey, and explains in plain words what is holding the frame rate back.
 
-GameBench reads your game's frame timing from Windows (Intel **PresentMon**, via ETW) and turns it into something you can act on:
-
-- **FPS over time** and **frame time over time** — average, 1% low, and the worst frame in every few seconds.
-- **CPU vs GPU** — which one was the bottleneck, when, and for how much of the session (a colour-coded "limited by" strip).
-- **Stutter** — how many hitches, how often and how much time they cost; the worst ones with what was measured during them (not a claimed cause); a frame-time histogram and a percentile curve of the stutter tail.
-- **Automatic exclusions** — on an untrimmed recording, startup, loading stalls and focus loss are left out, and listed. The 1% low is 1000 / the 99th-percentile frame time.
-- **Every frame** — a zoomable view of the raw frames in any 2–60 s window.
-- **Plain-language findings** — the limiter (GPU, CPU, frame cap, or mixed) with a confidence level and the numbers behind it, judged from how busy the GPU was; V-Sync / compositor warnings; and a verdict against your goal.
-- **Compare two recordings side by side** — overlaid charts, per-metric deltas (green/red), and the game settings and PC changes between the two, where GameBench could read them.
-
-It never launches your game or changes your game's files, and GameBench's own code never touches the game process. The bundled PresentMon's behaviour toward games has not been verified, so don't assume it is safe alongside anti-cheat without checking it yourself.
+![GameBench report for one recording: average FPS, 1% low, stutters, what is holding the frame rate back, and an FPS-over-time chart. The numbers are made-up sample data.](docs/images/report-dark-1280x800.png)
 
 ## Install
 
-`dist\GameBench-Setup.exe` (per-user, no admin rights needed, Desktop + Start Menu shortcut, "Apps & features" entry) or unzip `dist\GameBench-portable.zip` and run `GameBench.exe`. Self-contained — no .NET needed. Windows will probably show SmartScreen ("unknown publisher") because the build is unsigned. Upgrading over an old version: close GameBench first (including from Task Manager).
+1. Download `GameBench-Setup-<version>.exe` and `SHA256SUMS.txt` from the Releases page, and check the download as described in [docs/INSTALL.md](docs/INSTALL.md#checking-the-download).
+2. Run the installer. Windows asks for administrator approval **once**, to install GameBench in `C:\Program Files`.
+3. The installer adds your Windows account to the local group **Performance Log Users**. That lets GameBench read frame timing without asking for approval every time. **Sign out of Windows and back in once** for this to take effect. Until then, GameBench asks for approval when it records.
 
-Rebuild: `powershell -ExecutionPolicy Bypass -File build\package.ps1` (needs the .NET 10 SDK).
+The build is not code-signed yet, so Windows SmartScreen may say "Windows protected your PC". Select **More info**, then **Run anyway**, but only after the checksum matches `SHA256SUMS.txt`.
 
-## Using it
+[docs/INSTALL.md](docs/INSTALL.md) covers upgrades, uninstalling, the portable zip (no installer) and where files are kept.
 
-1. **Open GameBench.** It asks for Windows administrator approval **once, at startup** (so frame timing can be read). Approve it, then minimise the window. ("Enable one-click recording" in Settings removes the prompt entirely, after a sign-out/in.)
-2. **Start your game however you like** — Steam, EA app, Epic, a shortcut. GameBench doesn't launch or track it. Games with strict anti-cheat, such as Battlefield 6, need GameBench running and the recorder armed **before the game starts**: some anti-cheat systems stop Windows from creating the trace session once the game is running.
-3. In the scene you want to measure, press the hotkey (default **Ctrl+Shift+F9**). You hear a sound; recording runs **for as long as you like** (default safety stop: 2 hours). Press the hotkey again to stop (second sound), then a third when it's saved.
-4. **Recordings** opens with the analysis. Everything that presents frames is captured; the game is picked automatically (a known game from your library wins; otherwise the busiest app) — change it from the *Game process* dropdown if it's wrong.
-5. **Trim the range** with the sliders (skip loading screens / menus), choose a **Goal** (Visuals 60 FPS · Balanced 90 FPS · Performance = your monitor's Hz), and write what you had set in the **Notes** box.
-6. Change a setting in the game → record again → pick the first recording in **Compare with**.
+## How to use it
 
-GameBench reads the game's settings file (never writing to it) when recording starts, when it stops and again after the game closes, and saves the graphics values with the recording. Compare then shows what changed, before and after; values it can't name are shown as written in the game's file. Some games only save settings when they close, so "no saved change" doesn't prove nothing changed. If a game's settings aren't found, use **Find my settings** (in the report or in Settings).
+1. Open GameBench and wait for **Ready to record** on the Home page. GameBench can stay in the tray while you play.
+2. Start your game however you like. GameBench does not launch games.
+3. In the scene you want to measure, press **Ctrl+Shift+F9**. You hear a sound and a small notice appears in a corner of the screen. Press it again to stop. The report is then ready in GameBench. You can change the hotkey in Settings. A recording stops by itself after 2 hours unless you stop it sooner.
+4. Open **Recordings** and pick a recording to read its report. Use the buttons at the top of the report to compare, copy or share it.
+5. To compare two settings, change one setting, record the same kind of play again, then open **Compare** and choose the two recordings.
 
-To know where games keep their settings, GameBench can download a public list (the [Ludusavi Manifest](https://github.com/mtkennerly/ludusavi-manifest), MIT, compiled from [PCGamingWiki](https://www.pcgamingwiki.com), CC BY-NC-SA 3.0) from GitHub about once a week. Nothing about you or your games is sent. Turn it off in Settings and the downloaded copy is deleted.
+**Games with strict anti-cheat** (Battlefield 6, for example): start GameBench and wait for **Ready to record** *before* you start the game. Some anti-cheat systems stop Windows from starting a frame-timing session once the game is running. If the game opened before GameBench was ready, GameBench shows a message saying so.
 
-## What has and hasn't been verified
+## What you get
 
-Verified here (`dotnet test` — the xUnit suite; `build\test-installer.ps1` — 10 checks; UI rendered off-screen from synthetic recordings and inspected):
+- **The report.** Average FPS, the 1% low (the frame rate over the slowest 1% of the time), the number of stutters, and what held the frame rate back: graphics card, processor, a frame-rate limit, or unclear, each with its share of the time. It also has an FPS-over-time chart, one thing to try next, and a **Details** section with the frame-time distribution, the stutters, what was left out of the numbers, trimming (skip the first 30 seconds, or cut the ends), the game settings at the time where GameBench could read them, your notes, a CSV export, and the first frames as raw data.
+- **Compare.** Two recordings side by side, with the differences in FPS and stutters, and the game settings and PC changes between them, before and after. For example: [docs/images/compare-light-1280x800.png](docs/images/compare-light-1280x800.png) (made-up sample data).
+- **Copy for AI.** Copies the report as text, ready to paste into a chat assistant.
+- **Share as image.** A PNG card you can save or copy.
+- **Files.** Each recording is a folder in `%LOCALAPPDATA%\GameBench\recordings\`, named by its start time:
 
-- the analyser (timelines, bottleneck share over time, hitch detection and cause, histogram, percentiles, range selection, loading-screen gaps, hour-long recordings), PresentMon CSV parsing (fast streaming reader; truncated/half-written lines; live tail of a file that is still being written),
-- the recorder state machine (arm → one hotkey starts → one hotkey stops → saves; failure paths; process picking), the recording store, the elevated-helper pipe protocol and its input validation, anti-cheat/engine detection, read-only config reading,
-- the global hotkey registers on this machine, and the installer installs, runs with no .NET present, and uninstalls.
+  | File | What it is |
+  |---|---|
+  | `summary.json` | Headline numbers, verdict and unknowns. Read this first. |
+  | `report.md` | The same report as short text, with suggested next tests |
+  | `timeline.csv` | One row per second |
+  | `telemetry.csv` | Hardware readings about once a second while recording |
+  | `capture.csv` | Every presented frame from PresentMon. Large. |
+  | `settings.json` | The game's graphics settings, read when recording started, when it stopped, and after the game closed |
+  | `recording.json` | GameBench's own metadata |
 
-Game discovery is only partly tested: the automated tests cover Steam's VDF parsing and the EA provider. On one PC with Steam, Epic, EA app and plain-folder installs, a manual check matched all 10 games found. The GOG and Xbox scanners have not been checked against real installs.
+  The `recordings` folder also holds `README.md`, which explains every file, unit and definition, and `index.json`, which lists the recordings. AI agents can read these files directly. Not every recording has every file.
 
-**Real games:** session logs from 2026-11-21 show successful real recordings of Battlefield 6 and PlanetSide 2. Other games have not been recorded here. Most automated tests use synthetic recordings and a stand-in for PresentMon. The first things to run on a new machine are **Settings → Test recording (6 s)** (records every app for 6 s and lists what it saw, no game needed), then a real session. Everything GameBench does is written to `%LOCALAPPDATA%\GameBench\logs\session.log` — including the exact PresentMon command line and PresentMon's own output — so any failure can be diagnosed from that file (Settings → *Log file*).
+## Anti-cheat and privacy
 
-## Why it works this way
+GameBench reads frame timing from Windows' own event tracing (ETW), through Intel **PresentMon** 2.6.0, which is bundled with it and runs as a separate program.
 
-Earlier versions launched games, drove PresentMon per game and tried to auto-tune settings. Process-tracking a launching game is fragile (EA's launcher, for example, starts and restarts the game's exe while it boots, and the app concluded the game had closed), and automated tuning needs per-game knowledge that isn't there. Recording *everything* from one hotkey and analysing afterwards removes the fragile part, and puts the decisions in your hands with better information.
+- GameBench does not inject code into a game or hook it. It does not change game files, and it installs no driver.
+- The "Recording" and "Saved" notice is an ordinary small window of GameBench's own, shown on top for about a second and a half. It is not drawn by the game, and you can turn it off in Settings.
+- GameBench reads the game's settings files, read-only, when a recording starts, when it stops, and after the game closes. It keeps the graphics values.
+- To know where games keep their settings, GameBench downloads a public list from GitHub about once a week: the [Ludusavi Manifest](https://github.com/mtkennerly/ludusavi-manifest). Your games are looked up in it on your PC. The request says nothing about you or your games, though GitHub sees your IP address, as with any download. You can turn this off in Settings, which also deletes the downloaded copy.
+- No anti-cheat company has reviewed or approved GameBench, and we have not verified how PresentMon behaves alongside anti-cheat software. Do not treat GameBench as guaranteed safe. If you are unsure whether a game's anti-cheat allows it, check with the game's publisher before you use it.
+- **Recordings stay on your PC.** GameBench has no account and no usage tracking, and it does not send your recordings, your settings or anything about you or your games anywhere. A recording holds frame times, hardware readings, and the names (not the paths) of the busiest running programs. If you paste a report into an AI assistant, that is your choice, and the report then goes where that assistant sends it.
 
-## Safety
+## Limits
 
-GameBench only (a) reads Windows' ETW frame-timing events through the bundled PresentMon, (b) registers one global hotkey with `RegisterHotKey`, and (c) *reads* config files in your user profile. GameBench's own code never launches, hooks, injects into, draws over, captures, or opens a handle to a game, and never writes to a game's files (the config writer from earlier versions was removed). The bundled Intel PresentMon is a separate program; what it does with the game process has not been verified here. The elevated helper runs only the bundled PresentMon with validated arguments, over a pipe restricted to your account.
+- Windows 10 version 1809 or later, or Windows 11. 64-bit only.
+- GameBench measures the frames a game presents. It cannot see inside the game, and it cannot see what caused a stutter. The report labels each stutter with what was measured during it, not a cause.
+- The "what is holding it back" answer is an estimate from how busy the graphics card was. The report gives its confidence.
+- Hardware readings: NVIDIA graphics cards report temperature, clock speeds and power through the NVIDIA driver. Other graphics cards report usage and memory from Windows performance counters. **There is no CPU temperature or CPU power reading.**
+- GameBench cannot find or read every game's settings. It tries its own rules first, then the downloaded list. If neither works, **Find my settings** (in the report, or in Settings) can look for the file while you change a setting in the game, or you can pick the file yourself. You can always write your settings in the Notes box.
+- Settings GameBench has no name for are shown as written in the game's file. Battlefield 6, for example, saves most quality levels as numbers.
+- Some games save their settings only when they close, and some keep them online or in a form GameBench cannot read. "No saved change" does not prove that nothing changed. The reading after the game closes needs GameBench to be still running.
+- Settings reading is new and has been tested with few real games so far.
+- The installer is not code-signed yet. See [Install](#install).
+
+## If something goes wrong
+
+- **Settings > Troubleshooting > Test recording** records every app for 6 seconds and reports whether frames arrived. It needs the recording permission first.
+- **Check what's wrong** copies a technical report to paste when you ask for help. **Show log file** opens `session.log`, which records what GameBench did and what PresentMon printed.
+- `GameBench.exe --selfcheck report.txt` writes a similar report from a command line: the hardware, the games found, and whether the hotkey can be registered.
+- If recording still asks for approval after you sign out and back in, run `GameBench.exe --diagnose-capture report.txt` from an **administrator** terminal and send the report.
+- Recordings and settings are in `%LOCALAPPDATA%\GameBench`. Uninstalling keeps them unless you choose to delete them.
+
+## Build from source
+
+You need Windows 10 or 11 (64-bit) and the .NET SDK version pinned in [global.json](global.json) (10.0.404). From the repository root, in PowerShell:
+
+```powershell
+dotnet restore GameBench.slnx
+dotnet build GameBench.slnx --configuration Release --no-restore
+dotnet test tests/GameBench.Tests/GameBench.Tests.csproj --configuration Release --no-build
+```
+
+To build the release files:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build\package.ps1
+```
+
+This writes `dist\` with a self-contained `dist\app\GameBench.exe`, the portable zip, and `SHA256SUMS.txt`. It also builds the installer if Inno Setup 6 is installed. Add `-SkipTests` to skip the tests. The version number comes from `<Version>` in [Directory.Build.props](Directory.Build.props).
+
+[CONTRIBUTING.md](CONTRIBUTING.md) has more on building, testing and reporting bugs.
 
 ## Layout
 
 ```
-src/GameBench.Core       frames → analysis (timeline, bottlenecks, hitches, insights), solver/model used for suggestions. Pure, no I/O.
-src/GameBench.Platform   PresentMon CSV reader + live tail, recorder, recording store, discovery, config reader, elevated helper
-src/GameBench.App        WPF UI: Record, Recordings (analysis + compare), Games, Settings; ScottPlot charts
-                         (also: --selfcheck [file], --screenshot out.png [--page P] [--compare] [--scroll N] with throwaway demo data)
-tests/GameBench.Tests    xUnit (uses a throwaway data folder, never your real one)
-profiles/                game settings profiles (JSON; schemas/game-profile.v1.schema.json)
-tools/PresentMon/        pinned PresentMon 2.6.0 console build (MIT, Intel; licence in LICENSE.txt)
-build/                   package.ps1 (publish + zip + installer), installer scripts, installer test
-docs/history/            shelved design notes (ARCHITECTURE.md) and prototype scripts — kept for reference, not the shipped app
+src/GameBench.Core       frames to analysis: timelines, limiter, hitches, summary files. Reads only the profile files; no devices.
+src/GameBench.Platform   PresentMon reader, recorder, recording store, game discovery, settings readers, elevated capture helper
+src/GameBench.App        WPF app: Home, Recordings, Report, Compare, Settings
+tests/GameBench.Tests    xUnit tests (they use a throwaway data folder, never your own)
+profiles/                game settings profiles (JSON; schema in schemas/)
+tools/PresentMon/        bundled PresentMon 2.6.0 and its licence
+build/                   package.ps1, the installer script and its helpers
+docs/                    INSTALL.md, the UI design guide (design/), and old design notes (history/)
 ```
 
-## Troubleshooting
+## Credits and licences
 
-- `GameBench.exe --selfcheck report.txt` writes hardware, display, every game found (and how it will be recognised), whether the hotkey registers, and what's recorded.
-- Data lives in `%LOCALAPPDATA%\GameBench`: `recordings\<id>\capture.csv` (raw PresentMon data — open it in a spreadsheet if you like) + `recording.json` + `settings.json` (the game's graphics settings), `logs\`, `settings.json`.
-- **"PresentMon … exit code 6 / access denied"** → Windows refused to let PresentMon start its trace. GameBench writes a diagnostic report to the log automatically the first time this happens (token privileges, existing trace sessions, anti-cheat services, and four PresentMon variants); **Settings → Diagnose recording problems** produces it on demand, and `GameBench.exe --diagnose-capture report.txt` produces it from an administrator terminal (or, after a sign-out/in, from a normal one if you're in the "Performance Log Users" group). Send that report along with `session.log`.
-- "Hotkey is already used" → pick another in Settings. "Recorder not armed" → click *Arm recorder* on the Record page (the admin prompt was declined or not yet shown).
-- A 2-hour recording is ~250 MB on disk and needs a few seconds to open.
-- Battlefield 6 writes most quality levels as numbers, so GameBench shows them as written in the game's file.
-
-Created in [T3 Code](https://t3.codes).
+- **Intel PresentMon 2.6.0.** Copyright (C) 2017-2024 Intel Corporation. Released under the MIT licence. The licence is in [tools/PresentMon/LICENSE.txt](tools/PresentMon/LICENSE.txt) and is shipped with the app.
+- **Ludusavi Manifest.** Copyright (c) Matthew T. Kennerly. MIT licence. Its data is compiled mainly from [PCGamingWiki](https://www.pcgamingwiki.com), whose content is under CC BY-NC-SA 3.0. GameBench downloads it on your PC. It is not part of this repository or the installer.
+- **Licence:** to be decided before the public release.

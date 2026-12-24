@@ -288,8 +288,9 @@
                         </StackPanel>
 
                         <TextBlock Text="Game settings at the time" Style="{StaticResource Section}" Margin="0,26,0,2"/>
-                        <TextBlock Text="{Binding SettingsNote}" Style="{StaticResource Subtle}" Margin="0,0,0,8" MaxWidth="620" HorizontalAlignment="Left"/>
-                        <Button Content="Find my settings" HorizontalAlignment="Left" Visibility="{Binding CanFind, Converter={StaticResource BoolToVis}}"
+                        <TextBlock Text="{Binding SettingsNote}" Style="{StaticResource Subtle}" MaxWidth="620" HorizontalAlignment="Left"/>
+                        <TextBlock Text="Some settings are shown as written in the game's file." Style="{StaticResource Subtle}" MaxWidth="620" HorizontalAlignment="Left" Visibility="{Binding HasAsWritten, Converter={StaticResource BoolToVis}}"/>
+                        <Button Content="Find my settings" HorizontalAlignment="Left" Margin="0,8,0,0" Visibility="{Binding CanFind, Converter={StaticResource BoolToVis}}"
                                 Command="{Binding DataContext.FindSettingsCommand, RelativeSource={RelativeSource AncestorType=local:ReportView}}"/>
                         <ItemsControl ItemsSource="{Binding SettingSections}" IsTabStop="False" HorizontalAlignment="Left" Width="620">
                             <ItemsControl.ItemTemplate>
@@ -305,8 +306,6 @@
                                                             <TextBlock Text="{Binding Name}" Style="{StaticResource Td}" Foreground="{DynamicResource Text2}" Margin="0,0,12,0"/>
                                                             <StackPanel Grid.Column="1">
                                                                 <TextBlock Text="{Binding Value}" FontSize="13" FontWeight="SemiBold" TextAlignment="Right" TextWrapping="Wrap"/>
-                                                                <TextBlock Text="as written in the game's file" Style="{StaticResource Subtle}" FontSize="11" TextAlignment="Right"
-                                                                           Visibility="{Binding AsWritten, Converter={StaticResource BoolToVis}}"/>
                                                             </StackPanel>
                                                         </Grid>
                                                     </Border>
