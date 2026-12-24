@@ -215,6 +215,7 @@ public sealed class ReportViewModel : Observable
     public IReadOnlyList<SettingSection> SettingSections { get; private set; } = Array.Empty<SettingSection>();
     public bool HasSettings => _allSettings.Count > 0;
     public bool NoSettings => !HasSettings;
+    public bool HasAsWritten => _allSettings.Any(l => l.AsWritten);
     /// <summary>Where they came from, or the one sentence saying none were found.</summary>
     public string SettingsNote { get; private set; } = "";
     public bool HasMoreSettings => !_showAllSettings && _allSettings.Count > SettingLines.Shown;
