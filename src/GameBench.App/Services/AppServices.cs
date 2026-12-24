@@ -39,6 +39,8 @@ public sealed record Outside
         var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Pick the game's settings file", CheckFileExists = true };
         return dialog.ShowDialog() == true ? dialog.FileName : null;
     };
+    /// <summary>AI agent detection and MCP setup; null uses this PC's real agent folders and commands.</summary>
+    public Func<IAgentConnector>? Agents { get; init; }
 }
 
 /// <summary>Everything the view models share: settings, hardware, the game library, the recorder, the logs.</summary>
