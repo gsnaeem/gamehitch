@@ -295,7 +295,7 @@ public class RecoveryTests : IDisposable
         Assert.Equal((id, "Battlefield 6", "bf6.exe", rows), (meta.Id, meta.GameName, meta.Process, meta.Frames));
         Assert.Equal(new DateTime(2026, 3, 1, 9, 0, 0, DateTimeKind.Utc), meta.CreatedUtc);
         Assert.False(File.Exists(_store.MarkerPath(id)));
-        Assert.Equal(new[] { "capture.csv", "recording.json" }, Directory.GetFiles(_store.Dir(id)).Select(Path.GetFileName).Order());
+        Assert.Equal(new[] { "capture.csv", "recording.json", "report.md", "summary.json", "timeline.csv" }, Directory.GetFiles(_store.Dir(id)).Select(Path.GetFileName).Order());
         Assert.Contains(_log, l => l.StartsWith("Recovered"));
         Assert.Equal(0, Recover());
     }

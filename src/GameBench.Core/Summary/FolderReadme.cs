@@ -14,14 +14,19 @@ public static class FolderReadme
         | report.md | The same, as short text with suggested next tests. |
         | timeline.csv | One row per second. |
         | recording.json | GameBench's own metadata. |
+        | telemetry.csv | Hardware readings about once a second while recording: GPU, CPU, memory, busiest programs. |
         | capture.csv | Raw PresentMon 2.x output, one row per presented frame. Large. |
 
-        Not every recording has every file.
+        `index.json` in this folder lists all recordings, newest first. Not every recording has every file.
 
         ## Units
         Times (`from`, `to`, `t`, `second`) are seconds from the start of the recording. `*Ms` and `*_ms` are milliseconds.
         `*Pct` and `*_pct` are percent (0-100). `vramMb` is MB, `ramGb` is GB, `hz` is the display refresh rate.
         `null` or an empty cell means not captured: do not guess it. `missing` lists what is unknown.
+
+        `t` in telemetry.csv is seconds since recording was started, which can differ from the frame times by about a second.
+        `*_c` is degrees Celsius, `*_w` watts, `*_mb` MB. `cpu_pct` and programs in `top_processes` are percent of the
+        whole CPU; `core_pct` lists each logical processor. Programs are recorded by name only.
 
         ## Definitions
         - Average FPS: 1000 / mean frame time of the analysed frames.
@@ -40,5 +45,11 @@ public static class FolderReadme
           `timeline.csv` still has those seconds, with `excluded` = 1.
         - `presentation.cap.potentialFps`: an estimate from GPU busy time of what the GPU could do without the cap.
           It was not measured.
+        - `presentation.cap.settingFps`: the frame limit switched on in the game's settings file. `setting` says whether
+          the measured frame rate `matches` it, `exceeded` it (so it was not active) or it was `not seen`.
+        - `settings`: read from the game's settings file when recording started (`settingsSource`). Values marked `(raw)`
+          are the file's numbers; their in-game names are not known.
+        - `telemetry`: min/avg/max over the analysed part. `gpuThrottlePct` is the share of readings in which the NVIDIA
+          driver named each reason for holding clocks back (`idle` is normal when waiting for work).
         """.ReplaceLineEndings("\n");
 }
