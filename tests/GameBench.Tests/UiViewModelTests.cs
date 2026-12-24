@@ -1,0 +1,148 @@
+using System.IO;
+using GameBench.App;
+using GameBench.Core;
+using GameBench.Platform.Recording;
+using GameBench.Platform.Sys;
+using GameBench.Platform.Telemetry;
+
+namespace GameBench.Tests;
+
+/// <summary>The view models against a fake capture, fake hotkey, sounds and notice. App data is the throwaway folder of TestInit.</summary>
+public class UiViewModelTests : IDisposable
+{
+    private sealed class Keys : IHotkey
+    {
+        public event Action? Pressed;
+        public string? Current { get; private set; }
+        public string? Register(string hotkey) { Current = hotkey; return null; }
+        public void Unregister() => Current = null;
+        public void Press() => Pressed?.Invoke();
+        public void Dispose() { }
+    }
+    private sealed class Heard : ISounds { public readonly List<Cue> Cues = new(); public void Play(Cue cue, int volume) => Cues.Add(cue); }
+    private sealed class NoStartup : IStartup { public bool Enabled { get; private set; } public void Set(bool on) => Enabled = on; }
+    private sealed class Pill : INotice
+    {
+        public readonly List<(NoticeKind Kind, RecorderState? State)> Shown = new();
+        public Func<RecorderState>? State;
+        public Task ShowAsync(NoticeKind kind, string detail, NoticeCorner corner) { Shown.Add((kind, State?.Invoke())); return Task.CompletedTask; }
+        public void Close() { }
+    }
+
+    private readonly Keys _keys = new();
+    private readonly Heard _heard = new();
+    private readonly List<string> _ids = new();
+    private readonly string _cache = Path.Combine(Path.GetTempPath(), "gb-ui-" + Guid.NewGuid().ToString("N")[..8] + ".json");
+
+    public void Dispose()
+    {
+        foreach (var id in _ids) { try { new RecordingStore().Delete(id); } catch { } }
+        try { File.Delete(_cache); } catch { }
+    }
+
+    private AppServices Services(bool direct = true, Func<CancellationToken, Task<ICaptureHost>>? capture = null) => new(new Outside
+    {
+        Hotkey = () => _keys, Sounds = () => _heard, Startup = () => new NoStartup(),
+        Hardware = () => new HardwareInfo(new GpuInfo("GPU", "NVIDIA", 1, ""), "CPU", 16, new DisplayInfo(1920, 1080, 144, 144, "d")),
+        Direct = () => direct, PendingSignOut = () => false,
+        Capture = _ => capture ?? (_ => Task.FromResult<ICaptureHost>(new FakeHost())),
+    });
+
+    private RecordingMeta Saved(RecordingStore store, string game)
+    {
+        var id = "ui-" + Guid.NewGuid().ToString("N")[..10];
+        _ids.Add(id);
+        Synth.WriteCsv(store.CsvPath(id), new[] { new Synth.Segment(60, 6.0, 4.0) }, app: "bf6.exe", pid: 4242);
+        var meta = new RecordingMeta { Id = id, CreatedUtc = DateTime.UtcNow, GameName = game, Process = "bf6.exe", Pid = 4242, DurationSec = 60, RefreshHz = 144 };
+        store.Save(meta);
+        return meta;
+    }
+
+    [Fact]
+    public async Task TheNoticeIsGoneBeforeRecordingStarts()
+    {
+        var services = Services();
+        var pill = new Pill { State = () => services.Recorder.State };
+        var home = new ShellViewModel(services, pill, new FactsCache(_cache)).Home;
+        await home.PrepareAsync();
+        Assert.Equal(RecorderState.Ready, services.Recorder.State);
+
+        await home.ToggleAsync();
+        Assert.Equal((NoticeKind.Recording, (RecorderState?)RecorderState.Ready), pill.Shown[0]);
+        Assert.Equal(RecorderState.Recording, services.Recorder.State);
+        Assert.Contains(Cue.Started, _heard.Cues);
+
+        await home.ToggleAsync();
+        Assert.Contains(Cue.Stopped, _heard.Cues);
+        foreach (var r in new RecordingStore().List()) _ids.Add(r.Id);
+    }
+
+    [Fact]
+    public void TheHotkeyNeverAsksForPermission()
+    {
+        bool connected = false;
+        var services = Services(direct: false, capture: _ => { connected = true; return Task.FromResult<ICaptureHost>(new FakeHost()); });
+        var pill = new Pill();
+        var home = new ShellViewModel(services, pill, new FactsCache(_cache)).Home;
+        _keys.Press();
+        Assert.False(connected);
+        Assert.Equal(NoticeKind.Failed, Assert.Single(pill.Shown).Kind);
+        Assert.Equal(HomeMode.Problem, home.Mode);
+    }
+
+    [Fact]
+    public async Task DecliningThePromptIsExplained()
+    {
+        var home = new ShellViewModel(Services(direct: false, capture: _ => throw new OperationCanceledException("declined")), new NoNotice(), new FactsCache(_cache)).Home;
+        await home.PrepareAsync();
+        Assert.Equal(PermissionState.Declined, home.Permission);
+        Assert.False(home.HasError);
+    }
+
+    [Theory]
+    [InlineData(RecorderState.Recording, PermissionState.NeedsPrompt, false, HomeMode.Recording)]
+    [InlineData(RecorderState.Ready, PermissionState.CanRecord, true, HomeMode.Empty)]
+    [InlineData(RecorderState.Ready, PermissionState.AntiCheatFirst, false, HomeMode.Problem)]
+    [InlineData(RecorderState.Saving, PermissionState.CanRecord, false, HomeMode.Saving)]
+    public void HomeShowsOneState(RecorderState state, PermissionState permission, bool empty, HomeMode expected) =>
+        Assert.Equal(expected, HomeViewModel.ModeFor(state, permission, empty, starting: false));
+
+    [Fact]
+    public async Task ATrimIsNeverAppliedToTheNextRecording()
+    {
+        var services = Services();
+        var shell = new ShellViewModel(services, new NoNotice(), new FactsCache(_cache));
+        var first = Saved(services.Store, "First");
+        var second = Saved(services.Store, "Second");
+        shell.Report.TrimDelay = TimeSpan.FromMilliseconds(100);
+
+        await shell.Report.Open(first);
+        shell.Report.From = 20;
+        var waiting = shell.Report.Pending;
+        await shell.Report.Open(second);                     // inside the delay
+        await waiting;
+        await Task.Delay(200);
+        Assert.Equal(0, second.RangeFrom);
+        Assert.Equal(0, first.RangeFrom);
+
+        shell.Report.From = 20;
+        await shell.Report.Pending;
+        Assert.Equal(20, second.RangeFrom);
+    }
+
+    [Fact]
+    public async Task SearchAndRenameInTheLibrary()
+    {
+        var services = Services();
+        var shell = new ShellViewModel(services, new NoNotice(), new FactsCache(_cache));
+        var meta = Saved(services.Store, "Zeta Racer " + Guid.NewGuid().ToString("N")[..6]);
+        await shell.Library.ReloadAsync();
+        await shell.Library.Indexed;
+        shell.Library.Search = meta.GameName;
+        var row = Assert.Single(Assert.Single(shell.Library.Groups).Rows);
+        shell.Library.Rename(row, "Night race");
+        Assert.Equal("Night race", row.Label);
+        shell.Library.Search = "nothing matches this";
+        Assert.True(shell.Library.NoMatches);
+    }
+}
