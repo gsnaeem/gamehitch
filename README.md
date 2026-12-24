@@ -57,7 +57,7 @@ The build is not code-signed yet, so Windows SmartScreen may say "Windows protec
 GameBench reads frame timing from Windows' own event tracing (ETW), through Intel **PresentMon** 2.6.0, which is bundled with it and runs as a separate program.
 
 - GameBench does not inject code into a game or hook it. It does not change game files, and it installs no driver.
-- The "Recording" and "Saved" notice is an ordinary small window of GameBench's own, shown on top for about a second and a half. It is not drawn by the game, and you can turn it off in Settings.
+- The "Recording" and "Saved" notice is an ordinary small window of GameBench's own (click-through, never takes focus). It is not drawn by the game. In Settings you can set it to **Off**, **Briefly** (default, about a second and a half), or **While recording** (stays up until you stop, which may slightly affect frame pacing on some games).
 - GameBench reads the game's settings files, read-only, when a recording starts, when it stops, and after the game closes. It keeps the graphics values.
 - To know where games keep their settings, GameBench downloads a public list from GitHub about once a week: the [Ludusavi Manifest](https://github.com/mtkennerly/ludusavi-manifest). Your games are looked up in it on your PC. The request says nothing about you or your games, though GitHub sees your IP address, as with any download. You can turn this off in Settings, under Advanced, which also deletes the downloaded copy.
 - No anti-cheat company has reviewed or approved GameBench, and we have not verified how PresentMon behaves alongside anti-cheat software. Do not treat GameBench as guaranteed safe. If you are unsure whether a game's anti-cheat allows it, check with the game's publisher before you use it.
