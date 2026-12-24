@@ -96,6 +96,7 @@ public sealed class LibraryViewModel : Observable
     /// <summary>Fills in stutter counts and limiters for rows that have none yet, one at a time.</summary>
     private async Task IndexAsync(int version)
     {
+        bool measured = false;
         foreach (var row in Rows.Where(r => r.Facts is null).ToList())
         {
             while (Busy() && version == _version) await Task.Delay(1000);
@@ -108,7 +109,9 @@ public sealed class LibraryViewModel : Observable
             }
             catch (Exception ex) { _s.Log($"Could not read “{row.Meta.DisplayName}”: {ex.Message}"); continue; }
             if (Filter != ListFilter.All) Regroup(); else Changed?.Invoke();
+            measured = true;
         }
+        if (measured && version == _version) Regroup();          // the trends use the same averages as the rows
     }
 
     /// <summary>The report has just analysed a recording: keep the list in step.</summary>
@@ -119,7 +122,7 @@ public sealed class LibraryViewModel : Observable
         _cache.Put(a.Meta.Id, facts);
         if (row is null || row.Facts == facts) return;
         row.Facts = facts;
-        Changed?.Invoke();
+        Regroup();
     }
 
     public bool Matches(RecordingRow r)
@@ -140,7 +143,7 @@ public sealed class LibraryViewModel : Observable
     {
         // games in order of their latest recording; rows newest first
         Groups = Rows.Where(Matches).GroupBy(r => r.GameName).Select(g =>
-            new GameGroup(g.Key, g.ToList(), Rows.Where(r => r.GameName == g.Key).Reverse().Select(r => r.Meta.AvgFps).Where(v => v > 0).TakeLast(8).ToList())).ToList();
+            new GameGroup(g.Key, g.ToList(), Rows.Where(r => r.GameName == g.Key).Reverse().Select(r => r.Facts?.Avg ?? r.Meta.AvgFps).Where(v => v > 0).TakeLast(8).ToList())).ToList();
         foreach (var n in new[] { nameof(Rows), nameof(Groups), nameof(IsEmpty), nameof(NoMatches), nameof(Count), nameof(Latest), nameof(Loaded) }) Raise(n);
         Changed?.Invoke();
     }

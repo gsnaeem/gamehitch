@@ -62,6 +62,7 @@ public class UiViewModelTests : IDisposable
     public async Task TheNoticeIsGoneBeforeRecordingStarts()
     {
         var services = Services();
+        services.Recorder.Saved += m => _ids.Add(m.Id);              // only this test's own: others run at the same time
         var pill = new Pill { State = () => services.Recorder.State };
         var home = new ShellViewModel(services, pill, new FactsCache(_cache)).Home;
         await home.PrepareAsync();
@@ -74,7 +75,6 @@ public class UiViewModelTests : IDisposable
 
         await home.ToggleAsync();
         Assert.Contains(Cue.Stopped, _heard.Cues);
-        foreach (var r in new RecordingStore().List()) _ids.Add(r.Id);
     }
 
     [Fact]
@@ -144,5 +144,24 @@ public class UiViewModelTests : IDisposable
         Assert.Equal("Night race", row.Label);
         shell.Library.Search = "nothing matches this";
         Assert.True(shell.Library.NoMatches);
+    }
+
+    [Fact]
+    public async Task TheTrendUsesTheSameAveragesAsTheRows()
+    {
+        var services = Services();
+        var shell = new ShellViewModel(services, new NoNotice(), new FactsCache(_cache));
+        var game = "Trend " + Guid.NewGuid().ToString("N")[..6];
+        foreach (var _ in new[] { 1, 2 })
+        {
+            var m = Saved(services.Store, game);
+            m.AvgFps = 500;                                     // a stale figure, e.g. from before loading screens were left out
+            services.Store.Save(m);
+        }
+        await shell.Library.ReloadAsync();
+        await shell.Library.Indexed;
+        var group = Assert.Single(shell.Library.Groups, g => g.Name == game);
+        Assert.Equal(group.Rows.Select(r => r.Facts!.Avg).Reverse(), group.Trend);
+        Assert.DoesNotContain(500, group.Trend);
     }
 }
