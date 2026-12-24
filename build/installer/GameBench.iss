@@ -56,7 +56,7 @@ OutputBaseFilename=GameBench-Setup-{#AppVersion}
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
-; No .ico is in the repository yet. Add SetupIconFile=... here when there is one.
+SetupIconFile=..\..\src\GameBench.App\GameBench.ico
 DisableWelcomePage=no
 ShowLanguageDialog=no
 
