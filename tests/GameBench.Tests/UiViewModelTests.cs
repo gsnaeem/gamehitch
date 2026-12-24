@@ -59,6 +59,15 @@ public class UiViewModelTests : IDisposable
     }
 
     [Fact]
+    public void OneRightClickOnTheTrayIconOpensOneMenu()
+    {
+        int[] rightClick = { 0x0204, 0x0205, 0x007B };               // button down, button up, context menu: what Windows sends
+        Assert.Single(rightClick, m => TrayIcon.ClickFor(m) == TrayIcon.Click.Menu);
+        int[] leftClick = { 0x0201, 0x0202, 0x0400 };
+        Assert.Single(leftClick, m => TrayIcon.ClickFor(m) == TrayIcon.Click.Open);
+    }
+
+    [Fact]
     public void ADeletedRecordingIsLogged()
     {
         var services = Services();
