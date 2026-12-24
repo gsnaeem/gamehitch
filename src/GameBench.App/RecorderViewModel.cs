@@ -54,7 +54,7 @@ public sealed class RecorderViewModel : Observable
 
     public bool IsRecording => State == RecorderState.Recording;
     public bool NeedsArming => State == RecorderState.NotArmed;
-    public bool IsBusy => State is RecorderState.Arming or RecorderState.Saving or RecorderState.Testing;
+    public bool IsBusy => State is RecorderState.Arming or RecorderState.Starting or RecorderState.Saving or RecorderState.Testing;
     public string Elapsed { get; private set; } = "0:00";
     public string LiveLine { get; private set; } = "";
 
@@ -81,6 +81,7 @@ public sealed class RecorderViewModel : Observable
     {
         if (State == RecorderState.NotArmed) { GlobalHotkey.Play(Cue.Error); _s.Log("Hotkey pressed but the recorder isn't armed (no admin approval yet). Open GameBench and click Arm recorder."); return; }
         if (State is RecorderState.Ready or RecorderState.Recording) await ToggleAsync();
+        else { GlobalHotkey.Play(Cue.Error); _s.Log($"Hotkey ignored: the recorder is still {State.ToString().ToLowerInvariant()}."); }
     }
 
     public async Task ToggleAsync()
@@ -153,6 +154,7 @@ public sealed class RecorderViewModel : Observable
                 Headline = $"● Recording  {Elapsed}";
                 Detail = $"Press {hk} in the game to stop. Everything that presents frames is captured; the game is picked automatically afterwards.";
                 ButtonText = $"Stop recording ({hk})"; break;
+            case RecorderState.Starting: Headline = "Starting…"; Detail = "Getting the capture ready."; ButtonText = "Starting…"; break;
             case RecorderState.Saving: Headline = "Saving…"; Detail = "Reading the capture and picking the game's process."; ButtonText = "Saving…"; break;
             default: Headline = "Testing…"; Detail = "Recording every app for 6 seconds."; ButtonText = "Testing…"; break;
         }
