@@ -58,15 +58,12 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
         <Grid Margin="28,18,28,26" MaxWidth="1680">
             <StackPanel DataContext="{Binding Library}">
-                <StackPanel>
-                    <TextBlock Text="Recordings" Style="{StaticResource PageTitle}"/>
-                    <TextBlock Text="Grouped by game. Open any recording to see its report." Style="{StaticResource Muted}" Margin="0,4,0,0"/>
-                </StackPanel>
+                <TextBlock Text="Recordings" Style="{StaticResource PageTitle}"/>
 
                 <Grid Width="340" HorizontalAlignment="Left" Margin="0,16,0,20">
                     <TextBox x:Name="SearchBox" Padding="32,7,9,7" Height="34" AutomationProperties.Name="Search recordings" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"/>
                     <local:Icon Data="{StaticResource IconSearch}" Size="15" Foreground="{DynamicResource Text3}" HorizontalAlignment="Left" Margin="10,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
-                    <TextBlock Text="Search games, notes or dates" Style="{StaticResource Subtle}" FontSize="13" Margin="34,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
+                    <TextBlock Text="Search games, notes, dates" Style="{StaticResource Subtle}" FontSize="13" Margin="34,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
                         <TextBlock.Visibility><Binding Path="Search.Length" Converter="{StaticResource ZeroToVis}"/></TextBlock.Visibility>
                     </TextBlock>
                 </Grid>

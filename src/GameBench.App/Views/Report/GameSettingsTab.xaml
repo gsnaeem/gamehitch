@@ -15,9 +15,9 @@
 
         <Border Style="{StaticResource Card}" Visibility="{Binding HasSettings, Converter={StaticResource BoolToVis}}">
             <DockPanel>
-                <TextBlock DockPanel.Dock="Top" Text="Settings at the time" Style="{StaticResource Section}"/>
+                <TextBlock DockPanel.Dock="Top" Text="Settings at the time" Style="{StaticResource Section}"
+                           ToolTip="Some settings are shown as written in the game's file."/>
                 <TextBlock DockPanel.Dock="Top" Text="{Binding SettingsNote}" Style="{StaticResource Subtle}" Margin="0,3,0,0"/>
-                <TextBlock DockPanel.Dock="Top" Text="Some settings are shown as written in the game's file." Style="{StaticResource Subtle}" Visibility="{Binding HasAsWritten, Converter={StaticResource BoolToVis}}"/>
                 <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,4,-8,0" Padding="0,0,8,0"
                               Focusable="True" FocusVisualStyle="{StaticResource Focus}" AutomationProperties.Name="Settings list">
                     <ItemsControl x:Name="Sections" ItemsSource="{Binding SettingSections}" IsTabStop="False">
@@ -51,7 +51,7 @@
             <StackPanel>
                 <Border x:Name="ChangedCard" Style="{StaticResource Card}" Margin="0,0,0,14">
                     <StackPanel>
-                        <TextBlock Text="Changed since your last recording" Style="{StaticResource Section}"/>
+                        <TextBlock Text="Changes vs previous" Style="{StaticResource Section}"/>
                         <TextBlock Text="{Binding ChangedWhen}" Style="{StaticResource Subtle}" Margin="0,2,0,6" Visibility="{Binding ChangedWhen.Length, Converter={StaticResource CountToVis}}"/>
                         <TextBlock Text="{Binding ChangedNote}" Style="{StaticResource Muted}" Visibility="{Binding ChangedNote.Length, Converter={StaticResource CountToVis}}"/>
                         <ItemsControl ItemsSource="{Binding Changed}" IsTabStop="False">
@@ -70,9 +70,9 @@
                 </Border>
                 <StackPanel Visibility="{Binding HasSettings, Converter={StaticResource BoolToVis}}">
                     <TextBlock Text="Missing or wrong settings?" Style="{StaticResource Strong}" FontSize="13"/>
-                    <StackPanel Visibility="{Binding CanFind, Converter={StaticResource BoolToVis}}">
-                        <TextBlock Text="Change one setting in the game while GameBench looks for the file." Style="{StaticResource Muted}" Margin="0,4,0,10"/>
-                        <Button Content="Find my settings" HorizontalAlignment="Left" Command="{Binding DataContext.FindSettingsCommand, RelativeSource={RelativeSource AncestorType=local:ReportView}}"/>
+                    <StackPanel Visibility="{Binding CanFind, Converter={StaticResource BoolToVis}}" Margin="0,8,0,0">
+                        <Button Content="Find my settings" HorizontalAlignment="Left" ToolTip="Change one setting in the game while GameBench looks for the file."
+                                Command="{Binding DataContext.FindSettingsCommand, RelativeSource={RelativeSource AncestorType=local:ReportView}}"/>
                     </StackPanel>
                     <TextBlock Text="{Binding FindUnavailable}" Style="{StaticResource Muted}" Margin="0,4,0,0" Visibility="{Binding FindUnavailable.Length, Converter={StaticResource CountToVis}}"/>
                 </StackPanel>

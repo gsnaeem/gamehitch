@@ -112,25 +112,24 @@
                         </Button>
                     </StackPanel>
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="{Binding GameName}" Style="{StaticResource Strong}" FontSize="15" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding GameName}" Style="{StaticResource Display}" FontSize="20" LineHeight="24" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" AutomationProperties.HeadingLevel="Level1"/>
                         <TextBlock Text="{Binding WhenLine}" Style="{StaticResource Subtle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Typography.NumeralAlignment="Tabular"/>
                     </StackPanel>
                 </DockPanel>
 
-                <TextBlock x:Name="Verdict" Text="{Binding Headline}" Style="{StaticResource Display}" FontSize="23" LineHeight="29" Margin="0,10,0,4" AutomationProperties.HeadingLevel="Level1"/>
-
-                <DockPanel Margin="0,0,0,8">
-                    <local:PaceRuler x:Name="Ruler" DockPanel.Dock="Right" Width="300" Margin="16,6,0,0" VerticalAlignment="Top" Labels="Caption"
+                <DockPanel Margin="0,10,0,8">
+                    <local:PaceRuler x:Name="Ruler" DockPanel.Dock="Right" Width="300" Margin="16,4,0,0" VerticalAlignment="Top" Labels="Caption"
+                                     ToolTip="Bar runs from 1% low to average. Dashed line is your screen refresh rate."
                                      Low="{Binding LowValue}" Average="{Binding AvgValue}" Refresh="{Binding RefreshValue}" BrushKey="{Binding RulerBrush}"/>
                     <WrapPanel>
                         <StackPanel Margin="0,0,18,0">
                             <TextBlock Text="{Binding Avg}" Style="{StaticResource Figure}" FontSize="23" Foreground="{DynamicResource Text}"/>
-                            <TextBlock Text="FPS average" Style="{StaticResource Subtle}" Margin="0,-2,0,0"/>
+                            <TextBlock Text="FPS avg" Style="{StaticResource Subtle}" Margin="0,-2,0,0"/>
                         </StackPanel>
                         <Border BorderBrush="{DynamicResource Border}" BorderThickness="1,0,0,0" Padding="18,0" Margin="0,2">
                             <StackPanel Margin="0,-2">
                                 <TextBlock Text="{Binding Low}" Style="{StaticResource Figure}" FontSize="23" Foreground="{DynamicResource Text}"/>
-                                <TextBlock Text="FPS, 1% low" Style="{StaticResource Subtle}" Margin="0,-2,0,0" ToolTip="The frame rate over the slowest 1% of the time"/>
+                                <TextBlock Text="1% low" Style="{StaticResource Subtle}" Margin="0,-2,0,0" ToolTip="Frame rate over the slowest 1% of the run"/>
                             </StackPanel>
                         </Border>
                         <Border BorderBrush="{DynamicResource Border}" BorderThickness="1,0,0,0" Padding="18,0" Margin="0,2">
@@ -139,7 +138,7 @@
                                 <TextBlock Text="{Binding StutterUnit}" Style="{StaticResource Subtle}" Margin="0,-2,0,0"/>
                             </StackPanel>
                         </Border>
-                        <Border BorderBrush="{DynamicResource Border}" BorderThickness="1,0,0,0" Padding="18,0,0,0" Margin="0,2">
+                        <Border BorderBrush="{DynamicResource Border}" BorderThickness="1,0,0,0" Padding="18,0,0,0" Margin="0,2" ToolTip="{Binding Headline}">
                             <StackPanel VerticalAlignment="Center">
                                 <StackPanel Orientation="Horizontal">
                                     <local:LimitGlyph Kind="{Binding Limit}" VerticalAlignment="Center" Margin="0,0,7,0"/>

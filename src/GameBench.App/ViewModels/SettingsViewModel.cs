@@ -321,8 +321,8 @@ public sealed class SettingsViewModel : Observable
     public bool NoticeBrief { get => _s.Settings.NoticeEnabled && !_s.Settings.KeepNoticeWhileRecording; set => SetNoticeMode(true, false, value); }
     public bool NoticeWhileRecording { get => _s.Settings.NoticeEnabled && _s.Settings.KeepNoticeWhileRecording; set => SetNoticeMode(true, true, value); }
     public string NoticeHint => NoticeWhileRecording
-        ? "Stays on screen (click-through) until you stop. May slightly affect frame pacing on some games."
-        : "Says Recording or Saved for a moment";
+        ? "Click-through. May slightly affect frame pacing."
+        : "1.5 s flash";
     private NoticeCorner Corner => Placement.Corner(_s.Settings.NoticeCorner);
     /// <summary>The notice corner as the drop-down's position, in the order of <see cref="NoticeCorner"/>.</summary>
     public int CornerIndex

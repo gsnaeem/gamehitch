@@ -151,6 +151,8 @@ public sealed class ReportViewModel : Observable
     private TelemetrySummary? _pc;
     public IReadOnlyList<PcMeter> Meters { get; private set; } = Array.Empty<PcMeter>();
     public string MetersNote { get; private set; } = "";
+    public string BusiestCore { get; private set; } = "";
+    public bool HasBusiestCore => BusiestCore.Length > 0;
 
     // ---- hardware ------------------------------------------------------------------------------------------------------
     public IReadOnlyList<HardwareCard> Hardware { get; private set; } = Array.Empty<HardwareCard>();
@@ -181,9 +183,10 @@ public sealed class ReportViewModel : Observable
         _pc = PcReadings.Summarize(d);
         Meters = PcReadings.Meters(_pc);
         MetersNote = PcReadings.Footnote(_pc);
+        BusiestCore = PcReadings.BusiestCore(_pc);
         UnreadNote = PcReadings.Unread(d.Telemetry);
         BuildCharts();
-        RefreshLegend = FpsChart!.Reference is double r ? $"{Words.Num(r)} Hz screen" : "";
+        RefreshLegend = FpsChart!.Reference is double r ? $"{Words.Num(r)} Hz" : "";
 
         Distribution = new HistogramBars(a.Histogram.BinWidthMs, a.Histogram.Counts, Hitches.Threshold(a.MedianMs));
         Stutters = h.All.Select(x => Row(x, d.Telemetry)).ToList();
@@ -200,9 +203,9 @@ public sealed class ReportViewModel : Observable
     /// <summary>What held it back, in two short lines.</summary>
     public static (string Name, string Detail) LimitWords(LimiterResult l) => l.Verdict switch
     {
-        LimiterKind.Mixed => ("Mixed", "processor and graphics card in turns"),
-        LimiterKind.Unknown => ("Not clear", "could not tell what held it back"),
-        _ => (Words.LimitName(l.Verdict), $"held it back, {l.Confidence.ToString().ToLowerInvariant()} confidence"),
+        LimiterKind.Mixed => ("Mixed", "CPU & GPU"),
+        LimiterKind.Unknown => ("Unknown", "unclear"),
+        _ => (Words.LimitName(l.Verdict), $"{l.Confidence.ToString().ToLowerInvariant()} confidence"),
     };
 
     /// <summary>Everything drawn over time, for the stretch now shown.</summary>
@@ -258,7 +261,7 @@ public sealed class ReportViewModel : Observable
     public double ViewFrom => _range.From;
     public double ViewTo => _range.To;
     public bool IsZoomed => !_range.IsAll;
-    public string RangeText => IsZoomed ? $"Showing {Words.Clock(_range.From)} to {Words.Clock(_range.To)}" : "Drag across a chart to zoom";
+    public string RangeText => IsZoomed ? $"{Words.Clock(_range.From)}–{Words.Clock(_range.To)}" : "";
 
     public void Zoom(double from, double to)
     {
@@ -307,8 +310,8 @@ public sealed class ReportViewModel : Observable
     private int _stripVersion;
 
     private string Prompt => Data is null ? ""
-        : HasStutters ? "Choose a stutter to see it frame by frame."
-        : "No stutters in this recording. Choose a point on the chart to look closely.";
+        : HasStutters ? "Select a stutter."
+        : "No stutters. Select a point on the chart.";
 
     private void ForgetMoment()
     {

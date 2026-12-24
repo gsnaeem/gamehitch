@@ -174,16 +174,15 @@ public static class Words
         : reason.StartsWith("loading", StringComparison.OrdinalIgnoreCase) ? "Loading" : "Not gameplay";
 
     // ---- home --------------------------------------------------------------------------------------------------------
-    /// <summary>One sentence describing the smoothness of a recording on Home's latest result card.</summary>
+    /// <summary>Short phrase describing the smoothness of a recording on Home's latest result card.</summary>
     public static string HomeSmoothness(Facts? f)
     {
-        if (f is null) return "Reading smoothness details…";
+        if (f is null) return "Reading…";
         bool uneven = f.Avg > 0 && f.P1 > 0 && f.P1 / f.Avg < 0.5;
         string count = f.Stutters == 1 ? "1 stutter" : $"{f.Stutters} stutters";
-        if (f.PerMin >= ManyPerMin) return $"Frequent stutters broke up the smoothness ({count}).";
-        if (f.Stutters == 0 && !uneven) return "Smooth throughout, with no stutters.";
-        if (f.Stutters == 0) return "No stutters, though the slowest moments dipped well below average.";
-        return $"Mostly smooth, with {count}.";
+        if (f.Stutters == 0 && !uneven) return "Smooth · 0 stutters";
+        if (f.Stutters == 0) return "0 stutters · uneven lows";
+        return count;
     }
 
     // ---- comparing ---------------------------------------------------------------------------------------------------
@@ -191,17 +190,12 @@ public static class Words
 
     public static string CompareHeadline(double avgA, double avgB, double stuttersPerMinA, double stuttersPerMinB)
     {
-        int pct = PercentChange(avgA, avgB);
         double diff = Math.Round(avgB - avgA);
-        double dr = stuttersPerMinB - stuttersPerMinA;
-        string rate = Math.Abs(pct) < 3 ? "About the same frame rate"
-            : diff > 0 ? (dr < -0.5 ? "Faster and more even after" : dr > 0.5 ? "Faster after, with more stutters" : "Faster after")
-            : (dr < -0.5 ? "Slower after, with fewer stutters" : dr > 0.5 ? "Slower and less even after" : "Slower after");
-        if (Math.Abs(pct) < 3)
-        {
-            string s = Math.Abs(dr) < 0.5 ? "with about as many stutters." : dr < 0 ? "with fewer stutters." : "with more stutters.";
-            return $"{rate}, {s}";
-        }
-        return $"{rate}: {(diff > 0 ? "up" : "down")} {Num(Math.Abs(diff))} FPS.";
+        double dr = Math.Round(stuttersPerMinB - stuttersPerMinA, 1);
+        string fpsPart = Math.Abs(PercentChange(avgA, avgB)) < 3 || diff == 0
+            ? "Same FPS"
+            : $"{(diff > 0 ? "+" : "−")}{Num(Math.Abs(diff))} FPS";
+        if (Math.Abs(dr) < 0.5) return fpsPart;
+        return $"{fpsPart}  ·  {(dr > 0 ? "+" : "−")}{Num(Math.Abs(dr), "0.#")} stutters/min";
     }
 }
