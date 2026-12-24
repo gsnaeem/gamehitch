@@ -1,0 +1,106 @@
+using System.Globalization;
+using System.Text;
+
+namespace GameBench.Core.Summary;
+
+/// <summary>report.md: the same facts as <see cref="RecordingSummary"/>, verdict first. No FPS predictions.</summary>
+public static class ReportBuilder
+{
+    public const int MaxBytes = 4 * 1024;
+
+    public static string Markdown(RecordingSummary s)
+    {
+        var b = new StringBuilder();
+        void Line(string text = "") => b.Append(text).Append('\n');
+        static string N(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
+        static string Clock(double sec) => Analysis.RecordingInsights.Clock(sec);
+
+        var l = s.Limiter;
+        string verdict = l.Verdict switch
+        {
+            "gpu" => "GPU-limited",
+            "cpu" => "Mostly CPU-limited",
+            "cap" => $"Limited by a frame cap / V-Sync at about {N(s.Presentation.Cap.Fps ?? 0)} FPS",
+            "mixed" => "Mixed: neither CPU nor GPU dominates",
+            _ => "Limiter unknown (no GPU Busy data)",
+        };
+        Line($"# {s.Game ?? s.Process}, {s.StartedUtc[..10]} {s.StartedUtc[11..16]} UTC");
+        Line();
+        Line($"**{verdict}** (confidence: {l.Confidence}). This is about average FPS, not hitches.");
+        Line();
+        Line("## Evidence");
+        Line($"- FPS: average {N(s.Fps.Avg)}, 1% low {N(s.Fps.P1)}, 0.1% low {N(s.Fps.P01)}");
+        Line($"- Frame time: median {N(s.FrameMs.Median)} ms, 99th percentile {N(s.FrameMs.P99)} ms, longest {N(s.FrameMs.Max)} ms");
+        if (l.GpuBusyPct is double busy)
+            Line($"- GPU busy {N(busy)}% of frame time" + (l.GpuWaitPct is double w ? $", GPU wait {N(w)}%" : "") + $" (CPU busy {N(l.CpuBusyPct)}%, which is not CPU load)");
+        Line($"- Time by limiter: GPU {N(l.Shares.Gpu)}%, CPU {N(l.Shares.Cpu)}%, capped {N(l.Shares.Capped)}%, unclear {N(l.Shares.Unclear)}%");
+        if (s.Presentation.Cap.Detected)
+        {
+            Line($"- Actual FPS (capped): {N(s.Fps.Avg)}");
+            if (s.Presentation.Cap.PotentialFps is double pot)
+                Line($"- Potential GPU-side FPS: about {N(pot)} (estimated from GPU Busy, not measured; the CPU may not reach it)");
+        }
+        Line($"- Presentation: {string.Join(", ", s.Presentation.Modes.Select(m => $"{m.Mode} {N(m.Pct)}%"))}; V-Sync {(s.Presentation.Vsync ? "on" : "off")}");
+        Line($"- Analysed {Clock(s.AnalysedRange.From)}–{Clock(s.AnalysedRange.To)} of {Clock(s.DurationSec)}");
+        foreach (var x in s.Excluded.Take(4)) Line($"- Excluded {Clock(x.From)}–{Clock(x.To)}: {x.Reason}");
+        if (s.Excluded.Count > 4) Line($"- …and {s.Excluded.Count - 4} more excluded ranges (see summary.json)");
+        Line();
+        Line("## Hitches");
+        var h = s.Hitches;
+        if (h.Count == 0) Line("None found.");
+        else
+        {
+            Line($"{h.Count} in total, {N(h.PerMin)} per minute, {N(h.MsLost)} ms lost beyond a typical frame. Longest:");
+            foreach (var x in h.Top10.Take(5)) Line($"- {Clock(x.T)}: {N(x.Ms)} ms (CPU {N(x.CpuMs)}, GPU {N(x.GpuMs)} ms): {x.Label}");
+            Line("Labels say what was measured, not why.");
+        }
+        Line();
+        Line("## Settings");
+        if (s.Settings is not { Count: > 0 }) Line("Not captured.");
+        else
+        {
+            foreach (var kv in s.Settings.Take(12)) Line($"- {kv.Key}: {kv.Value}");
+            if (s.Settings.Count > 12) Line($"- …and {s.Settings.Count - 12} more (see summary.json)");
+        }
+        Line();
+        Line("## Unknown");
+        Line(string.Join("; ", s.Missing) + ".");
+        Line();
+        Line("## Next tests (change one thing, record the same scene, compare)");
+        int n = 0;
+        void Test(string text) => Line($"{++n}. {text}");
+        switch (l.Verdict)
+        {
+            case "gpu":
+                Test("Lower only the resolution scale (or turn on upscaling). Average FPS should rise if the GPU is the limit.");
+                Test("Then lower one heavy effect (shadows, global illumination, reflections) and compare.");
+                break;
+            case "cpu":
+                Test("Lower only the resolution scale. If average FPS barely moves, the CPU side is confirmed.");
+                Test("Lower only one CPU-side setting (view distance or object density).");
+                break;
+            case "cap":
+                Test("Raise or remove the frame cap / V-Sync to see the uncapped frame rate and limiter.");
+                break;
+            case "mixed":
+                Test("Lower only the resolution scale and compare.");
+                Test("Restore it, lower only view distance or density, and compare.");
+                break;
+            default:
+                Test("Record again and check that GPU Busy data is present.");
+                break;
+        }
+        if (h.Count > 0) Test("For hitches: close background programs and overlays, change nothing else, and compare hitches per minute.");
+
+        return Fit(b.ToString());
+    }
+
+    private static string Fit(string text)
+    {
+        if (Encoding.UTF8.GetByteCount(text) <= MaxBytes) return text;
+        const string tail = "\n(cut to fit; see summary.json)\n";
+        var lines = text.Split('\n').ToList();
+        while (lines.Count > 1 && Encoding.UTF8.GetByteCount(string.Join('\n', lines) + tail) > MaxBytes) lines.RemoveAt(lines.Count - 1);
+        return string.Join('\n', lines) + tail;
+    }
+}
