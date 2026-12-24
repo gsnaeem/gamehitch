@@ -65,7 +65,7 @@ function Get-Hash-Line([string]$file) {
 # ---- 1. tests -------------------------------------------------------------------------------------------------------
 if (-not $SkipTests) {
     Write-Host '== tests'
-    & $Dotnet test "`"$(Join-Path $root 'tests\GameBench.Tests\GameBench.Tests.csproj')`"" -c Release --nologo -v q
+    & $Dotnet test "$(Join-Path $root 'tests\GameBench.Tests\GameBench.Tests.csproj')" -c Release --nologo -v q
     if ($LASTEXITCODE -ne 0) { throw 'tests failed' }
 }
 
@@ -74,10 +74,10 @@ if (Test-Path -LiteralPath $dist) { Remove-Item -LiteralPath $dist -Recurse -For
 New-Item -ItemType Directory -Force $app | Out-Null
 
 Write-Host '== publish (self-contained, single file, win-x64)'
-& $Dotnet publish "`"$(Join-Path $root 'src\GameBench.App\GameBench.App.csproj')`"" -c Release -r win-x64 --self-contained true `
+& $Dotnet publish "$(Join-Path $root 'src\GameBench.App\GameBench.App.csproj')" -c Release -r win-x64 --self-contained true `
     -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true `
     -p:DebugType=none -p:DebugSymbols=false "-p:Version=$version" `
-    -o "`"$app`"" --nologo -v q
+    -o $app --nologo -v q
 if ($LASTEXITCODE -ne 0) { throw 'publish failed' }
 
 foreach ($must in 'GameBench.exe', 'PresentMon.exe', 'profiles') {
@@ -98,9 +98,9 @@ if ($iscc) {
     $isccArgs = @(
         "/DAppVersion=$version",
         "/DFileVersion=$fileVersion",
-        "`"/DPayloadDir=$app`"",
-        "`"/DOutputDir=$dist`"",
-        "`"$installerScript`""
+        "/DPayloadDir=$app",
+        "/DOutputDir=$dist",
+        $installerScript
     )
     & $iscc @isccArgs
     if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }

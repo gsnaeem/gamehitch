@@ -37,7 +37,6 @@ VersionInfoDescription=GameBench installer
 ; in the wizard so an upgrade always lands in the same place.
 DefaultDirName={autopf}\GameBench
 DisableDirPage=yes
-DefaultGroupName=GameBench
 DisableProgramGroupPage=yes
 PrivilegesRequired=admin
 CreateAppDir=yes
@@ -65,7 +64,8 @@ ShowLanguageDialog=no
 ; shuts down through its own window-close path. Setup never force-kills it (CloseApplications=force is not used), and
 ; it does not restart it afterwards, so nothing runs as an administrator because of Setup. Known gap: the elevated
 ; capture helper has no window, so it is not sent a close request; it exits by itself when the main app exits.
-; In a silent install, Setup closes the app without asking: run silent upgrades only when nothing is recording.
+; The mutex check below comes first: while GameBench runs, Setup and the uninstaller ask the user to quit it, and a
+; silent run with message boxes suppressed stops instead of closing it.
 CloseApplications=yes
 CloseApplicationsFilter=*.exe
 RestartApplications=no
@@ -73,7 +73,7 @@ RestartApplications=no
 ; A name without a prefix is looked up in the same session, which is the same namespace.
 AppMutex=GameBench.instance
 
-#if FileExists("..\..\LICENSE")
+#if FileExists(SourcePath + "..\..\LICENSE")
 LicenseFile=..\..\LICENSE
 #endif
 
@@ -82,14 +82,14 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a &desktop shortcut"; Flags: unchecked
-Name: "autostart"; Description: "Start GameBench with &Windows (in the background, no window)"; Flags: checkedonce
+Name: "autostart"; Description: "Start GameBench with &Windows (in the background, no window)"; Check: not IsUpgrade
 
 [Files]
 Source: "{#PayloadDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "Permissions.ps1"; DestDir: "{app}\installer"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\GameBench"; Filename: "{app}\GameBench.exe"; WorkingDir: "{app}"; Comment: "Records frame timing for your games"
+Name: "{autoprograms}\GameBench"; Filename: "{app}\GameBench.exe"; WorkingDir: "{app}"; Comment: "Records frame timing for your games"
 Name: "{autodesktop}\GameBench"; Filename: "{app}\GameBench.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Code]
@@ -103,8 +103,36 @@ const
 
 var
   OwnerSid: string;         // SID of the user who started Setup; '' when it could not be determined
+  Upgrading: Boolean;       // IsUpgrade() as it was before this run wrote anything
   OwnerProfile: string;     // that user's profile folder, '' when unknown
+  PermissionAdded: Boolean; // setup added the user to the group just now
   WipeData: Boolean;        // uninstall only: the user agreed to delete recordings and settings
+
+// True when this installer has already set GameBench up. The app's own "Start with Windows" switch owns that choice from
+// then on, so an upgrade neither offers the task nor touches the value.
+function IsUpgrade(): Boolean;
+begin
+  Result := RegKeyExists(HKEY_LOCAL_MACHINE, StateKey);
+end;
+
+procedure InitializeWizard();
+begin
+  if not IsUpgrade() then
+    CreateOutputMsgPage(wpWelcome, 'Recording permission',
+      'Setup asks Windows for this once, so GameBench does not have to ask every time.',
+      'GameBench measures how smoothly your games run by reading frame timing from Windows. Setup adds your account to ' +
+      'the Windows group "Performance Log Users", which lets GameBench read it without an administrator prompt.' + #13#10#13#10 +
+      'This takes effect after you sign out of Windows and back in. Until then, GameBench can ask for permission when ' +
+      'you want to record.' + #13#10#13#10 +
+      'GameBench adds nothing to your games and does not change their files. Uninstalling removes the permission again.');
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if (CurPageID = wpFinished) and PermissionAdded then
+    WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10#13#10 +
+      'Sign out of Windows and back in when it suits you. After that, GameBench can record without asking for permission.';
+end;
 
 function AppExe(): string;
 begin
@@ -191,6 +219,7 @@ var
 begin
   if CurStep = ssInstall then
   begin
+    Upgrading := IsUpgrade();
     OwnerSid := DetermineOriginalUserSid();
     OwnerProfile := ProfileFolderFor(OwnerSid);
     if OwnerSid = '' then
@@ -205,14 +234,13 @@ begin
       // Recording permission. Exit 0 = added now (remember it, so uninstall removes only what we added);
       // exit 3 = already a member (leave the record alone).
       Rc := RunPermissionsHelper('Add', OwnerSid);
+      PermissionAdded := Rc = 0;
       if Rc = 0 then RegWriteStringValue(HKEY_LOCAL_MACHINE, StateKey, 'AddedPerfLogSid', OwnerSid);
       if Rc = 1 then Log('Could not add the user to Performance Log Users; see ' + ExpandConstant('{commonappdata}') + '\GameBench\installer.log');
 
       // Autostart, written for the ORIGINAL user's hive, not the elevated account's.
-      if IsTaskSelected('autostart') then
-        RegWriteStringValue(HKEY_USERS, OwnerSid + '\' + RunKey, 'GameBench', '"' + AppExe() + '" --background')
-      else
-        RegDeleteValue(HKEY_USERS, OwnerSid + '\' + RunKey, 'GameBench');
+      if (not Upgrading) and WizardIsTaskSelected('autostart') then
+        RegWriteStringValue(HKEY_USERS, OwnerSid + '\' + RunKey, 'GameBench', '"' + AppExe() + '" --background');
 
       RegWriteStringValue(HKEY_LOCAL_MACHINE, StateKey, 'OwnerSid', OwnerSid);
     end;
