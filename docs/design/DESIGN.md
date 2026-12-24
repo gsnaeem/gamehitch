@@ -73,8 +73,13 @@ Very little, on purpose: the progress bar while starting and saving is the only 
 - **Badge:** pill with icon/shape + text (good, warn, bad, GPU, CPU, neutral).
 - **Game tile:** neutral rounded square initial (replaced by game icon in production).
 - **Toggle switch:** `40x22px`; high-contrast thumb (`#101215` dark, `#FFFFFF` light) on `--accent`.
-- **Segmented control:** filters, themes, chart alignment, overlay previews.
-- **Disclosure (`Details`, `Troubleshooting`):** full-width hairline toggle with chevron.
+- **Segmented control:** themes, chart alignment, overlay previews.
+- **Disclosure (`Details`, `Advanced`):** full-width hairline toggle with chevron.
+- **Settings:** one row per choice. Rarely changed choices sit under `Advanced`, closed to start with. The permission row
+  appears only while permission is missing. One `Check what's wrong` button makes a test recording and a report, with
+  one `Copy report` button; the report holds no account name and no personal paths. It never runs during a recording.
+- **Recordings:** search, and a `More` button on each row (Rename, Show files, Delete).
+- **Tray menu:** Start or Stop recording, Latest result, Open GameBench, Quit.
 - **Overlay pill:** compact `Recording`, `Saved`, `Couldn't record` capsule, always dark, `42px` high, `24px` from the chosen corner; never an FPS counter.
 - **Dialogs and toast:** questions are asked inside the window over a scrim. "Copy for AI" copies straight away and confirms
   with a toast. "Share as image" previews a 1200x630 PNG with Save and Copy (game name, numbers, verdict, PC parts only).
