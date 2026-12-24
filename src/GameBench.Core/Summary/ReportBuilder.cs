@@ -116,6 +116,8 @@ public static class ReportBuilder
             if (s.SettingsSource is { } src)
                 Line($"From {src.File}" + (src.ModifiedUtc is null ? "" : $", last written {src.ModifiedUtc}") +
                      (src.LevelNamesVerified ? "." : ". Names not verified against the game; \"(raw)\" values are the file's own numbers."));
+            foreach (var other in s.SettingsSource?.DifferingFiles ?? Array.Empty<Settings.DifferingFile>())
+                Line($"{other.File} held different values for {other.Settings} of these; the values above are from {s.SettingsSource!.File}.");
             foreach (var chunk in s.Settings.Take(settingsShown).Select(kv => $"{kv.Key}: {kv.Value}").Chunk(4)) Line("- " + string.Join("; ", chunk));
             if (s.Settings.Count > settingsShown) Line($"- …and {s.Settings.Count - settingsShown} more (see summary.json)");
         }
@@ -135,6 +137,9 @@ public static class ReportBuilder
             case "cpu":
                 Test("Lower only the resolution scale. If average FPS barely moves, the CPU side is confirmed.");
                 Test("Lower only one CPU-side setting (view distance or object density).");
+                break;
+            case "cap" when Analysis.Limiter.NearRefresh(s.Presentation.Cap.Fps, s.System.MaxHz ?? s.System.Hz ?? 0):
+                Test("The game is already at about your screen's refresh rate, so lowering settings will not raise the frame rate. Turn off the cap / V-Sync only to see the headroom.");
                 break;
             case "cap":
                 Test("Raise or remove the frame cap / V-Sync to see the uncapped frame rate and limiter.");

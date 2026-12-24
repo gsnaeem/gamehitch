@@ -74,6 +74,7 @@ public static class RecordingInsights
         LimiterKind.Gpu => "To raise average FPS, lower GPU-heavy settings: resolution scale / upscaling, shadows, global illumination, reflections, volumetrics, ray tracing. CPU-side settings are unlikely to change it.",
         LimiterKind.Cpu when l.Confidence == Confidence.High => "Lowering resolution or upscaling is unlikely to raise average FPS. Try view distance, object/crowd density, physics and background apps. The GPU has spare time, so GPU-only settings (resolution scale, texture quality, anti-aliasing) are close to free to raise.",
         LimiterKind.Cpu => "Try CPU-side settings first (view distance, object/crowd density, background apps). The margin is not large, so GPU settings may still matter in heavy scenes: to check, lower only the resolution scale and record again; if average FPS barely moves, the CPU side is the limit.",
+        LimiterKind.Cap when l.CapAtRefresh => "The game is already at about what your screen can show, so lowering settings will not raise the frame rate. Nothing needs changing for speed.",
         LimiterKind.Cap => "To go faster, raise or remove the frame cap / V-Sync. If the current rate is what you want, nothing needs changing; lowering settings will not raise it.",
         LimiterKind.Mixed => "Neither side dominates. Change one thing at a time (first the resolution scale, then view distance or density) and record again to see which moves average FPS.",
         _ => "No advice on settings from this recording. Record again and check that GPU Busy data is captured.",
