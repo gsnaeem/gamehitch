@@ -114,7 +114,7 @@ if ($iscc) {
 $files = @($portable) + @(if (Test-Path -LiteralPath $setup) { $setup })
 $lines = $files | ForEach-Object { Get-Hash-Line $_ }
 $sums = Join-Path $dist 'SHA256SUMS.txt'
-Set-Content -LiteralPath $sums -Value $lines -Encoding ascii
+[IO.File]::WriteAllText($sums, ($lines -join "`n") + "`n")       # LF: sha256sum -c rejects names ending in CR
 
 Write-Host ''
 Get-ChildItem -LiteralPath $dist -File | ForEach-Object {
