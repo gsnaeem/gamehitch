@@ -101,8 +101,8 @@ public sealed class HomeViewModel : Observable
     public IReadOnlyList<string> HotkeyKeys => Words.HotkeyKeys(_s.Settings.Hotkey);
     public string Instruction => HasHotkeyError ? "Choose a new hotkey in Settings" : "Start your game, then press";
     public string HeroDetail => HasHotkeyError
-        ? "GameBench couldn't register your hotkey. Use Start now below, or pick another hotkey in Settings."
-        : "Play as usual. Press the same keys again to stop, and your report is ready.";
+        ? "Hotkey unavailable. Use Start now or change it in Settings."
+        : "Press again to stop";
     private string _hotkeyError = "";
     public string HotkeyError { get => _hotkeyError; private set { Set(ref _hotkeyError, value); Raise(nameof(HasHotkeyError)); } }
     public bool HasHotkeyError => HotkeyError.Length > 0;
@@ -130,13 +130,7 @@ public sealed class HomeViewModel : Observable
     public double LatestRefreshValue => Latest?.Meta.RefreshHz > 0 ? Latest.Meta.RefreshHz : _s.Hardware?.Display.CurrentHz ?? 0;
     public LimiterKind LatestLimitKind => Latest?.Facts?.Limit ?? LimiterKind.Unknown;
     public string LatestRulerBrush => RulerBrushFor(LatestLimitKind);
-    public string LatestLimitText => Latest?.Facts is not { } f ? "Reading…" : f.Limit switch
-    {
-        LimiterKind.Gpu or LimiterKind.Cpu => (f.Confidence == Confidence.Low ? "Probably held back by the " : "Held back by the ") + Words.LimitName(f.Limit).ToLowerInvariant(),
-        LimiterKind.Cap => "Frame rate limit",
-        LimiterKind.Mixed => "Mixed",
-        _ => "Not clear",
-    };
+    public string LatestLimitText => Latest?.Facts is not { } f ? "Reading…" : Words.LimitShort(f.Limit, f.Confidence);
     public string LatestLimitTone => LatestLimitKind switch { LimiterKind.Gpu => "Gpu", LimiterKind.Cpu => "Cpu", _ => "Other" };
     public string LatestSmoothness => Words.HomeSmoothness(Latest?.Facts);
     public string LatestAccessibleName => Latest is not { } r ? ""

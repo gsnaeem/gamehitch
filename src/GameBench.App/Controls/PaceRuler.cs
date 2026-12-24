@@ -76,7 +76,7 @@ public sealed class PaceRuler : ThemedVisual
 
         if (Labels == RulerLabels.Caption)
         {
-            var text = Text("1% low to average" + (Refresh > 0 ? $", dashed line is your {Words.Num(Refresh)} Hz screen" : ""), "Text3");
+            var text = Text("1% low – avg" + (Refresh > 0 ? $" · {Words.Num(Refresh)} Hz" : ""), "Text3");
             text.MaxTextWidth = ActualWidth; text.MaxLineCount = 1; text.Trimming = TextTrimming.CharacterEllipsis;
             dc.DrawText(text, new Point(ActualWidth - text.Width, top + Band + 3));
         }
@@ -98,16 +98,16 @@ public sealed class PaceRuler : ThemedVisual
         {
             // Big average callout above the dot.
             var avgNum = Text(Words.Num(Average), "Text", 22, FontWeights.Bold, display: true);
-            var avgUnit = Text(" FPS average", "Text2", 12, FontWeights.SemiBold);
+            var avgUnit = Text(" avg", "Text2", 12, FontWeights.SemiBold);
             double avgW = avgNum.Width + avgUnit.Width;
             double avgLeft = Math.Clamp(X(Average) - avgW / 2, 0, Math.Max(0, ActualWidth - avgW));
             dc.DrawText(avgNum, new Point(avgLeft, top - avgNum.Height - 2));
             dc.DrawText(avgUnit, new Point(avgLeft + avgNum.Width, top - avgUnit.Height - 5));
 
             // Screen refresh label beside the dashed line.
-            if (Refresh > 0 && ActualWidth >= 320)
+            if (Refresh > 0 && ActualWidth >= 240)
             {
-                var hz = Text($"Your screen: {Words.Num(Refresh)} Hz", "Text2", 11.5, FontWeights.Normal);
+                var hz = Text($"{Words.Num(Refresh)} Hz", "Text2", 11.5, FontWeights.Normal);
                 double hx = X(Refresh);
                 double hLeft = hx + 7 + hz.Width <= ActualWidth ? hx + 7 : Math.Max(0, hx - hz.Width - 7);
                 if (hLeft > avgLeft + avgW + 10 || hLeft + hz.Width < avgLeft - 10)
@@ -116,7 +116,7 @@ public sealed class PaceRuler : ThemedVisual
 
             // 1% low callout just below the tick.
             var lowNum = Text(Words.Num(Low), "Text", 13.5, FontWeights.Bold);
-            var lowUnit = Text(ActualWidth < 360 ? " (1% low)" : " in the slowest moments (1% low)", "Text2", 12, FontWeights.Normal);
+            var lowUnit = Text("  1% low", "Text2", 12, FontWeights.Normal);
             double lowW = lowNum.Width + lowUnit.Width;
             double lowLeft = Math.Clamp(X(Low) - lowNum.Width / 2, 0, Math.Max(0, ActualWidth - lowW));
             double lowY = top + Band + 2;
