@@ -3,100 +3,157 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:GameBench.App">
     <UserControl.Resources>
-        <Style x:Key="Th" TargetType="TextBlock" BasedOn="{StaticResource Subtle}">
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="TextAlignment" Value="Right"/>
-        </Style>
-        <Style x:Key="Td" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="TextAlignment" Value="Right"/>
-            <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
-        </Style>
         <Style x:Key="Legend" TargetType="TextBlock" BasedOn="{StaticResource Muted}">
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="Margin" Value="6,0,14,0"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
+        <Style x:Key="NavBtn" TargetType="Button" BasedOn="{StaticResource Ghost}">
+            <Setter Property="Width" Value="28"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="Padding" Value="0"/>
+        </Style>
     </UserControl.Resources>
 
-    <Grid Margin="0,10,0,0">
-        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition x:Name="SideColumn" Width="344"/></Grid.ColumnDefinitions>
+    <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+        <local:FillViewport x:Name="Fill" VerticalAlignment="Top" Viewport="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" MaxFill="780">
+            <Grid x:Name="Main" Margin="0,10,0,14">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
 
-        <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-            <local:FillViewport x:Name="Fill" VerticalAlignment="Top" Viewport="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" MaxFill="800">
-                <Grid x:Name="Main" Margin="0,0,0,14">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-
-                    <DockPanel>
-                        <DockPanel DockPanel.Dock="Top" ToolTip="Drag across a chart to zoom">
-                            <Button DockPanel.Dock="Right" Content="Show all" Height="28" Margin="10,0,0,0" Command="{Binding ShowAllCommand}"
-                                    Visibility="{Binding IsZoomed, Converter={StaticResource BoolToVis}}"/>
-                            <TextBlock DockPanel.Dock="Right" Text="{Binding RangeText}" Style="{StaticResource Subtle}" VerticalAlignment="Center"
-                                       Visibility="{Binding IsZoomed, Converter={StaticResource BoolToVis}}"/>
+                <!-- Frame time chart across the full width -->
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" ToolTip="Drag to zoom">
+                        <Button DockPanel.Dock="Right" Content="Show all" Height="28" Padding="10,0" FontSize="12" Margin="10,0,0,0" Command="{Binding ShowAllCommand}"
+                                Visibility="{Binding IsZoomed, Converter={StaticResource BoolToVis}}"/>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding RangeText}" Style="{StaticResource Subtle}" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular"
+                                   Visibility="{Binding IsZoomed, Converter={StaticResource BoolToVis}}"/>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Text="Frame times" Style="{StaticResource Section}" VerticalAlignment="Center"/>
-                        </DockPanel>
-                        <WrapPanel DockPanel.Dock="Top" Margin="0,4,0,4" ToolTip="Lower is better; a spike is a stutter.">
-                            <Rectangle Width="14" Height="2.5" Fill="{DynamicResource Accent}" VerticalAlignment="Center"/>
-                            <TextBlock Text="Typical" Style="{StaticResource Legend}"/>
-                            <Rectangle Width="14" Height="1.5" Fill="{DynamicResource Warn}" VerticalAlignment="Center"/>
-                            <TextBlock Text="Slowest" Style="{StaticResource Legend}"/>
-                        </WrapPanel>
-                        <local:TimeChart MinHeight="130" MaxHeight="480" Data="{Binding FrameChart}" ZoomCommand="{Binding ZoomCommand}" StutterCommand="{Binding ChooseStutterCommand}"
-                                         PointCommand="{Binding LookAtCommand}" AutomationProperties.Name="Frame times over time"
-                                         AutomationProperties.HelpText="Left and Right read values. Enter looks closely at that moment. Drag, or Shift with Left or Right then Enter, to zoom. 0 shows all."/>
+                            <StackPanel Orientation="Horizontal" Margin="14,0,0,0" VerticalAlignment="Center"
+                                        Visibility="{Binding NoStutters, Converter={StaticResource BoolToVis}}">
+                                <local:Icon Data="{StaticResource IconCheck}" Size="15" Foreground="{DynamicResource Good}" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="No stutters" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource Good}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </StackPanel>
                     </DockPanel>
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,4,0,4" ToolTip="Lower is better; a spike is a stutter.">
+                        <Rectangle Width="14" Height="2.5" Fill="{DynamicResource Accent}" VerticalAlignment="Center"/>
+                        <TextBlock Text="Typical" Style="{StaticResource Legend}"/>
+                        <Rectangle Width="14" Height="1.5" Fill="{DynamicResource Warn}" VerticalAlignment="Center"/>
+                        <TextBlock Text="Slowest" Style="{StaticResource Legend}"/>
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding HasStutters, Converter={StaticResource BoolToVis}}">
+                            <Ellipse Width="8" Height="8" Fill="{DynamicResource Warn}" VerticalAlignment="Center"/>
+                            <TextBlock Text="Stutter" Style="{StaticResource Legend}"/>
+                            <Grid Width="11" Height="11" VerticalAlignment="Center">
+                                <Ellipse Fill="{DynamicResource Bg}" Stroke="{DynamicResource Text}" StrokeThickness="1.5"/>
+                                <Ellipse Width="5" Height="5" Fill="{DynamicResource Bad}"/>
+                            </Grid>
+                            <TextBlock Text="Selected" Style="{StaticResource Legend}"/>
+                        </StackPanel>
+                    </WrapPanel>
+                    <local:TimeChart MinHeight="130" MaxHeight="380" Data="{Binding FrameChart}" ZoomCommand="{Binding ZoomCommand}" StutterCommand="{Binding ChooseStutterCommand}"
+                                     AutomationProperties.Name="{Binding FrameChartSummary}"
+                                     AutomationProperties.HelpText="Click near a stutter spike to inspect it. Drag, or Shift with Left or Right then Enter, to zoom. 0 shows all."/>
+                </DockPanel>
 
-                    <StackPanel Grid.Row="1" Margin="0,10,0,0">
-                        <DockPanel Margin="0,0,0,2">
-                            <TextBlock DockPanel.Dock="Right" Text="1 block = 1 frame" Style="{StaticResource Subtle}" VerticalAlignment="Center"
-                                       Visibility="{Binding HasStrip, Converter={StaticResource BoolToVis}}"/>
-                            <TextBlock Text="{Binding StripTitle}" Style="{StaticResource Section}"/>
+                <!-- Frame strip close-up for the selected stutter (hidden when there are no stutters) -->
+                <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,12,0,0" Padding="14,10"
+                        Visibility="{Binding HasStutters, Converter={StaticResource BoolToVis}}">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,6">
+                            <TextBlock DockPanel.Dock="Right" Text="1 block = 1 frame" Style="{StaticResource Subtle}" VerticalAlignment="Center"/>
+                            <WrapPanel VerticalAlignment="Center">
+                                <Button Style="{StaticResource NavBtn}" Command="{Binding PreviousStutterCommand}" Margin="0,0,2,0"
+                                        ToolTip="Previous stutter" AutomationProperties.Name="Previous stutter">
+                                    <local:Icon Data="{StaticResource IconChevronLeft}" Size="15"/>
+                                </Button>
+                                <Button Style="{StaticResource NavBtn}" Command="{Binding NextStutterCommand}" Margin="0,0,10,0"
+                                        ToolTip="Next stutter" AutomationProperties.Name="Next stutter">
+                                    <local:Icon Data="{StaticResource IconChevronRight}" Size="15"/>
+                                </Button>
+                                <TextBlock Text="{Binding StripHeadline}" Style="{StaticResource Strong}" FontSize="14" Typography.NumeralAlignment="Tabular" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0"
+                                            Visibility="{Binding HasStripGpu, Converter={StaticResource BoolToVis}}">
+                                    <local:LimitGlyph Kind="Gpu" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                    <TextBlock FontSize="12.5" Foreground="{DynamicResource Text2}" Typography.NumeralAlignment="Tabular" VerticalAlignment="Center">
+                                        <Run Text="GPU "/><Run Text="{Binding StripGpu, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource Text}"/>
+                                    </TextBlock>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0"
+                                            Visibility="{Binding HasStripCpu, Converter={StaticResource BoolToVis}}">
+                                    <local:LimitGlyph Kind="Cpu" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                    <TextBlock FontSize="12.5" Foreground="{DynamicResource Text2}" Typography.NumeralAlignment="Tabular" VerticalAlignment="Center">
+                                        <Run Text="CPU "/><Run Text="{Binding StripCpu, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource Text}"/>
+                                    </TextBlock>
+                                </StackPanel>
+                                <TextBlock Text="{Binding StripPosition}" Style="{StaticResource Subtle}" FontSize="11.5" Typography.NumeralAlignment="Tabular" VerticalAlignment="Center"/>
+                            </WrapPanel>
                         </DockPanel>
                         <local:FrameStrip Frames="{Binding StripFrames}" SlowFromMs="{Binding StripSlowFromMs}" Visibility="{Binding HasStrip, Converter={StaticResource BoolToVis}}"/>
-                        <TextBlock Text="{Binding StripMessage}" Style="{StaticResource Muted}" Margin="0,2,0,6" AutomationProperties.LiveSetting="Polite"
-                                   Visibility="{Binding StripMessage.Length, Converter={StaticResource CountToVis}}"/>
+                        <TextBlock Text="{Binding StripProblem}" Style="{StaticResource Muted}" Margin="0,4,0,2" AutomationProperties.LiveSetting="Polite"
+                                   Visibility="{Binding HasStripProblem, Converter={StaticResource BoolToVis}}"/>
                     </StackPanel>
+                </Border>
 
-                    <StackPanel x:Name="Spread" Grid.Row="3" Margin="0,8,0,0">
-                        <TextBlock Style="{StaticResource Body}" Margin="0,0,0,6"><Run Text="Frame times" FontSize="14.5" FontWeight="SemiBold"/><Run Text="  whole run" FontSize="12" Foreground="{DynamicResource Text3}"/></TextBlock>
-                        <local:Histogram Height="104" Data="{Binding Distribution}" AutomationProperties.Name="How many frames took how long"/>
-                    </StackPanel>
-                </Grid>
-            </local:FillViewport>
-        </ScrollViewer>
+                <!-- Insight panel: "During stutters" bars + three compact summary figures -->
+                <Border Grid.Row="2" Style="{StaticResource Card}" Margin="0,12,0,0" Padding="14,12"
+                        ToolTip="Measured during the slow frame. Not proof of the cause."
+                        AutomationProperties.HelpText="Measured during the slow frame. Not proof of the cause."
+                        Visibility="{Binding HasStutters, Converter={StaticResource BoolToVis}}">
+                    <Grid x:Name="InsightGrid">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition x:Name="StatsSpacer" Width="28"/>
+                            <ColumnDefinition x:Name="StatsCol" Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
 
-        <Border x:Name="Side" Grid.Column="1" Style="{StaticResource Card}" Margin="20,0,0,14" Padding="12,12">
-            <DockPanel>
-                <TextBlock DockPanel.Dock="Top" Text="{Binding StutterTitle}" Style="{StaticResource Section}" Margin="0,0,0,8"
-                           ToolTip="Select a stutter to inspect that moment. Percentages are around that moment, not a proven cause."/>
-                <Grid DockPanel.Dock="Top" Margin="12,0,12,4" Visibility="{Binding HasStutters, Converter={StaticResource BoolToVis}}"
-                      ToolTip="Percentages are around that moment, not a proven cause.">
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="48"/><ColumnDefinition/><ColumnDefinition Width="1.3*"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                    <TextBlock Text="When" Style="{StaticResource Th}" TextAlignment="Left"/>
-                    <TextBlock Grid.Column="1" Text="Frame" Style="{StaticResource Th}"/>
-                    <TextBlock Grid.Column="2" Text="GPU" Style="{StaticResource Th}"/>
-                    <TextBlock Grid.Column="3" Text="CPU" Style="{StaticResource Th}"/>
-                </Grid>
-                <TextBlock DockPanel.Dock="Bottom" Text="{Binding MomentText}" Style="{StaticResource Muted}" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"
-                           Visibility="{Binding MomentText.Length, Converter={StaticResource CountToVis}}"/>
-                <ListBox x:Name="List" ItemsSource="{Binding Stutters}" SelectedItem="{Binding SelectedStutter, Mode=TwoWay}" ItemContainerStyle="{StaticResource StutterItem}"
-                         Background="Transparent" BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" IsSynchronizedWithCurrentItem="False"
-                         VirtualizingPanel.IsVirtualizing="True" MinHeight="90" AutomationProperties.Name="Stutters">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <Grid Margin="0,0,10,0">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="48"/><ColumnDefinition/><ColumnDefinition Width="1.3*"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                                <TextBlock Text="{Binding When}" Style="{StaticResource Td}" TextAlignment="Left"/>
-                                <TextBlock Grid.Column="1" Text="{Binding Took}" Style="{StaticResource Td}"/>
-                                <TextBlock Grid.Column="2" Text="{Binding Gpu}" Style="{StaticResource Td}"/>
-                                <TextBlock Grid.Column="3" Text="{Binding Cpu}" Style="{StaticResource Td}"/>
-                            </Grid>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-            </DockPanel>
-        </Border>
-    </Grid>
+                        <StackPanel x:Name="BarsPanel">
+                            <TextBlock Text="During stutters" Style="{StaticResource Section}" Margin="0,0,0,10"/>
+                            <ItemsControl ItemsSource="{Binding StutterCauses}" IsTabStop="False" AutomationProperties.Name="Stutter breakdown">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,0,0,7">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="168"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="36"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Label}" Style="{StaticResource Muted}" FontSize="12.5" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
+                                            <local:Meter Grid.Column="1" Value="{Binding Share}" BrushKey="{Binding BrushKey}" Height="10" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="2" Text="{Binding Count}" Style="{StaticResource Strong}" FontSize="12.5" TextAlignment="Right" Typography.NumeralAlignment="Tabular" VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+
+                        <Border x:Name="StatsPanel" Grid.Column="2" BorderBrush="{DynamicResource Border}" BorderThickness="1,0,0,0" Padding="24,2,0,2" VerticalAlignment="Center">
+                            <UniformGrid x:Name="StatsWrap" Columns="3">
+                                <StackPanel Margin="0,0,22,0">
+                                    <TextBlock Text="{Binding LongestStutterText}" Style="{StaticResource Figure}" FontSize="22" Foreground="{DynamicResource Text}"/>
+                                    <TextBlock Text="Longest" Style="{StaticResource Subtle}" Margin="0,-1,0,0"/>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,22,0">
+                                    <TextBlock Text="{Binding TypicalStutterText}" Style="{StaticResource Figure}" FontSize="22" Foreground="{DynamicResource Text}"/>
+                                    <TextBlock Text="Typical" Style="{StaticResource Subtle}" Margin="0,-1,0,0" ToolTip="Median stutter length"/>
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding StuttersPerMinText}" Style="{StaticResource Figure}" FontSize="22" Foreground="{DynamicResource Text}"/>
+                                    <TextBlock Text="Per minute" Style="{StaticResource Subtle}" Margin="0,-1,0,0"/>
+                                </StackPanel>
+                            </UniformGrid>
+                        </Border>
+                    </Grid>
+                </Border>
+            </Grid>
+        </local:FillViewport>
+    </ScrollViewer>
 </UserControl>

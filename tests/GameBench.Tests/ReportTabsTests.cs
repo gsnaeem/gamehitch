@@ -2,14 +2,17 @@ using System.IO;
 using System.Windows.Input;
 using GameBench.App;
 using GameBench.Core;
+using GameBench.Core.Analysis;
+using GameBench.Core.Settings;
 using GameBench.Platform.Config;
 using GameBench.Platform.Recording;
+using GameBench.Platform.SettingsCapture;
 using GameBench.Platform.Sys;
 using GameBench.Platform.Telemetry;
 
 namespace GameBench.Tests;
 
-/// <summary>The report's header and tabs: choosing a stutter, zoom against trim, empty states and old recordings.</summary>
+/// <summary>The report's header and four tabs: default longest stutter, lazy strip, prev/next, zoom against trim, settings dedupe.</summary>
 public class ReportTabsTests : IDisposable
 {
     private sealed class NoStartup : IStartup { public bool Enabled => false; public void Set(bool on) { } }
@@ -66,8 +69,6 @@ public class ReportTabsTests : IDisposable
 
         Assert.True(report.Has);
         Assert.NotEqual("", report.Headline);
-        Assert.True(report.LowValue > 0 && report.LowValue <= report.AvgValue);
-        Assert.Equal(144, report.RefreshValue);
         Assert.Equal(ReportViewModel.OverviewTab, report.SelectedTab);
         Assert.False(report.IsTrimmed);
         Assert.Equal("", report.TrimMarker);
@@ -77,10 +78,31 @@ public class ReportTabsTests : IDisposable
         Assert.True(report.NoSettings);
         Assert.NotEqual("", report.SettingsNote);
         Assert.All(report.Stutters, s => Assert.Equal((PcReadings.NotRead, PcReadings.NotRead), (s.Gpu, s.Cpu)));
+        Assert.All(report.Stutters, s => { Assert.Null(s.GpuPct); Assert.Null(s.CpuPct); });
     }
 
     [Fact]
-    public async Task ChoosingAStutterShowsFiveSecondsEachSideAndItsFrames()
+    public async Task LongestStutterIsSelectedAutomaticallyAndStripLoadsLazily()
+    {
+        var report = await Open(Saved());
+        var longest = report.Stutters.OrderByDescending(s => s.Ms).ThenBy(s => s.Time).First();
+
+        // auto-selected on open, but strip NOT loaded while still on Overview
+        Assert.Same(longest, report.SelectedStutter);
+        Assert.False(report.HasStrip);
+        Assert.Equal(report.FrameChart!.SelectedStutterTime, longest.Time);
+
+        // switching to Stutters tab triggers lazy strip load
+        report.SelectedTab = ReportViewModel.StuttersTab;
+        await report.StripPending;
+
+        Assert.True(report.HasStrip);
+        Assert.Equal("", report.StripProblem);
+        Assert.Contains(report.StripFrames, ms => ms >= report.StripSlowFromMs);
+    }
+
+    [Fact]
+    public async Task ChoosingAStutterDoesNotZoomAndLoadsItsFrames()
     {
         var report = await Open(Saved());
         var row = report.Stutters[1];
@@ -89,15 +111,44 @@ public class ReportTabsTests : IDisposable
         report.ChooseStutter(row.Time);
         await report.StripPending;
 
-        Assert.Equal(ReportViewModel.SmoothnessTab, report.SelectedTab);
+        Assert.Equal(ReportViewModel.StuttersTab, report.SelectedTab);
         Assert.Same(row, report.SelectedStutter);
-        Assert.Equal(row.Time - ReportViewModel.Around, report.ViewFrom, 6);
-        Assert.Equal(row.Time + ReportViewModel.Around, report.ViewTo, 6);
+        Assert.False(report.IsZoomed);
+        Assert.Equal(row.Time, report.FrameChart!.SelectedStutterTime);
+        Assert.False(report.FrameChart.ShowDiamonds);
         Assert.True(report.HasStrip);
-        Assert.Equal("", report.StripMessage);
+        Assert.Equal("", report.StripProblem);
         Assert.Contains(report.StripFrames, ms => ms >= report.StripSlowFromMs);
-        Assert.Equal(row.Detail, report.MomentText);
         Assert.Equal(average, report.Avg);
+        // no telemetry: GPU/CPU readings are omitted from strip header
+        Assert.False(report.HasStripGpu);
+        Assert.False(report.HasStripCpu);
+    }
+
+    [Fact]
+    public async Task PreviousAndNextStepBetweenStuttersInOrder()
+    {
+        var report = await Open(Saved());
+        Assert.True(report.Stutters.Count >= 3);
+
+        report.ChooseStutter(report.Stutters[0].Time);
+        await report.StripPending;
+        Assert.False(report.CanPreviousStutter);
+        Assert.True(report.CanNextStutter);
+
+        report.NextStutter();
+        await report.StripPending;
+        Assert.Same(report.Stutters[1], report.SelectedStutter);
+        Assert.True(report.CanPreviousStutter);
+
+        report.PreviousStutter();
+        await report.StripPending;
+        Assert.Same(report.Stutters[0], report.SelectedStutter);
+
+        report.ChooseStutter(report.Stutters[^1].Time);
+        await report.StripPending;
+        Assert.True(report.CanPreviousStutter);
+        Assert.False(report.CanNextStutter);
     }
 
     [Theory]
@@ -114,7 +165,7 @@ public class ReportTabsTests : IDisposable
         await report.StripPending;
 
         Assert.False(report.HasStrip);
-        Assert.NotEqual("", report.StripMessage);
+        Assert.True(report.HasStripProblem);
     }
 
     [Fact]
@@ -140,31 +191,30 @@ public class ReportTabsTests : IDisposable
     }
 
     [Fact]
-    public async Task ZoomChangesTheChartsOnlyAndTrimChangesTheNumbers()
+    public async Task ZoomChangesChartsOnlyAndTrimFromZoomUpdatesNumbersAndUndoRestores()
     {
         var report = await Open(Saved());
         var numbers = (report.Avg, report.Low, report.StutterCount);
 
-        report.Zoom(20, 30);
+        report.Zoom(20, 45);
         Assert.True(report.IsZoomed);
-        Assert.Equal((20.0, 30.0), (report.FpsChart!.XFrom, report.FpsChart.XTo));
-        Assert.Equal((20.0, 30.0), (report.FrameChart!.XFrom, report.FrameChart.XTo));
+        Assert.Equal((20.0, 45.0), (report.FpsChart!.XFrom, report.FpsChart.XTo));
+        Assert.Equal((20.0, 45.0), (report.FrameChart!.XFrom, report.FrameChart.XTo));
         Assert.Equal(numbers, (report.Avg, report.Low, report.StutterCount));
         Assert.False(report.IsTrimmed);
-        report.ShowAll();
-        Assert.False(report.IsZoomed);
 
-        report.From = 30;
+        report.TrimToZoomCommand.Execute(null);
+        Assert.False(report.IsZoomed);
         await report.Pending;
         Assert.True(report.IsTrimmed);
-        Assert.Contains("0:30", report.TrimMarker);
+        Assert.Equal("Trimmed 0:20–0:45", report.TrimMarker);
         Assert.NotEqual(numbers.StutterCount, report.StutterCount);
-        Assert.Contains(report.LeftOut, r => r.What.StartsWith("Start"));
-        Assert.All(report.Stutters, s => Assert.True(s.Time >= 30));
+        Assert.All(report.Stutters, s => Assert.InRange(s.Time, 20, 45));
 
         report.ResetTrimCommand.Execute(null);
         await report.Pending;
         Assert.False(report.IsTrimmed);
+        Assert.Equal("", report.TrimMarker);
         Assert.Equal(numbers, (report.Avg, report.Low, report.StutterCount));
     }
 
@@ -175,8 +225,103 @@ public class ReportTabsTests : IDisposable
 
         Assert.True(report.NoStutters);
         Assert.Empty(report.Stutters);
+        Assert.Empty(report.StutterCauses);
+        Assert.Null(report.SelectedStutter);
         Assert.False(report.HasStrip);
-        Assert.StartsWith("No stutters", report.StripMessage);
+        Assert.Equal("", report.LongestStutterText);
+        Assert.Equal("", report.TypicalStutterText);
+        Assert.Equal("", report.StuttersPerMinText);
+    }
+
+    [Theory]
+    [InlineData("long CPU frame (no GPU data)", Words.GroupUnclear)]
+    [InlineData("long frame (no GPU data)", Words.GroupUnclear)]
+    [InlineData("GPU idle, long CPU frame", Words.GroupProcessor)]
+    [InlineData("GPU partly idle, long CPU frame", Words.GroupProcessor)]
+    [InlineData("long CPU frame, GPU busy", Words.GroupBothBusy)]
+    [InlineData("GPU busy for most of the frame", Words.GroupGraphics)]
+    [InlineData("CPU and GPU both mostly idle", Words.GroupUnclear)]
+    [InlineData("no single side busy", Words.GroupUnclear)]
+    public void StutterLabelsGroupSensibly(string label, string expected) =>
+        Assert.Equal(expected, Words.StutterGroup(label));
+
+    [Fact]
+    public void StutterCauseBarsSortByCountKeepUnclearLastAndOmitEmpty()
+    {
+        var spikes = new[]
+        {
+            new Spike(1, 50, 0, 0, "long frame (no GPU data)"),
+            new Spike(2, 55, 0, 0, "long frame (no GPU data)"),
+            new Spike(3, 60, 0, 0, "long frame (no GPU data)"),
+            new Spike(4, 65, 0, 0, "GPU busy for most of the frame"),
+            new Spike(5, 70, 0, 0, "GPU idle, long CPU frame"),
+            new Spike(6, 75, 0, 0, "GPU idle, long CPU frame"),
+        };
+
+        var bars = StutterInsights.Group(spikes);
+
+        Assert.Equal(3, bars.Count); // Both busy omitted because count = 0
+        Assert.Equal(new[] { Words.GroupProcessor, Words.GroupGraphics, Words.GroupUnclear }, bars.Select(b => b.Label));
+        Assert.Equal(new[] { 2, 1, 3 }, bars.Select(b => b.Count));
+        Assert.Equal(1.0, bars[^1].Share);
+        Assert.Equal(62.5, StutterInsights.Median(spikes.Select(s => s.Ms)));
+    }
+
+    [Fact]
+    public async Task ChangedSettingsAreNotRepeatedInUnchangedSections()
+    {
+        var t1 = DateTime.UtcNow.AddHours(-2);
+        var t2 = DateTime.UtcNow.AddHours(-1);
+        var before = Saved(change: m => { m.GameId = "g:1"; m.CreatedUtc = t1; });
+        var after = Saved(change: m => { m.GameId = "g:1"; m.CreatedUtc = t2; });
+
+        void WriteSettings(RecordingMeta m, string shadows, string textures)
+        {
+            var snap = new GameSettingsSnapshot
+            {
+                GameId = "g:1", Method = DiscoveryMethod.KnownGameRule, CapturedUtc = m.CreatedUtc,
+                Files = new()
+                {
+                    new SettingsFile
+                    {
+                        Label = "settings.ini", Format = SettingsFormat.KeyValues, Status = SettingsFileStatus.Read,
+                        ModifiedUtc = m.CreatedUtc,
+                        Entries = new() { new("", "ShadowQuality", shadows), new("", "TextureQuality", textures) },
+                    },
+                },
+            };
+            new CapturedSettings(m.Process, snap, snap, null, SettingsDigest.Digest(snap, null)).Write(_services.Store.Dir(m.Id));
+        }
+
+        WriteSettings(before, "High", "Ultra");
+        WriteSettings(after, "Low", "Ultra");
+
+        var report = await Open(after);
+
+        Assert.True(report.HasChanged);
+        Assert.Contains(report.Changed, c => c.Name.Contains("Shadow", StringComparison.OrdinalIgnoreCase));
+        var unchangedNames = report.UnchangedSections.SelectMany(s => s.Lines).Select(l => l.Name).ToList();
+        foreach (var changed in report.Changed)
+            Assert.DoesNotContain(changed.Name, unchangedNames, StringComparer.OrdinalIgnoreCase);
+        Assert.Contains(unchangedNames, n => n.Contains("Texture", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task OtherAppsDropdownOnlyShowsWhenAnotherAppHasAtLeastTwentyPercentFrames()
+    {
+        var smallOther = Saved(change: m => m.Processes = new()
+        {
+            new ProcessInfo { Name = "bf6.exe", Pid = 4242, Swap = "0x1", Frames = 1000, DurationSec = 60 },
+            new ProcessInfo { Name = "discord.exe", Pid = 777, Swap = "0x9", Frames = 199, DurationSec = 10 },
+        });
+        var bigOther = Saved(change: m => m.Processes = new()
+        {
+            new ProcessInfo { Name = "bf6.exe", Pid = 4242, Swap = "0x1", Frames = 1000, DurationSec = 60 },
+            new ProcessInfo { Name = "overlay.exe", Pid = 777, Swap = "0x9", Frames = 200, DurationSec = 12 },
+        });
+
+        Assert.False((await Open(smallOther)).HasOtherApps);
+        Assert.True((await Open(bigOther)).HasOtherApps);
     }
 
     private static GameRecord Known => new() { Id = "test:1", Name = "Game", Store = Store.Manual, InstallDir = @"C:\nowhere" };
@@ -199,7 +344,7 @@ public class ReportTabsTests : IDisposable
         var report = await Open(Saved(change: m =>
         {
             m.GameId = Known.Id;
-            m.Settings = new SettingsSnapshot { Labels = new() { ["Shadows"] = "High" } };     // the form older versions saved
+            m.Settings = new SettingsSnapshot { Labels = new() { ["Shadows"] = "High" } };
         }));
 
         Assert.True(report.HasSettings);
@@ -235,16 +380,16 @@ public class ReportTabsTests : IDisposable
     }
 
     [Theory]
-    [InlineData(0, Key.Left, false, false, true, 4)]
-    [InlineData(4, Key.Right, false, false, true, 0)]
+    [InlineData(0, Key.Left, false, false, true, 3)]
+    [InlineData(3, Key.Right, false, false, true, 0)]
     [InlineData(2, Key.Home, false, false, true, 0)]
-    [InlineData(2, Key.End, false, false, true, 4)]
-    [InlineData(4, Key.Tab, true, false, false, 0)]
-    [InlineData(0, Key.Tab, true, true, false, 4)]
-    [InlineData(2, Key.Left, false, false, false, null)]     // inside a tab the arrows belong to the chart or list
+    [InlineData(2, Key.End, false, false, true, 3)]
+    [InlineData(3, Key.Tab, true, false, false, 0)]
+    [InlineData(0, Key.Tab, true, true, false, 3)]
+    [InlineData(2, Key.Left, false, false, false, null)]
     [InlineData(2, Key.Tab, false, false, true, null)]
-    public void KeysMoveBetweenTabs(int from, Key key, bool control, bool shift, bool onHeader, int? expected) =>
-        Assert.Equal(expected, TabKeys.Next(from, 5, key, control, shift, onHeader));
+    public void KeysMoveBetweenFourTabs(int from, Key key, bool control, bool shift, bool onHeader, int? expected) =>
+        Assert.Equal(expected, TabKeys.Next(from, 4, key, control, shift, onHeader));
 
     [Fact]
     public void ThePaceRulerScaleLeavesRoomForTheScreensRate()

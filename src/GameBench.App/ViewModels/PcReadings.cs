@@ -13,52 +13,48 @@ public sealed record PcReading(string Name, string Value, string Highest, string
 /// <param name="Share">How full the bar is, 0 to 1; null when there is nothing to draw.</param>
 public sealed record PcMeter(string Name, string Value, double? Share, string Tip);
 
-/// <summary>One small chart of the Hardware tab.</summary>
-/// <param name="Summary">Averages over the measured part, written beside the title.</param>
-public sealed record HardwareCard(string Title, string Summary, ChartData Chart)
+/// <summary>One aligned chart row on the Hardware tab sharing a single time axis.</summary>
+public sealed record HardwareRow(string Title, string Average, string Detail, ChartData Chart, bool IsFirst, bool IsLast, string Tip)
 {
-    /// <summary>The words beside each line's key, on the chart that has two lines; empty elsewhere.</summary>
-    public string GraphicsKey { get; init; } = "";
-    public string ProcessorKey { get; init; } = "";
-    public string Description => $"{Title} over time. {string.Join(", ", new[] { GraphicsKey, ProcessorKey, Summary }.Where(x => x.Length > 0))}.";
+    public string Description => $"{Title}. Average {Average}" + (Detail.Length > 0 ? $", {Detail}" : "") + ".";
 }
 
 /// <summary>Turns the hardware readings of a recording into what the screens show. A reading that wasn't taken is left out or
 /// called "Not read", never shown as 0.</summary>
 public static class PcReadings
 {
-    public const string GraphicsUse = "Graphics card use", ProcessorUse = "Processor use", VideoMemory = "Video memory", Ram = "Memory";
+    public const string GraphicsUse = "Graphics card use", ProcessorUse = "Processor use", BusiestCoreName = "Busiest core";
+    public const string Temperature = "Temperature", Power = "Power", ClockSpeed = "Clock speed", VideoMemory = "Video memory", Ram = "Memory";
     public const string NotRead = "Not read";
 
     /// <summary>Over the same part of the recording as the FPS, worked out the same way as for summary.json.</summary>
     public static TelemetrySummary? Summarize(Analysed d) => TelemetrySummary.From(d.Telemetry, d.Analysis.Covers, d.Capture.Name);
 
-    /// <summary>All four, always, in the same order.</summary>
+    /// <summary>Four core meters, with Busiest core directly under Processor use when it was read.</summary>
     public static IReadOnlyList<PcMeter> Meters(TelemetrySummary? t)
     {
-        PcMeter Use(string name, Stat? s, string tip) => s is null ? new(name, NotRead, null, tip) : new(name, Percent(s.Avg), s.Avg / 100, $"Highest {Percent(s.Max)}. {tip}");
+        PcMeter Use(string name, Stat? s, string tip) => s is null ? new(name, NotRead, null, tip) : new(name, Percent(s.Avg), s.Avg / 100, $"Peak {Percent(s.Max)}. {tip}");
         PcMeter Held(string name, Stat? s, double scale, double? total)
         {
-            const string tip = "Used by everything on the PC, not only the game.";
+            const string tip = "Used by everything on the PC.";
             if (s is null) return new(name, NotRead, null, tip);
             double used = s.Avg / scale, all = (total ?? 0) / scale;
-            return new(name, Memory(used, total / scale), all > 0 ? used / all : null, $"Highest {Gb(s.Max / scale)} GB. {tip}");
+            return new(name, Memory(used, total / scale), all > 0 ? used / all : null, $"Peak {Gb(s.Max / scale)} GB. {tip}");
         }
-        return new[]
+        var list = new List<PcMeter>
         {
-            Use(GraphicsUse, t?.GpuUtilPct, "As Windows or the graphics driver reports it."),
+            Use(GraphicsUse, t?.GpuUtilPct, "Driver reported."),
             Use(ProcessorUse, t?.CpuPct, "All cores together."),
-            Held(VideoMemory, t?.VramUsedMb, 1024, t?.VramTotalMb),
-            Held(Ram, t?.RamUsedGb, 1, t?.RamTotalGb),
         };
+        if (t?.BusiestCorePct is { } core)
+            list.Add(Use(BusiestCoreName, core, "Single busiest core. Can limit FPS even when total use looks low."));
+        list.Add(Held(VideoMemory, t?.VramUsedMb, 1024, t?.VramTotalMb));
+        list.Add(Held(Ram, t?.RamUsedGb, 1, t?.RamTotalGb));
+        return list;
     }
 
     public static string Footnote(TelemetrySummary? t) =>
-        "Averages (system-wide memory). Processor use is across all cores; one busy core can still limit FPS." +
-        (t?.BusiestCorePct is { } core ? $" Busiest core: {Percent(core.Avg)}." : "");
-
-    public static string BusiestCore(TelemetrySummary? t) =>
-        t?.BusiestCorePct is { } core ? Percent(core.Avg) : "";
+        "Averages (system-wide memory). Processor use is across all cores; one busy core can still limit FPS.";
 
     public static IReadOnlyList<PcReading> Readings(TelemetrySummary? t)
     {
@@ -87,77 +83,117 @@ public static class PcReadings
     public static ChartData? UseChart(IReadOnlyList<TelemetrySample> samples, ChartData fps)
     {
         var series = new List<ChartSeries>();
-        Add(series, samples, fps, GraphicsUse, s => s.GpuUtilPct, "Gpu", false);
-        Add(series, samples, fps, ProcessorUse, s => s.CpuPct, "Cpu", true);
+        Add(series, samples, fps, GraphicsUse, s => s.GpuUtilPct, "Gpu", false, 1.8);
+        Add(series, samples, fps, ProcessorUse, s => s.CpuPct, "Cpu", true, 1.8);
         return series.Count == 0 ? null : Axis(fps, series, 0, 100, "%", "%");
     }
 
-    /// <summary>The Hardware tab: a chart for each thing that was read, and no others.</summary>
-    public static IReadOnlyList<HardwareCard> Cards(IReadOnlyList<TelemetrySample> samples, TelemetrySummary? t, ChartData axis)
+    /// <summary>The Hardware tab: up to seven aligned rows sharing one time axis, only including what was read.</summary>
+    public static IReadOnlyList<HardwareRow> Rows(IReadOnlyList<TelemetrySample> samples, TelemetrySummary? t, ChartData axis)
     {
-        var cards = new List<HardwareCard>();
-        const string outside = "Not read in the measured part";
-        if (UseChart(samples, axis) is { } use)
-        {
-            string Key(string series, string name, Stat? stat) =>
-                use.Series.All(s => s.Name != series) ? "" : stat is null ? $"{name}, not read in the measured part" : $"{name} {Percent(stat.Avg)}";
-            cards.Add(new("Use", "", use) { GraphicsKey = Key(GraphicsUse, "Graphics card", t?.GpuUtilPct), ProcessorKey = Key(ProcessorUse, "Processor", t?.CpuPct) });
-        }
-        void Card(string title, Func<TelemetrySample, double?> get, string brush, string? summary, double min, double max, string axisSuffix, string suffix, string format = "0")
+        var list = new List<(string Title, string Average, string Detail, ChartData Chart, string Tip)>();
+        const string noMeasured = "Not read";
+
+        void AddRow(string title, Func<TelemetrySample, double?> get, string brush, string avg, string detail, string tip,
+                    double min, double max, string axisSuffix, string suffix, string format = "0")
         {
             var series = new List<ChartSeries>();
-            Add(series, samples, axis, title, get, brush, false);
-            if (series.Count > 0) cards.Add(new(title, summary ?? outside, Axis(axis, series, min, max, axisSuffix, suffix, format)));
+            Add(series, samples, axis, title, get, brush, false, 1.5);
+            if (series.Count == 0) return;
+            list.Add((title, avg, detail, Axis(axis, series, min, max, axisSuffix, suffix, format), tip));
         }
-        double Top(Func<TelemetrySample, double?> get, double step) => Math.Max(step, Math.Ceiling((samples.Max(get) ?? 0) * 1.1 / step) * step);
 
+        double Top(Func<TelemetrySample, double?> get, double step) =>
+            Math.Max(step, Math.Ceiling((samples.Max(get) ?? 0) * 1.1 / step) * step);
+
+        // 1. Graphics card use
+        AddRow(GraphicsUse, s => s.GpuUtilPct, "Gpu",
+               t?.GpuUtilPct is { } gpu ? Percent(gpu.Avg) : noMeasured,
+               t?.GpuUtilPct is { } gpu2 ? $"peak {Percent(gpu2.Max)}" : "",
+               "Graphics card busy percentage.", 0, 100, "%", "%");
+
+        // 2. Processor use
+        AddRow(ProcessorUse, s => s.CpuPct, "Cpu",
+               t?.CpuPct is { } cpu ? Percent(cpu.Avg) : noMeasured,
+               t?.CpuPct is { } cpu2 ? $"peak {Percent(cpu2.Max)}" : "",
+               "Processor use across all cores.", 0, 100, "%", "%");
+
+        // 3. Temperature
         var temps = samples.Select(s => s.GpuTempC).OfType<double>().ToList();
         if (temps.Count > 0)
-            Card("Graphics card temperature", s => s.GpuTempC, "Gpu",
-                 t?.GpuTempC is { } temp ? $"Average {Words.Num(temp.Avg)} °C, highest {Words.Num(temp.Max)} °C" : null,
-                 Math.Max(0, Math.Floor((temps.Min() - 10) / 10) * 10), Math.Ceiling((temps.Max() + 10) / 10) * 10, "°", " °C");
-        Card("Graphics card clock speed", s => s.GpuCoreMhz, "Gpu",
-             t?.GpuCoreMhz is { } mhz ? $"Average {mhz.Avg.ToString("N0", CultureInfo.InvariantCulture)} MHz" : null,
-             0, Top(s => s.GpuCoreMhz, 600), "", " MHz");
-        double? limit = samples.Max(s => s.GpuPowerLimitW);
-        Card("Graphics card power", s => s.GpuPowerW, "Gpu",
-             t?.GpuPowerW is { } watts ? $"Average {Words.Num(watts.Avg)} W" + (t.GpuPowerLimitW is double l ? $" of {Words.Num(l)} W limit" : "") : null,
-             0, limit is double cap and > 0 ? Math.Max(cap, samples.Max(s => s.GpuPowerW) ?? 0) : Top(s => s.GpuPowerW, 50), " W", " W");
-        void MemoryCard(string title, Func<TelemetrySample, double?> get, Stat? stat, double scale, double? total, double? installed)
         {
-            string? summary = stat is null ? null : $"{Memory(stat.Avg / scale, total / scale)}, highest {Gb(stat.Max / scale)} GB";
-            double max = installed is double i and > 0 ? i : Top(get, 4);
-            Card(title, get, "Text2", summary, 0, max, " GB", " GB", "0.0");
+            double tMin = Math.Max(0, Math.Floor((temps.Min() - 10) / 10) * 10);
+            double tMax = Math.Max(tMin + 20, Math.Ceiling((temps.Max() + 10) / 10) * 10);
+            AddRow(Temperature, s => s.GpuTempC, "Gpu",
+                   t?.GpuTempC is { } temp ? $"{Words.Num(temp.Avg)} °C" : noMeasured,
+                   t?.GpuTempC is { } temp2 ? $"peak {Words.Num(temp2.Max)} °C" : "",
+                   "Graphics card temperature.", tMin, tMax, "°", " °C");
         }
-        MemoryCard(VideoMemory, s => s.VramUsedMb / 1024, t?.VramUsedMb, 1024, t?.VramTotalMb, samples.Max(s => s.VramTotalMb) / 1024);
-        MemoryCard(Ram, s => s.RamUsedMb / 1024, t?.RamUsedGb, 1, t?.RamTotalGb, samples.Max(s => s.RamTotalMb) / 1024);
-        return cards;
+
+        // 4. Power
+        double? limit = samples.Max(s => s.GpuPowerLimitW);
+        double powerMax = limit is double cap and > 0 ? Math.Max(cap, samples.Max(s => s.GpuPowerW) ?? 0) : Top(s => s.GpuPowerW, 50);
+        string powerDetail = t?.GpuPowerW is { } pw
+            ? (t.GpuPowerLimitW is double pl ? $"of {Words.Num(pl)} W" : $"peak {Words.Num(pw.Max)} W")
+            : "";
+        string powerTip = t?.GpuPowerW is { } pwTip ? $"Graphics card power. Peak {Words.Num(pwTip.Max)} W." : "Graphics card power.";
+        AddRow(Power, s => s.GpuPowerW, "Gpu",
+               t?.GpuPowerW is { } p ? $"{Words.Num(p.Avg)} W" : noMeasured,
+               powerDetail, powerTip, 0, powerMax, " W", " W");
+
+        // 5. Clock speed
+        AddRow(ClockSpeed, s => s.GpuCoreMhz, "Gpu",
+               t?.GpuCoreMhz is { } mhz ? $"{mhz.Avg.ToString("N0", CultureInfo.InvariantCulture)} MHz" : noMeasured,
+               t?.GpuCoreMhz is { } mhz2 ? $"peak {mhz2.Max.ToString("N0", CultureInfo.InvariantCulture)} MHz" : "",
+               "Graphics card clock speed.", 0, Top(s => s.GpuCoreMhz, 600), "", " MHz");
+
+        // 6. Video memory
+        double? vramInstalled = samples.Max(s => s.VramTotalMb) / 1024;
+        string vramAvg = t?.VramUsedMb is { } vr ? $"{Gb(vr.Avg / 1024)} GB" : noMeasured;
+        string vramDetail = t?.VramUsedMb is { } vr2
+            ? (t.VramTotalMb is double vt and > 0 ? $"of {Words.Num(vt / 1024, "0.#")} GB" : $"peak {Gb(vr2.Max / 1024)} GB")
+            : "";
+        string vramTip = t?.VramUsedMb is { } vrTip ? $"System-wide video memory. Peak {Gb(vrTip.Max / 1024)} GB." : "System-wide video memory.";
+        AddRow(VideoMemory, s => s.VramUsedMb / 1024, "Text2",
+               vramAvg, vramDetail, vramTip, 0, vramInstalled is double vi and > 0 ? vi : Top(s => s.VramUsedMb / 1024, 4), " GB", " GB", "0.0");
+
+        // 7. Memory
+        double? ramInstalled = samples.Max(s => s.RamTotalMb) / 1024;
+        string ramAvg = t?.RamUsedGb is { } rm ? $"{Gb(rm.Avg)} GB" : noMeasured;
+        string ramDetail = t?.RamUsedGb is { } rm2
+            ? (t.RamTotalGb is double rt and > 0 ? $"of {Words.Num(rt, "0.#")} GB" : $"peak {Gb(rm2.Max)} GB")
+            : "";
+        string ramTip = t?.RamUsedGb is { } rmTip ? $"System-wide memory. Peak {Gb(rmTip.Max)} GB." : "System-wide memory.";
+        AddRow(Ram, s => s.RamUsedMb / 1024, "Text2",
+               ramAvg, ramDetail, ramTip, 0, ramInstalled is double ri and > 0 ? ri : Top(s => s.RamUsedMb / 1024, 4), " GB", " GB", "0.0");
+
+        return list.Select((r, i) => new HardwareRow(r.Title, r.Average, r.Detail, r.Chart, i == 0, i == list.Count - 1, r.Tip)).ToList();
     }
 
-    /// <summary>One sentence naming what this recording has no readings of; empty when it has everything.</summary>
+    /// <summary>Short note naming what wasn't read when a recording has telemetry samples; empty when all read or none at all.</summary>
     public static string Unread(IReadOnlyList<TelemetrySample> samples)
     {
+        if (samples.Count == 0) return "";
         var missing = new List<string>();
         void Check(string name, Func<TelemetrySample, double?> get) { if (!samples.Any(s => get(s) is not null)) missing.Add(name); }
         Check("graphics card use", s => s.GpuUtilPct);
         Check("processor use", s => s.CpuPct);
-        Check("graphics card temperature", s => s.GpuTempC);
-        Check("graphics card clock speed", s => s.GpuCoreMhz);
-        Check("graphics card power", s => s.GpuPowerW);
+        Check("temperature", s => s.GpuTempC);
+        Check("power", s => s.GpuPowerW);
+        Check("clock speed", s => s.GpuCoreMhz);
         Check("video memory", s => s.VramUsedMb);
         Check("memory", s => s.RamUsedMb);
         if (missing.Count == 0) return "";
-        var list = missing.Count == 1 ? missing[0] : string.Join(", ", missing.Take(missing.Count - 1)) + " and " + missing[^1];
-        return $"Not read in this recording: {list}.";
+        return $"Not read: {string.Join(", ", missing)}";
     }
 
     private static ChartData Axis(ChartData like, IReadOnlyList<ChartSeries> series, double min, double max, string axisSuffix, string suffix, string format = "0") =>
-        new() { XFrom = like.XFrom, XTo = like.XTo, YMin = min, YMax = max, Shades = like.Shades, Series = series, AxisSuffix = axisSuffix, ValueSuffix = suffix, ValueFormat = format };
+        new() { XFrom = like.XFrom, XTo = like.XTo, YMin = min, YMax = max, Shades = like.Shades, Series = series, AxisSuffix = axisSuffix, ValueSuffix = suffix, ValueFormat = format, ShowDiamonds = false };
 
-    private static void Add(List<ChartSeries> series, IReadOnlyList<TelemetrySample> samples, ChartData axis, string name, Func<TelemetrySample, double?> get, string brush, bool dashed)
+    private static void Add(List<ChartSeries> series, IReadOnlyList<TelemetrySample> samples, ChartData axis, string name, Func<TelemetrySample, double?> get, string brush, bool dashed, double thickness)
     {
         var points = Line(samples, get, axis);
-        if (points.Any(p => !double.IsNaN(p.Y))) series.Add(new ChartSeries(name, points, brush, 1.8, dashed));
+        if (points.Any(p => !double.IsNaN(p.Y))) series.Add(new ChartSeries(name, points, brush, thickness, dashed));
     }
 
     /// <summary>At most 600 points, each the average of its slice of time, so two hours draw as fast as two minutes.
