@@ -8,7 +8,21 @@ namespace GameBench.Core.Summary;
 
 /// <summary>Hardware and display facts the caller knows; leave anything it doesn't as null.</summary>
 public sealed record SystemSummary(string? Gpu = null, string? Driver = null, long? VramMb = null, string? Cpu = null,
-                                   double? RamGb = null, string? Resolution = null, int? Hz = null);
+                                   double? RamGb = null, string? Resolution = null, int? Hz = null)
+{
+    public int? MaxHz { get; init; }
+    public string? Windows { get; init; }
+    public string? PowerPlan { get; init; }
+    public bool? GameMode { get; init; }
+    public bool? GpuScheduling { get; init; }
+    public string? AppVersion { get; init; }
+    public string? PresentMon { get; init; }
+}
+
+/// <summary>Where the in-game settings came from.</summary>
+/// <param name="ModifiedUtc">When the game last wrote the file: settings changed since then are not in it.</param>
+/// <param name="LevelNamesVerified">False when the names of keys or levels have not been checked against the game.</param>
+public sealed record SettingsSourceSummary(string File, string? ModifiedUtc, bool LevelNamesVerified);
 
 /// <summary>What the caller supplies besides the analysis itself.</summary>
 public sealed record SummaryContext
@@ -17,10 +31,17 @@ public sealed record SummaryContext
     public required DateTime StartedUtc { get; init; }
     public string? Game { get; init; }
     public required string Process { get; init; }
+    /// <summary>The user's own description of the run.</summary>
+    public string? Notes { get; init; }
     public SystemSummary System { get; init; } = new();
     public IReadOnlyDictionary<string, string>? Settings { get; init; }
     /// <summary>True when frame generation was seen or declared, false when known to be off, null when unknown.</summary>
     public bool? FrameGen { get; init; }
+    public SettingsSourceSummary? SettingsSource { get; init; }
+    /// <summary>The frame limit switched on in the game's settings; null when off or unknown.</summary>
+    public double? FrameLimitFps { get; init; }
+    /// <summary>Readings taken while recording (telemetry.csv); null or empty when there are none.</summary>
+    public IReadOnlyList<TelemetrySample>? Telemetry { get; init; }
 }
 
 public sealed record RangeSummary(double From, double To);
@@ -30,7 +51,9 @@ public sealed record FrameMsSummary(double Median, double P99, double Max);
 public sealed record SharesSummary(double Gpu, double Cpu, double Capped, double Unclear);
 public sealed record LimiterSummary(string Verdict, string Confidence, double? GpuBusyPct, double? GpuWaitPct, double CpuBusyPct, SharesSummary Shares);
 public sealed record ModeSummary(string Mode, double Pct);
-public sealed record CapSummary(bool Detected, double? Fps, double? PotentialFps);
+/// <param name="SettingFps">The frame limit enabled in the game's settings.</param>
+/// <param name="Setting">How it compares with what was measured: "matches" a detected cap, "exceeded" (so it was not active) or "not seen".</param>
+public sealed record CapSummary(bool Detected, double? Fps, double? PotentialFps, double? SettingFps = null, string? Setting = null);
 public sealed record PresentationSummary(IReadOnlyList<ModeSummary> Modes, bool Vsync, CapSummary Cap, bool? FrameGen);
 public sealed record HitchSummary(double T, double Ms, double CpuMs, double GpuMs, string Label);
 public sealed record HitchesSummary(int Count, double PerMin, double MsLost, IReadOnlyList<HitchSummary> Top10);
@@ -46,6 +69,7 @@ public sealed record RecordingSummary
     public required string StartedUtc { get; init; }
     public string? Game { get; init; }
     public required string Process { get; init; }
+    public string? Notes { get; init; }
     public double DurationSec { get; init; }
     public required RangeSummary AnalysedRange { get; init; }
     public required IReadOnlyList<ExcludedSummary> Excluded { get; init; }
@@ -56,7 +80,8 @@ public sealed record RecordingSummary
     public required LimiterSummary Limiter { get; init; }
     public required PresentationSummary Presentation { get; init; }
     public required HitchesSummary Hitches { get; init; }
-    public object? Telemetry { get; init; }
+    public SettingsSourceSummary? SettingsSource { get; init; }
+    public TelemetrySummary? Telemetry { get; init; }
     public required IReadOnlyList<string> Missing { get; init; }
 
     private static readonly JsonSerializerOptions Json = new()
@@ -78,30 +103,60 @@ public sealed record RecordingSummary
         if (sys.Cpu is null) missing.Add("CPU name");
         if (sys.RamGb is null) missing.Add("RAM size");
         if (sys.Resolution is null) missing.Add("resolution");
-        if (sys.Hz is null) missing.Add("refresh rate");
+        if (sys.Hz is null) missing.Add("current refresh rate");
+        if (sys.Windows is null) missing.Add("Windows build");
+        if (sys.PowerPlan is null) missing.Add("power plan");
+        if (sys.GameMode is null) missing.Add("Game Mode");
+        if (sys.GpuScheduling is null) missing.Add("GPU scheduling");
         if (c.Settings is null) missing.Add("in-game settings");
         if (c.FrameGen is null) missing.Add("whether frame generation was on");
-        missing.Add("temperatures, clocks, power, VRAM use and per-core CPU load");
-        missing.Add("what was running in the background and the cause of hitches");
+        var telemetry = c.Telemetry is null ? null
+            : TelemetrySummary.From(c.Telemetry, t => t >= a.FromSec && t <= a.ToSec && !a.Excluded.Contains(t), c.Process);
+        if (telemetry is null) missing.Add("temperatures, clocks, power, VRAM use, CPU load and background programs");
+        else
+        {
+            var gaps = new List<string>();
+            if (telemetry.GpuTempC is null) gaps.Add("GPU temperature");
+            if (telemetry.GpuCoreMhz is null) gaps.Add("GPU clocks");
+            if (telemetry.GpuPowerW is null) gaps.Add("GPU power");
+            if (telemetry.GpuThrottlePct is null) gaps.Add("GPU throttle reasons");
+            if (telemetry.VramUsedMb is null) gaps.Add("VRAM use");
+            if (telemetry.CpuPct is null) gaps.Add("CPU load");
+            gaps.Add("CPU temperature");
+            missing.AddRange(gaps);
+        }
+        missing.Add("the cause of hitches");
+
+        // the measured rate beats the file: a limit the game ran past was not in force
+        double? limit = c.FrameLimitFps is > 0 ? c.FrameLimitFps : null;
+        string? setting = null;
+        if (limit is double lim)
+            setting = s.AvgFps > lim * 1.03 ? "exceeded" : capped && l.CapFps is double cf && Math.Abs(cf - lim) / lim < 0.03 ? "matches" : "not seen";
+        var confidence = setting == "matches" ? Confidence.High : l.Confidence;
 
         var result = new RecordingSummary
         {
             Id = Clip(c.Id)!,
             StartedUtc = DateTime.SpecifyKind(c.StartedUtc, DateTimeKind.Utc).ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture),
             Game = Clip(c.Game), Process = Clip(c.Process)!,
+            Notes = string.IsNullOrWhiteSpace(c.Notes) ? null : Clip(c.Notes.ReplaceLineEndings(" ").Trim()),
             DurationSec = R(a.TotalSec),
             AnalysedRange = new(R(a.FromSec), R(a.ToSec)),
             Excluded = a.Excluded.Ranges.Select(x => new ExcludedSummary(R(x.From), R(x.To), x.Reason)).ToList(),
-            System = sys with { Gpu = Clip(sys.Gpu), Driver = Clip(sys.Driver), Cpu = Clip(sys.Cpu), Resolution = Clip(sys.Resolution) },
+            System = sys with { Gpu = Clip(sys.Gpu), Driver = Clip(sys.Driver), Cpu = Clip(sys.Cpu), Resolution = Clip(sys.Resolution), Windows = Clip(sys.Windows),
+                PowerPlan = Clip(sys.PowerPlan), AppVersion = Clip(sys.AppVersion), PresentMon = Clip(sys.PresentMon) },
             Settings = c.Settings is null ? null : new SortedDictionary<string, string>(
                 c.Settings.ToDictionary(k => Clip(k.Key)!, k => Clip(k.Value) ?? ""), StringComparer.Ordinal),
             Fps = new(R(s.AvgFps), R(s.P1Fps), R(s.P01Fps), FpsMethod),
             FrameMs = new(R(a.MedianMs), R(s.P99Ms), R(a.Frames.Max(f => f.FrameMs))),
-            Limiter = new(l.Verdict.ToString().ToLowerInvariant(), l.Confidence.ToString().ToLowerInvariant(),
+            SettingsSource = c.SettingsSource is null ? null : c.SettingsSource with { File = Clip(c.SettingsSource.File)! },
+            Telemetry = telemetry,
+            Limiter = new(l.Verdict.ToString().ToLowerInvariant(), confidence.ToString().ToLowerInvariant(),
                 Pct(l.GpuBusy), Pct(l.GpuWait), R(l.CpuBusy * 100),
                 new(R(l.Shares.Gpu * 100), R(l.Shares.Cpu * 100), R(l.Shares.Capped * 100), R(l.Shares.Unclear * 100))),
             Presentation = new(a.PresentModes.Take(5).Select(m => new ModeSummary(Clip(m.Mode)!, R(m.Share * 100))).ToList(),
-                l.VSync, new(capped, capped && l.CapFps is double f ? R(f) : null, capped && s.HasGpuBusy ? R(s.PotentialAvgFps) : null), c.FrameGen),
+                l.VSync, new(capped, capped && l.CapFps is double f ? R(f) : null, capped && s.HasGpuBusy ? R(s.PotentialAvgFps) : null,
+                    limit is double fl ? R(fl) : null, setting), c.FrameGen),
             Hitches = new(a.Hitches.Count, R(a.Hitches.PerMin), R(a.Hitches.MsLost),
                 a.Hitches.All.OrderByDescending(h => h.Ms).ThenBy(h => h.T).Take(10)
                     .Select(h => new HitchSummary(R(h.T), R(h.Ms), R(h.CpuMs), R(h.GpuMs), h.Cause)).ToList()),
@@ -123,6 +178,10 @@ public sealed record RecordingSummary
             {
                 Note("some settings (left out to keep the file small)");
                 s = s with { Settings = new SortedDictionary<string, string>(set.Take(set.Count * 3 / 4).ToDictionary(k => k.Key, k => k.Value), StringComparer.Ordinal) };
+            }
+            else if (s.Telemetry is { Background.Count: > 1 } tel)
+            {
+                s = s with { Telemetry = tel with { Background = tel.Background.Take(tel.Background.Count - 1).ToList() } };
             }
             else if (s.Excluded.Count > 3)
             {

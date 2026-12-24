@@ -304,7 +304,12 @@ internal sealed class FakeHost : ICaptureHost
 public class RecorderTests : IDisposable
 {
     private readonly string _dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "gb-rec-" + Guid.NewGuid().ToString("N"))).FullName;
-    public void Dispose() { try { Directory.Delete(_dir, true); } catch { } }
+    private readonly List<string> _saved = new();
+    public void Dispose()
+    {
+        foreach (var id in _saved) { try { new RecordingStore().Delete(id); } catch { } }
+        try { Directory.Delete(_dir, true); } catch { }
+    }
 
     private static GameBench.Platform.Sys.HardwareInfo Hw() =>
         new(new GameBench.Platform.Sys.GpuInfo("Test GPU", "NVIDIA", 12L << 30, ""), "Test CPU", 32, new GameBench.Platform.Sys.DisplayInfo(2560, 1440, 165, 165, "x"));
@@ -315,9 +320,6 @@ public class RecorderTests : IDisposable
         var store = new RecordingStore();
         return new Recorder(_ => Task.FromResult<ICaptureHost>(host), () => lib ?? Array.Empty<GameRecord>(), Hw, store, snaps is null ? null : () => snaps);
     }
-
-    private static readonly List<string> Cleanup = new();
-    ~RecorderTests() { foreach (var id in Cleanup) { try { new RecordingStore().Delete(id); } catch { } } }
 
     [Fact]
     public async Task OneHotkeyStartsAndTheNextStopsAndSavesTheRecording()
@@ -342,7 +344,7 @@ public class RecorderTests : IDisposable
 
         var meta = await rec.StopAsync();                                  // hotkey press #2
         Assert.True(host.Stopped);
-        Assert.NotNull(meta); Cleanup.Add(meta!.Id);
+        Assert.NotNull(meta); _saved.Add(meta!.Id);
         Assert.Same(meta, saved);
         Assert.Equal(RecorderState.Ready, rec.State);
         Assert.Equal("Battlefield 6", meta.GameName);
@@ -373,7 +375,7 @@ public class RecorderTests : IDisposable
         var live = await seen.Task.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal("bf6.exe", live.Process);
         Assert.True(live.Frames > 1000);
-        var meta = await rec.StopAsync(); if (meta is not null) Cleanup.Add(meta.Id);
+        var meta = await rec.StopAsync(); if (meta is not null) _saved.Add(meta.Id);
     }
 
     [Fact]
@@ -438,7 +440,7 @@ public class RecorderTests : IDisposable
             await rec.StartAsync(new AppSettings());
             Assert.Equal(RecorderState.Recording, rec.State);
             var meta = await rec.StopAsync();
-            Assert.NotNull(meta); Cleanup.Add(meta!.Id);
+            Assert.NotNull(meta); _saved.Add(meta!.Id);
             Assert.Equal("bf6.exe", meta.Process);
             Assert.InRange(meta.DurationSec, 14, 16);
             Assert.Equal(RecorderState.Ready, rec.State);
