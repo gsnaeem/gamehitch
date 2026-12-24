@@ -10,7 +10,7 @@ namespace GameBench.App;
 /// <summary>The icon next to the clock, through the Windows shell API directly (no extra package).</summary>
 public sealed class TrayIcon : IDisposable
 {
-    private const int CallbackMessage = 0x8000 + 1, WM_LBUTTONUP = 0x0202, WM_RBUTTONUP = 0x0205, WM_CONTEXTMENU = 0x007B, NIN_KEYSELECT = 0x0401;
+    private const int CallbackMessage = 0x8000 + 1, WM_LBUTTONUP = 0x0202, WM_CONTEXTMENU = 0x007B, NIN_KEYSELECT = 0x0401;
     private const int NIM_ADD = 0, NIM_MODIFY = 1, NIM_DELETE = 2, NIM_SETVERSION = 4, NIF_MESSAGE = 1, NIF_ICON = 2, NIF_TIP = 4, NIF_SHOWTIP = 0x80;
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
@@ -71,15 +71,26 @@ public sealed class TrayIcon : IDisposable
 
     private void Send(int message) { var data = Data(); Shell_NotifyIcon(message, ref data); }
 
+    public enum Click { None, Open, Menu }
+
+    /// <summary>What an icon message asks for. With version 4 icons one right click sends WM_RBUTTONUP and then WM_CONTEXTMENU:
+    /// only the second may open the menu, or the menu opens twice and closes itself at once.</summary>
+    public static Click ClickFor(int message) => message switch
+    {
+        WM_LBUTTONUP or NIN_KEYSELECT => Click.Open,
+        WM_CONTEXTMENU => Click.Menu,
+        _ => Click.None,
+    };
+
     private IntPtr Handle(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         if (msg == _taskbarCreated) { Send(NIM_ADD); var d = Data(); d.uVersion = 4; Shell_NotifyIcon(NIM_SETVERSION, ref d); return IntPtr.Zero; }
         if (msg != CallbackMessage) return IntPtr.Zero;
         handled = true;
-        switch ((int)lParam & 0xFFFF)
+        switch (ClickFor((int)((long)lParam & 0xFFFF)))
         {
-            case WM_LBUTTONUP or NIN_KEYSELECT: _open(); break;
-            case WM_RBUTTONUP or WM_CONTEXTMENU:
+            case Click.Open: _open(); break;
+            case Click.Menu:
                 var menu = _menu();
                 menu.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
                 Native.SetForegroundWindow(_window.Handle);        // or the menu would not close on a click elsewhere
