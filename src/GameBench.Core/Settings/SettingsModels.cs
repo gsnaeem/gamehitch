@@ -25,8 +25,12 @@ public sealed class SettingsFile
     public bool Truncated { get; set; }
 }
 
+/// <summary>Which layer located the settings files.</summary>
+public enum DiscoveryMethod { None, UserChoice, KnownGameRule, EngineRule, Catalogue }
+
 public sealed class GameSettingsSnapshot
 {
+    public DiscoveryMethod Method { get; set; }
     public int Version { get; set; } = 1;
     public string GameId { get; set; } = "";
     public DateTime CapturedUtc { get; set; }
