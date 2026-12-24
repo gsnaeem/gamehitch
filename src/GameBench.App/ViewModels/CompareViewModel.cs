@@ -52,6 +52,9 @@ public sealed class CompareViewModel : Observable
     public string Headline { get; private set; } = "";
     public IReadOnlyList<DeltaCell> Deltas { get; private set; } = Array.Empty<DeltaCell>();
     public ChartData? Chart { get; private set; }
+    /// <summary>How busy the PC was in each; only what both recordings have.</summary>
+    public IReadOnlyList<SettingRow> PcUse { get; private set; } = Array.Empty<SettingRow>();
+    public bool HasPcUse => PcUse.Count > 0;
     // ---- what the player changed ------------------------------------------------------------------------------------
     private IReadOnlyList<ChangeRow> _changes = Array.Empty<ChangeRow>();
     private bool _showAll;
@@ -186,6 +189,10 @@ public sealed class CompareViewModel : Observable
             new DeltaCell(Words.LimitName(b.Limiter.Verdict),
                           a.Limiter.Verdict == b.Limiter.Verdict ? "Held back by the same thing in both" : $"Held back before by: {Words.LimitName(a.Limiter.Verdict).ToLowerInvariant()}", "Text"),
         };
+
+        var after = PcReadings.Readings(PcReadings.Summarize(_b));
+        PcUse = PcReadings.Readings(PcReadings.Summarize(_a))
+            .SelectMany(x => after.Where(y => y.Name == x.Name).Select(y => new SettingRow(x.Name, x.Value, y.Value))).ToList();
 
         BuildSettings();
         BuildChart();

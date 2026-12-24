@@ -10,24 +10,31 @@ using GameBench.Platform.Telemetry;
 namespace GameBench.App;
 
 /// <summary>One recording, analysed over the range and app the user chose.</summary>
-public sealed record Analysed(RecordingMeta Meta, ProcessCapture Capture, RecordingAnalysis Analysis, double RefreshHz);
+public sealed record Analysed(RecordingMeta Meta, ProcessCapture Capture, RecordingAnalysis Analysis, double RefreshHz)
+{
+    /// <summary>Hardware readings taken while recording; empty when there are none.</summary>
+    public IReadOnlyList<TelemetrySample> Telemetry { get; init; } = Array.Empty<TelemetrySample>();
+}
 
 /// <summary>Reads captures and analyses them off the UI thread. Keeps the last two captures in memory.</summary>
 public sealed class Analyser
 {
     private readonly AppServices _s;
     private readonly object _gate = new();
-    private readonly List<(string Id, Lazy<Task<CaptureSet>> Set)> _cache = new();
+    private readonly List<(string Id, Lazy<Task<Loaded>> Set)> _cache = new();
 
     public Analyser(AppServices s) => _s = s;
 
-    private Task<CaptureSet> Load(string id, bool keep)
+    private sealed record Loaded(CaptureSet Set, IReadOnlyList<TelemetrySample> Telemetry);
+
+    private Task<Loaded> Load(string id, bool keep)
     {
         lock (_gate)
         {
             var hit = _cache.FirstOrDefault(c => c.Id == id);
             if (hit.Set is not null && !hit.Set.Value.IsFaulted) return hit.Set.Value;
-            var load = new Lazy<Task<CaptureSet>>(() => Task.Run(() => PresentMonCsv.ReadAll(_s.Store.CsvPath(id))));
+            var load = new Lazy<Task<Loaded>>(() => Task.Run(() => new Loaded(PresentMonCsv.ReadAll(_s.Store.CsvPath(id)),
+                RecordingFiles.ReadTelemetry(Path.Combine(_s.Store.Root, id), _s.Log) ?? Array.Empty<TelemetrySample>())));
             if (keep)
             {
                 _cache.RemoveAll(c => c.Id == id);
@@ -49,14 +56,14 @@ public sealed class Analyser
     /// <param name="keep">Keep the frames in memory (the recording the user is looking at).</param>
     public async Task<Analysed> Run(RecordingMeta m, bool keep = true)
     {
-        var set = await Load(m.Id, keep);
+        var (set, telemetry) = await Load(m.Id, keep);
         double hz = Refresh(m), from = m.RangeFrom, to = m.RangeTo > 0 ? m.RangeTo : double.PositiveInfinity;
         var goal = _s.Settings.Goal;
         return await Task.Run(() =>
         {
             if (set.Processes.Count == 0) throw new InvalidOperationException("The recording has no frames.");
             var capture = Pick(set, m);
-            return new Analysed(m, capture, RecordingAnalyzer.Analyze(capture.Frames, set.PresentModes, hz, goal, from, to), hz);
+            return new Analysed(m, capture, RecordingAnalyzer.Analyze(capture.Frames, set.PresentModes, hz, goal, from, to), hz) { Telemetry = telemetry };
         });
     }
 }
