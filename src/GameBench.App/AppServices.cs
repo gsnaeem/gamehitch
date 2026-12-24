@@ -70,6 +70,14 @@ public sealed class AppServices
         GamesChanged?.Invoke();
     }
 
+    /// <summary>Saves recordings left unfinished by a crash (once the library is scanned, to name the game). Returns how many.</summary>
+    public async Task<int> RecoverRecordingsAsync(Task scan)
+    {
+        try { await scan; } catch { /* recover without game names */ }
+        try { return await Task.Run(() => RecordingRecovery.Run(Store, Games, () => Hardware, Log)); }
+        catch (Exception ex) { Log("Recovering unfinished recordings failed: " + ex.Message); return 0; }
+    }
+
     private LibraryWatcher StartWatcher()
     {
         var w = new LibraryWatcher(_scanner.Providers);
@@ -79,8 +87,9 @@ public sealed class AppServices
 
     public async Task ShutdownAsync()
     {
-        _watcher?.Dispose();
-        Hotkey.Dispose();
+        // one failing part must not stop the recording from being saved
+        try { _watcher?.Dispose(); Hotkey.Dispose(); }
+        catch (Exception ex) { Log("Shutdown: " + ex.Message); }
         await Recorder.DisposeAsync();
     }
 }
