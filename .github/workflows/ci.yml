@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Read-only token: this workflow builds and tests only; it does not publish or push anything.
+permissions:
+  contents: read
+
+# A newer push or PR update cancels the run it supersedes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      # global.json pins the SDK (10.0.404, rollForward latestFeature).
+      - name: Set up .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore GameBench.slnx
+
+      - name: Build (Release)
+        run: dotnet build GameBench.slnx --configuration Release --no-restore
+
+      - name: Test
+        run: dotnet test tests/GameBench.Tests/GameBench.Tests.csproj --configuration Release --no-build
