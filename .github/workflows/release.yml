@@ -5,6 +5,9 @@ name: Release
 on:
   push:
     tags: ['v*']
+  # Changes to packaging are built and smoke-tested before they are merged.
+  pull_request:
+    paths: ['build/**', '.github/workflows/release.yml', 'Directory.Build.props']
   workflow_dispatch:
 
 # Read-only by default. Only the release job, which runs only for a tag, can write to the repository.

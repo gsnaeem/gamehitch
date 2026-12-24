@@ -13,6 +13,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# It ends by deleting %LOCALAPPDATA%\GameBench, which on a real PC holds the user's recordings.
+if ($env:GITHUB_ACTIONS -ne 'true') { throw 'This test installs, uninstalls and deletes GameBench data. It runs only on a GitHub Actions runner.' }
 $SetupExe = (Resolve-Path -LiteralPath $SetupExe).Path
 $work = Join-Path ([IO.Path]::GetTempPath()) ('gb-smoke-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Force $work | Out-Null
