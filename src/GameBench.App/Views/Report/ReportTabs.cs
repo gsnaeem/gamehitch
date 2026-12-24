@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 
 namespace GameBench.App;
 
@@ -28,7 +27,8 @@ public partial class OverviewTab : UserControl
         Grid.SetRow(PcPanel, narrow ? 1 : 0);
         Grid.SetColumn(PcPanel, narrow ? 0 : 1);
         Grid.SetColumnSpan(PcPanel, narrow ? 2 : 1);
-        Grid.SetRow(TryPanel, narrow ? 2 : 1);
+        Grid.SetRow(LoadingNote, narrow ? 2 : 1);
+        Grid.SetRow(TryPanel, narrow ? 3 : 2);
         PcPanel.Margin = new Thickness(narrow ? 0 : 20, narrow ? 8 : 0, 0, 0);
         PcPanel.Padding = narrow ? new Thickness(0) : new Thickness(16, 12, 16, 12);
         if (narrow) { PcPanel.Background = null; PcPanel.BorderThickness = new Thickness(0); }
@@ -41,7 +41,7 @@ public partial class OverviewTab : UserControl
         static FrameworkElementFactory Factory()
         {
             var grid = new FrameworkElementFactory(typeof(System.Windows.Controls.Primitives.UniformGrid));
-            grid.SetValue(System.Windows.Controls.Primitives.UniformGrid.ColumnsProperty, 4);
+            grid.SetValue(System.Windows.Controls.Primitives.UniformGrid.RowsProperty, 1);
             return grid;
         }
     }
@@ -55,62 +55,49 @@ public partial class SmoothnessTab : UserControl
     {
         InitializeComponent();
         SizeChanged += (_, e) => Arrange(e.NewSize.Width);
-        // clicking the row already chosen, or Enter on it, goes back to that moment after zooming elsewhere
-        List.PreviewMouseLeftButtonUp += (_, e) => { if (e.OriginalSource is DependencyObject o && ItemsControl.ContainerFromElement(List, o) is ListBoxItem item) Choose(item); };
-        List.KeyDown += (_, e) => { if (e.Key == Key.Enter && e.OriginalSource is ListBoxItem item) { Choose(item); e.Handled = true; } };
-        DataContextChanged += (_, _) => Follow();
-        // showing the chosen row must not scroll a narrow window past the chart and the strip
-        Side.RequestBringIntoView += (_, e) => { if (!List.IsKeyboardFocusWithin) e.Handled = true; };
     }
 
     public void ScrollToTop() => Scroll.ScrollToTop();
 
-    private ReportViewModel? _followed;
-
-    /// <summary>A stutter chosen elsewhere (a diamond on Overview) is scrolled into view in the list.</summary>
-    private void Follow()
-    {
-        if (_followed is not null) _followed.PropertyChanged -= Changed;
-        _followed = DataContext as ReportViewModel;
-        if (_followed is not null) _followed.PropertyChanged += Changed;
-        void Changed(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-        {
-            if (e.PropertyName == nameof(ReportViewModel.SelectedStutter) && _followed?.SelectedStutter is { } row) List.ScrollIntoView(row);
-        }
-    }
-
-    protected override void OnVisualParentChanged(DependencyObject oldParent)
-    {
-        base.OnVisualParentChanged(oldParent);
-        if (List?.SelectedItem is { } row) Dispatcher.BeginInvoke(() => List.ScrollIntoView(row));
-    }
-
-    private void Choose(ListBoxItem item)
-    {
-        if (DataContext is ReportViewModel report && item.DataContext is StutterRow row) report.ChooseStutter(row.Time);
-    }
-
-    /// <summary>In a narrow window the list goes under the strip, and how long frames took goes last.</summary>
     private void Arrange(double width)
     {
         bool narrow = width < 760;
-        SideColumn.Width = new GridLength(narrow ? 0 : width >= 1400 ? 420 : 344);
-        Fill.MaxFill = narrow ? double.PositiveInfinity : 800;
+        Fill.MaxFill = narrow ? double.PositiveInfinity : 780;
         if (narrow == _narrow) return;
         _narrow = narrow;
-        var root = (Grid)Content;
-        if (narrow) { root.Children.Remove(Side); Main.Children.Add(Side); }
-        else { Main.Children.Remove(Side); root.Children.Add(Side); }
-        Grid.SetColumn(Side, narrow ? 0 : 1);
-        Grid.SetRow(Side, narrow ? 2 : 0);
-        Side.Margin = new Thickness(narrow ? 0 : 20, narrow ? 4 : 0, narrow ? 0 : 0, narrow ? 0 : 14);
-        Side.MaxHeight = narrow ? 270 : double.PositiveInfinity;
+        if (narrow)
+        {
+            StatsSpacer.Width = new GridLength(0);
+            StatsCol.Width = new GridLength(0);
+            Grid.SetRow(StatsPanel, 1);
+            Grid.SetColumn(StatsPanel, 0);
+            Grid.SetColumnSpan(StatsPanel, 3);
+            StatsPanel.BorderThickness = new Thickness(0, 1, 0, 0);
+            StatsPanel.Padding = new Thickness(0, 12, 0, 0);
+            StatsPanel.Margin = new Thickness(0, 10, 0, 0);
+        }
+        else
+        {
+            StatsSpacer.Width = new GridLength(28);
+            StatsCol.Width = GridLength.Auto;
+            Grid.SetRow(StatsPanel, 0);
+            Grid.SetColumn(StatsPanel, 2);
+            Grid.SetColumnSpan(StatsPanel, 1);
+            StatsPanel.BorderThickness = new Thickness(1, 0, 0, 0);
+            StatsPanel.Padding = new Thickness(24, 2, 0, 2);
+            StatsPanel.Margin = new Thickness(0);
+        }
     }
 }
 
 public partial class HardwareTab : UserControl
 {
-    public HardwareTab() => InitializeComponent();
+    public HardwareTab()
+    {
+        InitializeComponent();
+        SizeChanged += (_, e) => Fill.MaxFill = e.NewSize.Width < 760 ? double.PositiveInfinity : 880;
+    }
+
     public void ScrollToTop() => Scroll.ScrollToTop();
 }
 
@@ -119,14 +106,8 @@ public partial class GameSettingsTab : UserControl
     public GameSettingsTab()
     {
         InitializeComponent();
-        SizeChanged += (_, e) => SideColumn.Width = new GridLength(e.NewSize.Width < 760 ? 230 : e.NewSize.Width >= 1400 ? 420 : 320);
+        SizeChanged += (_, e) => SideColumn.Width = new GridLength(e.NewSize.Width < 760 ? 220 : e.NewSize.Width >= 1400 ? 340 : 280);
     }
 
     public void ScrollToTop() { Scroll.ScrollToTop(); SideScroll.ScrollToTop(); }
-}
-
-public partial class NotesTab : UserControl
-{
-    public NotesTab() => InitializeComponent();
-    public void ScrollToTop() => Scroll.ScrollToTop();
 }
