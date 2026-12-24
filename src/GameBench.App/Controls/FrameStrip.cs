@@ -15,12 +15,20 @@ public sealed class FrameStrip : ThemedVisual
         new FrameworkPropertyMetadata(double.PositiveInfinity, FrameworkPropertyMetadataOptions.AffectsRender));
     public static readonly DependencyProperty ShowAxisProperty = DependencyProperty.Register(nameof(ShowAxis), typeof(bool), typeof(FrameStrip),
         new FrameworkPropertyMetadata(true, FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsRender));
+    public static readonly DependencyProperty DurationMsProperty = DependencyProperty.Register(nameof(DurationMs), typeof(double), typeof(FrameStrip),
+        new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsRender));
+    public static readonly DependencyProperty BlockBrushKeyProperty = DependencyProperty.Register(nameof(BlockBrushKey), typeof(string), typeof(FrameStrip),
+        new FrameworkPropertyMetadata("Text2", FrameworkPropertyMetadataOptions.AffectsRender));
 
     /// <summary>Frame times in milliseconds, in order.</summary>
     public IReadOnlyList<double>? Frames { get => (IReadOnlyList<double>?)GetValue(FramesProperty); set => SetValue(FramesProperty, value); }
     /// <summary>Frames at least this long are drawn and named as stutters.</summary>
     public double SlowFromMs { get => (double)GetValue(SlowFromMsProperty); set => SetValue(SlowFromMsProperty, value); }
     public bool ShowAxis { get => (bool)GetValue(ShowAxisProperty); set => SetValue(ShowAxisProperty, value); }
+    /// <summary>Fixed time span in milliseconds for the full width (0 fits the frames).</summary>
+    public double DurationMs { get => (double)GetValue(DurationMsProperty); set => SetValue(DurationMsProperty, value); }
+    /// <summary>Brush key for normal frames.</summary>
+    public string BlockBrushKey { get => (string)GetValue(BlockBrushKeyProperty); set => SetValue(BlockBrushKeyProperty, value); }
 
     private const double LabelHeight = 18, BlockHeight = 34, AxisHeight = 18;
 
@@ -32,7 +40,8 @@ public sealed class FrameStrip : ThemedVisual
         {
             if (Frames is not { Count: > 0 } f) return "No frames to show";
             var slow = f.Where(ms => ms >= SlowFromMs).ToList();
-            return $"{f.Count} frames over {Words.Num(f.Sum() / 1000, "0.00")} seconds" +
+            double spanSec = (DurationMs > 0 ? Math.Min(f.Sum(), DurationMs) : f.Sum()) / 1000;
+            return $"{f.Count} frames over {Words.Num(spanSec, "0.00")} seconds" +
                    (slow.Count > 0 ? $", with a stutter of {Words.Num(slow.Max())} milliseconds" : ", with no stutter");
         }
     }
@@ -40,19 +49,22 @@ public sealed class FrameStrip : ThemedVisual
     protected override void OnRender(DrawingContext dc)
     {
         if (Frames is not { Count: > 0 } frames || ActualWidth < 40) return;
-        double total = frames.Sum();
+        double total = DurationMs > 0 ? DurationMs : frames.Sum();
         if (total <= 0) return;
         double x = 0, worst = 0, worstAt = 0;
-        var block = B("Text2"); var slow = B("Warn");
+        var block = B(BlockBrushKey); var slow = B("Warn");
+        dc.PushClip(new RectangleGeometry(new Rect(0, LabelHeight, ActualWidth, BlockHeight)));
         foreach (var ms in frames)
         {
+            if (x > ActualWidth) break;
             double w = ms / total * ActualWidth, gap = Math.Min(2, w * 0.25);
             bool stutter = ms >= SlowFromMs;
             var area = new Rect(x, LabelHeight + (stutter ? 0 : 4), Math.Max(0.5, w - gap), BlockHeight - (stutter ? 0 : 8));
             dc.DrawRoundedRectangle(stutter ? slow : block, null, area, Math.Min(2, area.Width / 3), Math.Min(2, area.Width / 3));
-            if (stutter && ms > worst) { worst = ms; worstAt = x + area.Width / 2; }
+            if (stutter && ms > worst) { worst = ms; worstAt = Math.Min(x + area.Width / 2, ActualWidth); }
             x += w;
         }
+        dc.Pop();
         if (worst > 0)
         {
             var label = Text($"{Words.Num(worst)} ms stutter", "Warn", FontWeights.SemiBold, 12);
@@ -66,7 +78,8 @@ public sealed class FrameStrip : ThemedVisual
         {
             var t = Text(s == 0 ? "0" : s.ToString("0.##", CultureInfo.InvariantCulture) + " s", "Text3", FontWeights.Normal, 11);
             double at = s / seconds * ActualWidth;
-            dc.DrawText(t, new Point(Math.Clamp(at - (s == 0 ? 0 : t.Width / 2), 0, Math.Max(0, ActualWidth - t.Width)), y));
+            double left = s == 0 ? 0 : Math.Abs(s - seconds) < 1e-6 ? ActualWidth - t.Width : Math.Clamp(at - t.Width / 2, 0, Math.Max(0, ActualWidth - t.Width));
+            dc.DrawText(t, new Point(left, y));
         }
     }
 
