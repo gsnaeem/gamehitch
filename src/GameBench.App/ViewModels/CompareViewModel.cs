@@ -148,7 +148,6 @@ public sealed class CompareViewModel : Observable
     public bool HasPcUse => PcUse.Count > 0;
     /// <summary>PC averages present in both recordings, plus stutter counts.</summary>
     public IReadOnlyList<CompareStatRow> PcAndStutters { get; private set; } = Array.Empty<CompareStatRow>();
-    public bool HasPcNote { get; private set; }
 
     // ---- what the player changed ------------------------------------------------------------------------------------
     private IReadOnlyList<ChangeRow> _changes = Array.Empty<ChangeRow>();
@@ -163,6 +162,7 @@ public sealed class CompareViewModel : Observable
     public bool HasMore => !_showAll && _changes.Count > CollapsedCount;
     public string ShowAllText => $"Show all {_changes.Count}";
     public bool HasAsWritten => _changes.Any(c => c.AsWritten);
+    public string? AsWrittenNote => HasAsWritten ? Words.AsWrittenNote : null;
     public IReadOnlyList<SettingRow> SystemChanges { get; private set; } = Array.Empty<SettingRow>();
     public bool HasSystemChanges => SystemChanges.Count > 0;
     public IReadOnlyList<string> Notices { get; private set; } = Array.Empty<string>();
@@ -246,16 +246,16 @@ public sealed class CompareViewModel : Observable
             list.Add($"Different lengths ({Words.Duration(durA)} vs {Words.Duration(durB)})");
 
         bool capA = a.Limiter.Verdict == LimiterKind.Cap, capB = b.Limiter.Verdict == LimiterKind.Cap;
-        static string Cap(LimiterResult l) => l.CapFps is double fps and > 0 ? $"{Words.Num(fps)} FPS" : "capped";
+        static string Cap(LimiterResult l) => l.CapFps is double fps and > 0 ? $" ({Words.Num(fps)} FPS)" : "";
         if (capA && capB)
-            list.Add($"Capped ({Cap(a.Limiter)} & {Cap(b.Limiter)})");
+            list.Add($"Both capped{Cap(a.Limiter)}{(Cap(a.Limiter) == Cap(b.Limiter) ? "" : Cap(b.Limiter))}");
         else if (capA)
-            list.Add($"Before capped ({Cap(a.Limiter)})");
+            list.Add($"Before capped{Cap(a.Limiter)}");
         else if (capB)
-            list.Add($"After capped ({Cap(b.Limiter)})");
+            list.Add($"After capped{Cap(b.Limiter)}");
 
         if (sameGame && _changes.Count > 1)
-            list.Add($"{_changes.Count} settings changed");
+            list.Add($"{_changes.Count} settings changed at once");
         Cautions = list;
     }
 
@@ -378,7 +378,6 @@ public sealed class CompareViewModel : Observable
             .SelectMany(x => afterReadings.Where(y => y.Name == x.Name).Select(y => new SettingRow(x.Name, x.Value, y.Value)))
             .ToList();
         var rows = PcUse.Select(r => new CompareStatRow(r.Name, r.A, r.B)).ToList();
-        HasPcNote = PcUse.Any(r => r.Name is PcReadings.Ram or PcReadings.VideoMemory);
 
         double durA = a.ToSec - a.FromSec, durB = b.ToSec - b.FromSec;
         bool similarLength = Math.Max(durA, durB) <= Math.Max(1, Math.Min(durA, durB)) * 1.15;

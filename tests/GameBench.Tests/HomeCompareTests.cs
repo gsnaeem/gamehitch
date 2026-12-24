@@ -96,8 +96,8 @@ public class HomeCompareTests : IDisposable
         var shell = new ShellViewModel(Services(), new NoNotice(), new FactsCache(_cache));
         Assert.True(shell.Home.HasHotkeyError);
         Assert.Equal("Choose a new hotkey in Settings", shell.Home.Instruction);
-        Assert.Equal("--", shell.Home.LiveFps);
-        Assert.Equal("--", shell.Home.LiveLowest);
+        Assert.Equal("–", shell.Home.LiveFps);
+        Assert.Equal("–", shell.Home.LiveLowest);
     }
 
     [Fact]
@@ -170,7 +170,7 @@ public class HomeCompareTests : IDisposable
 
         Assert.Contains(shell.Compare.Cautions, c => c.Contains("Different games"));
         Assert.Contains(shell.Compare.Cautions, c => c.Contains("Different lengths"));
-        Assert.Contains(shell.Compare.Cautions, c => c.Contains("Capped"));
+        Assert.Contains(shell.Compare.Cautions, c => c.Contains("capped"));
         Assert.Contains(shell.Compare.PcAndStutters, r => r.Name == "Stutters per minute");
 
         // Same game with several settings changed at once.
@@ -182,7 +182,7 @@ public class HomeCompareTests : IDisposable
         shell.Compare.Open(g2.Id);
         await shell.Compare.Pending;
 
-        Assert.Contains(shell.Compare.Cautions, c => c.Contains("2 settings changed"));
+        Assert.Contains(shell.Compare.Cautions, c => c.Contains("2 settings changed at once"));
         Assert.DoesNotContain("caused", shell.Compare.Headline, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("because", shell.Compare.Headline, StringComparison.OrdinalIgnoreCase);
     }

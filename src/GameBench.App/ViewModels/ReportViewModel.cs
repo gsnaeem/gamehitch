@@ -445,6 +445,7 @@ public sealed class ReportViewModel : Observable
     public bool HasSettings => SettingSections.Count > 0;
     public bool NoSettings => Has && !HasSettings;
     public bool HasAsWritten => SettingSections.Any(s => s.Lines.Any(l => l.AsWritten));
+    public string? AsWrittenNote => HasAsWritten ? Words.AsWrittenNote : null;
     /// <summary>Where they came from, or the one sentence saying none were found.</summary>
     public string SettingsNote { get; private set; } = "";
     /// <summary>The game "Find my settings" would look for; null when GameBench doesn't know the game.</summary>

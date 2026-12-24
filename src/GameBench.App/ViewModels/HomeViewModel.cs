@@ -309,7 +309,7 @@ public sealed class HomeViewModel : Observable
         // back to "not ready" without us asking: the helper died
         if (state == RecorderState.NotArmed && _previous is RecorderState.Ready or RecorderState.Recording or RecorderState.Saving or RecorderState.Testing) _helperStopped = true;
         if (state is RecorderState.Ready) { _helperStopped = false; if (_s.Recorder.AlwaysOn) _antiCheat = false; }
-        if (_persistentNotice && !_starting && state is not (RecorderState.Starting or RecorderState.Recording or RecorderState.Saving))
+        if (_persistentNotice && !_starting && state is not (RecorderState.Starting or RecorderState.Recording))
         {
             _persistentNotice = false;
             _notice.Close();
@@ -342,8 +342,8 @@ public sealed class HomeViewModel : Observable
     public LiveStats? Live { get; private set; }
     private double _elapsed;
     public string Elapsed => _elapsed >= 3600 ? Words.Clock(_elapsed) : $"{(int)_elapsed / 60:00}:{(int)_elapsed % 60:00}";
-    public string LiveFps => Live is null ? "--" : Words.Num(Live.Fps);
-    public string LiveLowest => LiveFpsHistory.Count == 0 ? "--" : Words.Num(LiveFpsHistory.Min());
+    public string LiveFps => Live is null ? "–" : Words.Num(Live.Fps);
+    public string LiveLowest => LiveFpsHistory.Count == 0 ? "–" : Words.Num(LiveFpsHistory.Min());
     public string RecordingTitle => Live is { } l && _s.Games.FirstOrDefault(g => g.ExeNames.Contains(l.Process, StringComparer.OrdinalIgnoreCase)) is { } game
         ? $"Recording {game.Name}" : Live is null ? "Waiting for frames" : "Recording";
     private bool _noFrames;
