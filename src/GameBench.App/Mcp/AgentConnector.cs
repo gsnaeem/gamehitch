@@ -70,7 +70,8 @@ public sealed class RealProcessRunner : IProcessRunner
             try
             {
                 await process.WaitForExitAsync(cts.Token);
-                await Task.WhenAll(drainOut, drainErr).WaitAsync(TimeSpan.FromSeconds(1));
+                // a program the command left running may hold the pipes open; the command itself has finished
+                try { await Task.WhenAll(drainOut, drainErr).WaitAsync(TimeSpan.FromSeconds(1)); } catch (TimeoutException) { }
                 return new ProcessOutcome(process.ExitCode, false);
             }
             catch (OperationCanceledException)
