@@ -240,7 +240,7 @@ public class ReportTabsTests : IDisposable
     [InlineData("GPU partly idle, long CPU frame", Words.GroupProcessor)]
     [InlineData("long CPU frame, GPU busy", Words.GroupBothBusy)]
     [InlineData("GPU busy for most of the frame", Words.GroupGraphics)]
-    [InlineData("CPU and GPU both mostly idle", Words.GroupUnclear)]
+    [InlineData("CPU and GPU both mostly idle", Words.GroupNeither)]
     [InlineData("no single side busy", Words.GroupUnclear)]
     public void StutterLabelsGroupSensibly(string label, string expected) =>
         Assert.Equal(expected, Words.StutterGroup(label));

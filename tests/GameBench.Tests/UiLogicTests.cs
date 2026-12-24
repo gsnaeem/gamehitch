@@ -125,9 +125,9 @@ public class ChartLogicTests
     [Fact]
     public void EmptySlicesDoNotThrow()
     {
-        var (typical, worst, max) = ReportViewModel.Buckets(Array.Empty<Core.FrameRow>(), 0, 100, 50);
+        var (average, max) = ReportViewModel.Buckets(Array.Empty<Core.FrameRow>(), 0, 100, 50);
         Assert.Equal(0, max);
-        Assert.All(typical.Concat(worst), p => Assert.True(double.IsNaN(p.Y)));
+        Assert.All(average, p => Assert.True(double.IsNaN(p.Y)));
     }
 }
 
