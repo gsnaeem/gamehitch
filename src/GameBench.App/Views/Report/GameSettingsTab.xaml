@@ -21,7 +21,7 @@
         </StackPanel>
 
         <!-- Single merged settings card: Changed first, then remaining unchanged groups -->
-        <Border Style="{StaticResource Card}" Visibility="{Binding HasSettings, Converter={StaticResource BoolToVis}}">
+        <Border Style="{StaticResource Card}" VerticalAlignment="Top" Visibility="{Binding HasSettings, Converter={StaticResource BoolToVis}}">
             <DockPanel>
                 <TextBlock DockPanel.Dock="Top" Text="Settings" Style="{StaticResource Section}"
                            ToolTip="{Binding SettingsTooltip}"/>

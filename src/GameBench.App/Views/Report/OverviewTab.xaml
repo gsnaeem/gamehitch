@@ -36,7 +36,7 @@
     </UserControl.Resources>
 
     <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-        <local:FillViewport x:Name="Fill" VerticalAlignment="Top" Viewport="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" MaxFill="680">
+        <local:FillViewport x:Name="Fill" VerticalAlignment="Top" Viewport="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" MaxFill="940">
             <Grid x:Name="ContentGrid" Margin="0,10,0,14">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition x:Name="SideColumn" Width="264"/></Grid.ColumnDefinitions>
                 <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
@@ -74,7 +74,7 @@
                             <TextBlock Text="Left out" Style="{StaticResource Legend}"/>
                         </StackPanel>
                     </WrapPanel>
-                    <local:TimeChart MinHeight="130" MaxHeight="520" Data="{Binding FpsChart}" ZoomCommand="{Binding ZoomCommand}" StutterCommand="{Binding ChooseStutterCommand}"
+                    <local:TimeChart MinHeight="130" MaxHeight="760" Data="{Binding FpsChart}" ZoomCommand="{Binding ZoomCommand}" StutterCommand="{Binding ChooseStutterCommand}"
                                      ToolTip="Drag to zoom or trim"
                                      AutomationProperties.Name="{Binding ChartSummary}"
                                      AutomationProperties.HelpText="Left and Right read values. Drag, or Shift with Left or Right then Enter, to zoom. Plus and minus zoom, 0 shows all. Page Up and Page Down move between stutters, Enter opens one."/>

@@ -16,7 +16,7 @@
     </UserControl.Resources>
 
     <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-        <local:FillViewport x:Name="Fill" VerticalAlignment="Top" Viewport="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" MaxFill="780">
+        <local:FillViewport x:Name="Fill" VerticalAlignment="Top" Viewport="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" MaxFill="940">
             <Grid x:Name="Main" Margin="0,10,0,14">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="*"/>
@@ -42,9 +42,7 @@
                     </DockPanel>
                     <WrapPanel DockPanel.Dock="Top" Margin="0,4,0,4" ToolTip="Lower is better; a spike is a stutter.">
                         <Rectangle Width="14" Height="2.5" Fill="{DynamicResource Accent}" VerticalAlignment="Center"/>
-                        <TextBlock Text="Typical" Style="{StaticResource Legend}"/>
-                        <Rectangle Width="14" Height="1.5" Fill="{DynamicResource Warn}" VerticalAlignment="Center"/>
-                        <TextBlock Text="Slowest" Style="{StaticResource Legend}"/>
+                        <TextBlock Text="Average" Style="{StaticResource Legend}"/>
                         <StackPanel Orientation="Horizontal" Visibility="{Binding HasStutters, Converter={StaticResource BoolToVis}}">
                             <Ellipse Width="8" Height="8" Fill="{DynamicResource Warn}" VerticalAlignment="Center"/>
                             <TextBlock Text="Stutter" Style="{StaticResource Legend}"/>
@@ -55,7 +53,7 @@
                             <TextBlock Text="Selected" Style="{StaticResource Legend}"/>
                         </StackPanel>
                     </WrapPanel>
-                    <local:TimeChart MinHeight="130" MaxHeight="380" Data="{Binding FrameChart}" ZoomCommand="{Binding ZoomCommand}" StutterCommand="{Binding ChooseStutterCommand}"
+                    <local:TimeChart MinHeight="130" MaxHeight="600" Data="{Binding FrameChart}" ZoomCommand="{Binding ZoomCommand}" StutterCommand="{Binding ChooseStutterCommand}"
                                      AutomationProperties.Name="{Binding FrameChartSummary}"
                                      AutomationProperties.HelpText="Click near a stutter spike to inspect it. Drag, or Shift with Left or Right then Enter, to zoom. 0 shows all."/>
                 </DockPanel>

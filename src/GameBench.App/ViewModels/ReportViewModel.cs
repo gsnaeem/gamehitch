@@ -61,6 +61,7 @@ public static class StutterInsights
         Words.GroupProcessor => "Cpu",
         Words.GroupGraphics => "Gpu",
         Words.GroupBothBusy => "Warn",
+        Words.GroupNeither => "Text2",
         _ => "Other",
     };
 }
@@ -382,7 +383,7 @@ public sealed class ReportViewModel : Observable
     public bool HasStripGpu => StripGpu.Length > 0;
     public string StripCpu => _stutter?.CpuPct is double c ? $"{Words.Num(c)}%" : "";
     public bool HasStripCpu => StripCpu.Length > 0;
-    public string StripPosition => SelectedStutterIndex >= 0 ? $"Stutter {SelectedStutterIndex + 1} of {Stutters.Count}" : "";
+    public string StripPosition => SelectedStutterIndex >= 0 ? $"{SelectedStutterIndex + 1} of {Stutters.Count}" : "";
 
     public Task StripPending { get; private set; } = Task.CompletedTask;
     private int _stripVersion;
@@ -492,43 +493,43 @@ public sealed class ReportViewModel : Observable
     {
         var a = d.Analysis;
         double from = _range.From, to = _range.To;
-        var (typical, worst, max) = Buckets(a.Frames, from, to, 600);
+        var (average, max) = Buckets(a.Frames, from, to, 600);
         double p999 = a.Percentiles.FirstOrDefault(p => p.WorstPercent == 0.1).Fps is double fps and > 0 ? 1000 / fps : max;
         return new ChartData
         {
             XFrom = from, XTo = to, YMax = Math.Ceiling(Math.Max(20, Math.Min(Math.Max(max, 1), Math.Max(p999 * 2.5, 120))) / 10) * 10,
-            Series = new[] { new ChartSeries("Slowest", worst, "Warn", 1.2), new ChartSeries("Typical", typical, "Accent", 2) },
+            Series = new[] { new ChartSeries("Average", average, "Accent", 2) },
             Shades = Shades(d), Stutters = a.Hitches.All.Select(s => (s.T, s.Ms)).ToList(),
             ShowDiamonds = false, SelectedStutterTime = _stutter?.Time,
             ValueFormat = "0.0", ValueSuffix = " ms", AxisSuffix = " ms",
         };
     }
 
-    /// <summary>Frame times reduced to one typical and one slowest value per time slice; empty slices break the line.</summary>
-    public static (List<Point> Typical, List<Point> Worst, double Max) Buckets(IReadOnlyList<FrameRow> frames, double from, double to, int count)
+    /// <summary>Frame times averaged per time slice (empty slices break the line), and the longest of them.</summary>
+    public static (List<Point> Average, double Max) Buckets(IReadOnlyList<FrameRow> frames, double from, double to, int count)
     {
-        var sum = new double[count]; var max = new double[count]; var n = new int[count];
+        var sum = new double[count]; var n = new int[count];
         double width = Math.Max(1e-6, (to - from) / count), top = 0;
         foreach (var f in frames)
         {
             if (f.TimeSec < from || f.TimeSec > to) continue;
             int i = Math.Min(count - 1, (int)((f.TimeSec - from) / width));
-            sum[i] += f.FrameMs; n[i]++; max[i] = Math.Max(max[i], f.FrameMs); top = Math.Max(top, f.FrameMs);
+            sum[i] += f.FrameMs; n[i]++; top = Math.Max(top, f.FrameMs);
         }
-        var typical = new List<Point>(count); var worst = new List<Point>(count);
+        var average = new List<Point>(count);
         int emptyRun = 0;
         for (int i = 0; i < count; i++)
         {
             double t = from + (i + 0.5) * width;
             if (n[i] == 0)
             {
-                if (++emptyRun * width > 1) { typical.Add(new Point(t, double.NaN)); worst.Add(new Point(t, double.NaN)); }
+                if (++emptyRun * width > 1) average.Add(new Point(t, double.NaN));
                 continue;
             }
             emptyRun = 0;
-            typical.Add(new Point(t, sum[i] / n[i])); worst.Add(new Point(t, max[i]));
+            average.Add(new Point(t, sum[i] / n[i]));
         }
-        return (typical, worst, top);
+        return (average, top);
     }
 
     // ---- game settings at the time ------------------------------------------------------------------------------
@@ -556,7 +557,7 @@ public sealed class ReportViewModel : Observable
     public bool HasChanged => Changed.Count > 0;
     /// <summary>When the recording compared with was made.</summary>
     public string ChangedWhen { get; private set; } = "";
-    public string ChangedHeading => ChangedWhen.Length > 0 ? $"Changed since {ChangedWhen}" : "Changed";
+    public string ChangedHeading => ChangedWhen.Length > 0 ? $"Changed since {ChangedWhen.Replace("Today", "today").Replace("Yesterday", "yesterday")}" : "Changed";
     /// <summary>Said instead of a list: there is nothing before this one, or nothing looks different.</summary>
     public string ChangedNote { get; private set; } = "";
     public Task ChangesPending { get; private set; } = Task.CompletedTask;

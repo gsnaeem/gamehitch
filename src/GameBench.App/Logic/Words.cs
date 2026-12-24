@@ -169,7 +169,7 @@ public static class Words
         _ => "Neither side stood out",
     };
 
-    public const string GroupProcessor = "Waiting on processor", GroupGraphics = "Waiting on graphics card", GroupBothBusy = "Both busy", GroupUnclear = "Unclear";
+    public const string GroupProcessor = "Waiting on processor", GroupGraphics = "Waiting on graphics card", GroupBothBusy = "Both busy", GroupNeither = "Neither busy", GroupUnclear = "Unclear";
 
     /// <summary>Short insight group for a stutter, derived from <see cref="StutterDetail"/>. Never a proven cause.</summary>
     public static string StutterGroup(string cause) => StutterDetail(cause) switch
@@ -177,6 +177,7 @@ public static class Words
         "Processor took long, graphics card waiting" or "Processor took long, graphics card partly waiting" => GroupProcessor,
         "Graphics card busy" => GroupGraphics,
         "Processor and graphics card both busy" => GroupBothBusy,
+        "Both were waiting" => GroupNeither,
         _ => GroupUnclear,
     };
 

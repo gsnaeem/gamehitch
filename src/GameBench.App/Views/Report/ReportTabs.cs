@@ -21,7 +21,7 @@ public partial class OverviewTab : UserControl
     {
         bool narrow = width < 760;
         SideColumn.Width = new GridLength(narrow ? 0 : width >= 1400 ? 320 : 264);
-        Fill.MaxFill = narrow ? double.PositiveInfinity : 680;
+        Fill.MaxFill = narrow ? double.PositiveInfinity : 940;
         if (narrow == _narrow) return;
         _narrow = narrow;
         Grid.SetRow(PcPanel, narrow ? 1 : 0);
@@ -62,7 +62,7 @@ public partial class SmoothnessTab : UserControl
     private void Arrange(double width)
     {
         bool narrow = width < 760;
-        Fill.MaxFill = narrow ? double.PositiveInfinity : 780;
+        Fill.MaxFill = narrow ? double.PositiveInfinity : 940;
         if (narrow == _narrow) return;
         _narrow = narrow;
         if (narrow)
