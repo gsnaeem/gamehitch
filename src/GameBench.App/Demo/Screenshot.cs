@@ -41,7 +41,8 @@ internal static class Screenshot
     {
         "firstrun", "firstrun-done", "home-ready", "home-recording", "home-starting", "home-saving", "home-problem-permission",
         "home-problem-declined", "home-problem-signout", "home-problem-helper", "home-problem-anticheat", "home-problem-hotkey",
-        "home-empty", "recordings", "recordings-search", "recordings-empty", "report", "report-details", "report-nosettings", "report-allsettings",
+        "home-empty", "recordings", "recordings-search", "recordings-empty", "report", "report-smoothness", "report-stutter", "report-hardware", "report-settings", "report-notes", "report-nosettings",
+        "report-nosettings-overview", "report-nohardware", "report-trimmed",
         "compare", "compare-all", "compare-nochange", "compare-legacy", "settings", "settings-advanced",
         "find-start", "find-forget", "find-change", "find-working", "find-results", "find-none", "find-file", "find-problem", "find-done", "find-recording",
         "settings-check", "dialog-delete", "dialog-quit", "dialog-tray", "share", "tray", "overlay-recording", "overlay-saved", "overlay-error",
@@ -144,11 +145,25 @@ internal static class Screenshot
             case "home-problem-anticheat": home.PreviewPermission = PermissionState.AntiCheatFirst; home.RunningAntiCheatGame = () => "Battlefield 6"; break;
             case "recordings" or "recordings-empty": shell.Go(Page.Recordings); break;
             case "recordings-search": shell.Library.Search = "driver"; shell.Go(Page.Recordings); break;
-            case "report" or "report-details" or "report-allsettings" or "report-nosettings" or "share":
-                shell.OpenReport(Row(screen == "report-nosettings" ? "PlanetSide 2" : "Battlefield 6").Meta);
-                await shell.Report.Pending;
-                if (screen.StartsWith("report-")) shell.Report.DetailsOpen = true;
-                if (screen == "report-allsettings") shell.Report.ShowAllSettingsCommand.Execute(null);
+            case "share" or "report" or "report-smoothness" or "report-stutter" or "report-hardware" or "report-settings" or "report-notes"
+                 or "report-nosettings" or "report-nosettings-overview" or "report-nohardware" or "report-trimmed":
+                var report = shell.Report;
+                var opened = Row(screen is "report-nosettings" or "report-nosettings-overview" or "report-nohardware" ? "PlanetSide 2" : "Battlefield 6").Meta;
+                if (screen is "report-trimmed") { opened.RangeFrom = 30; opened.RangeTo = 0; }
+                shell.OpenReport(opened);
+                await report.Pending;
+                report.SelectedTab = screen switch
+                {
+                    "report-smoothness" => ReportViewModel.SmoothnessTab, "report-hardware" or "report-nohardware" => ReportViewModel.HardwareTab,
+                    "report-settings" or "report-nosettings" => ReportViewModel.SettingsTab, "report-notes" or "report-trimmed" => ReportViewModel.NotesTab,
+                    _ => ReportViewModel.OverviewTab,
+                };
+                if (screen == "report-stutter" && report.Stutters.Count > 0)
+                {
+                    report.ChooseStutter(report.Stutters[report.Stutters.Count / 2].Time);
+                    await report.StripPending;
+                }
+                await report.ChangesPending;
                 break;
             case "compare" or "compare-all" or "compare-nochange" or "compare-legacy":
                 shell.Go(Page.Compare);
@@ -199,7 +214,7 @@ internal static class Screenshot
                 return await Capture(card, ShareCard.Width, ShareCard.Height, scale);
             }
             // pages that scroll are drawn whole, so everything on them can be looked at
-            int tall = screen.StartsWith("report-") ? 2600 : screen.StartsWith("compare") ? (screen == "compare-all" ? 2300 : 1900) : screen == "settings-advanced" ? 1320 : 0;
+            int tall = screen.StartsWith("compare") ? (screen == "compare-all" ? 2300 : 1900) : screen == "settings-advanced" ? 1320 : 0;
             var view = new ShellView { DataContext = shell, Width = width, Height = Math.Max(height, tall) };
             return await Capture(view, width, (int)view.Height, scale);
         }

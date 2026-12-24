@@ -1,0 +1,95 @@
+<UserControl x:Class="GameBench.App.OverviewTab"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:GameBench.App">
+    <UserControl.Resources>
+        <Style x:Key="Legend" TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Margin" Value="6,0,14,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <Style x:Key="MeterBar" TargetType="local:Meter">
+            <Setter Property="Margin" Value="0,6,0,0"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Share}" Value="{x:Null}"><Setter Property="Visibility" Value="Hidden"/></DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <!-- beside the chart: name and number on one line -->
+        <DataTemplate x:Key="Wide">
+            <StackPanel Background="Transparent" Margin="0,0,0,16" ToolTip="{Binding Tip}" AutomationProperties.HelpText="{Binding Tip}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Value}" Style="{StaticResource Strong}" FontSize="14.5" Typography.NumeralAlignment="Tabular" Margin="8,0,0,0"/>
+                    <TextBlock Text="{Binding Name}" Style="{StaticResource Muted}" VerticalAlignment="Center"/>
+                </DockPanel>
+                <local:Meter Value="{Binding Share, TargetNullValue=0}" Style="{StaticResource MeterBar}"/>
+            </StackPanel>
+        </DataTemplate>
+        <!-- under the chart in a narrow window: four side by side -->
+        <DataTemplate x:Key="Narrow">
+            <StackPanel Background="Transparent" Margin="0,0,14,0" ToolTip="{Binding Tip}" AutomationProperties.HelpText="{Binding Tip}">
+                <TextBlock Text="{Binding Name}" Style="{StaticResource Muted}" FontSize="12"/>
+                <TextBlock Text="{Binding Value}" Style="{StaticResource Strong}" FontSize="14.5" Typography.NumeralAlignment="Tabular"/>
+                <local:Meter Value="{Binding Share, TargetNullValue=0}" Style="{StaticResource MeterBar}"/>
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+        <local:FillViewport Viewport="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
+            <Grid Margin="0,10,0,14">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition x:Name="SideColumn" Width="264"/></Grid.ColumnDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+
+                <DockPanel x:Name="ChartArea">
+                    <DockPanel DockPanel.Dock="Top">
+                        <Button DockPanel.Dock="Right" Content="Show all" Height="28" Margin="10,0,0,0" VerticalAlignment="Top" Command="{Binding ShowAllCommand}"
+                                Visibility="{Binding IsZoomed, Converter={StaticResource BoolToVis}}"/>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding RangeText}" Style="{StaticResource Subtle}" VerticalAlignment="Center"/>
+                        <TextBlock Text="Frame rate over time" Style="{StaticResource Section}" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,4,0,4">
+                        <StackPanel Orientation="Horizontal">
+                            <Rectangle Width="14" Height="2.5" Fill="{DynamicResource Accent}" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding FpsLineName}" Style="{StaticResource Legend}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Rectangle Width="14" Height="11" Fill="{DynamicResource Accent}" Opacity="0.3" VerticalAlignment="Center"/>
+                            <TextBlock Text="Down to slowest moments" Style="{StaticResource Legend}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding RefreshLegend.Length, Converter={StaticResource CountToVis}}">
+                            <Line X2="14" Stroke="{DynamicResource ChartRef}" StrokeThickness="1.5" StrokeDashArray="3 2" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding RefreshLegend}" Style="{StaticResource Legend}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding HasStutters, Converter={StaticResource BoolToVis}}">
+                            <Path Data="M4,0 L8,4 4,8 0,4 Z" Fill="{DynamicResource Warn}" VerticalAlignment="Center"/>
+                            <TextBlock Text="Stutter" Style="{StaticResource Legend}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding HasShades, Converter={StaticResource BoolToVis}}">
+                            <Rectangle Width="11" Height="11" Fill="{DynamicResource HatchBg}" Stroke="{DynamicResource Hatch}" VerticalAlignment="Center"/>
+                            <TextBlock Text="Left out" Style="{StaticResource Legend}"/>
+                        </StackPanel>
+                    </WrapPanel>
+                    <local:TimeChart MinHeight="130" Data="{Binding FpsChart}" ZoomCommand="{Binding ZoomCommand}" StutterCommand="{Binding ChooseStutterCommand}"
+                                     AutomationProperties.Name="{Binding ChartSummary}"
+                                     AutomationProperties.HelpText="Left and Right read values. Drag, or Shift with Left or Right then Enter, to zoom. Plus and minus zoom, 0 shows all. Page Up and Page Down move between stutters, Enter opens one."/>
+                </DockPanel>
+
+                <Border x:Name="PcPanel" Grid.Column="1" Style="{StaticResource Card}" Margin="20,0,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Your PC during the recording" Style="{StaticResource Section}" Margin="0,0,0,12"/>
+                        <ItemsControl x:Name="Meters" ItemsSource="{Binding Meters}" IsTabStop="False" ItemTemplate="{StaticResource Wide}"/>
+                        <TextBlock x:Name="MetersNote" Text="{Binding MetersNote}" Style="{StaticResource Subtle}" Margin="0,2,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <Border x:Name="TryPanel" Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource Card}" Margin="0,12,0,0">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Strong}" FontSize="14.5"><Run Text="Try next: "/><Run Text="{Binding TryTitle, Mode=OneWay}"/></TextBlock>
+                        <TextBlock Text="{Binding TryWhy}" Style="{StaticResource Muted}" Margin="0,3,0,0"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </local:FillViewport>
+    </ScrollViewer>
+</UserControl>
