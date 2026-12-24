@@ -110,6 +110,8 @@
                                 <Ellipse x:Name="Pip" Width="9" Height="9" Fill="{DynamicResource Bad}" VerticalAlignment="Center"/>
                                 <TextBlock Text="{Binding RecordingTitle}" Style="{StaticResource Status}" FontSize="14" Foreground="{DynamicResource Bad}" AutomationProperties.LiveSetting="Polite"/>
                             </StackPanel>
+                            <TextBlock Text="GameBench isn't receiving frames. The game may still be loading." Style="{StaticResource Muted}" Margin="0,10,0,0"
+                                       Visibility="{Binding HasFrameWarning, Converter={StaticResource BoolToVis}}" AutomationProperties.LiveSetting="Assertive"/>
                             <WrapPanel Margin="0,18,0,22">
                                 <StackPanel Margin="0,0,56,0" VerticalAlignment="Bottom">
                                     <TextBlock Text="{Binding Elapsed}" Style="{StaticResource Figure}" FontSize="56"/>

@@ -14,6 +14,9 @@ public sealed record CaptureRequest(string SessionName, string CsvPath, IReadOnl
 
 public sealed record CaptureExit(int ExitCode, string Log);
 
+/// <summary>Whether the always-on capture's trace session can still deliver frames. Unknown never triggers any action.</summary>
+public enum CaptureHealth { Unknown, Healthy, Broken }
+
 /// <summary>Builds the PresentMon command line. The elevated helper re-validates every request through this same code.</summary>
 public static class PresentMonArgs
 {
@@ -84,6 +87,11 @@ public interface ICaptureHost : IAsyncDisposable
     Task BeginSegmentAsync(string csvPath, CancellationToken ct) => Task.FromException(new NotSupportedException("no always-on capture"));
     /// <summary>Stop writing the segment; returns the number of rows written. The always-on capture keeps running.</summary>
     Task<long> EndSegmentAsync(CancellationToken ct) => Task.FromResult(0L);
+    /// <summary>Ends the always-on capture on purpose (<see cref="StandbyExited"/> is not raised).</summary>
+    Task StopStandbyAsync(CancellationToken ct) => Task.CompletedTask;
+    /// <summary>One look at the always-on trace session. Broken: it is gone, or no longer listens to the display events. The caller
+    /// decides what that means (a session never seen Healthy proves nothing).</summary>
+    Task<CaptureHealth> CheckStandbyAsync(CancellationToken ct) => Task.FromResult(CaptureHealth.Unknown);
 }
 
 /// <summary>
@@ -107,6 +115,11 @@ public static class EtwSessions
         return !m.Success || !int.TryParse(m.Groups[1].Value, out int pid) || pid == selfPid || !ownerAlive(pid);
     }
 
+    /// <summary>Is a process with this name a possible owner of a session? A running GameBench always is, whoever is asking
+    /// (the caller may be another program that hosts this code, such as a test runner).</summary>
+    public static bool IsOwnerName(string processName, string selfName) =>
+        string.Equals(processName, "GameBench", StringComparison.OrdinalIgnoreCase) || string.Equals(processName, selfName, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Looks up only the pid we recorded ourselves (no handle is opened). A reused pid with another program's name doesn't count.</summary>
     private static bool OwnerAlive(int pid)
     {
@@ -114,13 +127,14 @@ public static class EtwSessions
         {
             using var p = Process.GetProcessById(pid);
             using var me = Process.GetCurrentProcess();
-            return string.Equals(p.ProcessName, me.ProcessName, StringComparison.OrdinalIgnoreCase);
+            return IsOwnerName(p.ProcessName, me.ProcessName);
         }
         catch (ArgumentException) { return false; }
         catch (InvalidOperationException) { return false; }
     }
 
-    private static string Logman(params string[] args)
+    /// <summary>What logman printed, or null when it could not run, timed out or reported an error.</summary>
+    private static string? RunLogman(string[] args)
     {
         try
         {
@@ -128,19 +142,48 @@ public static class EtwSessions
             { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
             foreach (var a in args) psi.ArgumentList.Add(a);
             using var p = Process.Start(psi);
-            if (p is null) return "";
+            if (p is null) return null;
             var output = p.StandardOutput.ReadToEndAsync();
-            if (!p.WaitForExit(8000)) { try { p.Kill(true); } catch { } return ""; }
-            return output.Wait(2000) ? output.Result : "";
+            if (!p.WaitForExit(8000)) { try { p.Kill(true); } catch { } return null; }
+            return output.Wait(2000) && p.ExitCode == 0 ? output.Result : null;
         }
-        catch { return ""; }
+        catch { return null; }
+    }
+
+    /// <summary>Test seam: the names the leftover clean-up looks through. Tests replace it so they never stop a session of this PC.</summary>
+    public static Func<IEnumerable<string>> LeftoverCandidates { get; set; } = () => SessionNames(RunLogman(new[] { "query", "-ets" }));
+
+    /// <summary>The first word of every line of a session listing.</summary>
+    public static IEnumerable<string> SessionNames(string? listing) =>
+        (listing ?? "").Split('\n').Select(l => l.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()).OfType<string>();
+
+    /// <summary>Microsoft-Windows-DxgKrnl: without it a session receives no presented frames.</summary>
+    public const string DxgKrnlProvider = "{802EC45A-1E99-4B83-9920-87C98277BA9D}";
+
+    /// <summary>Reads two logman queries. The text is localised, so only the session name and the provider's id are looked for.</summary>
+    /// <param name="listing">All sessions, or null if that could not be asked.</param>
+    /// <param name="detail">The one session, or null if that could not be asked.</param>
+    public static CaptureHealth Classify(string? listing, string? detail, string name)
+    {
+        if (string.IsNullOrWhiteSpace(listing)) return CaptureHealth.Unknown;
+        if (!SessionNames(listing).Contains(name, StringComparer.OrdinalIgnoreCase)) return CaptureHealth.Broken;
+        if (detail is null || !detail.Contains(name, StringComparison.OrdinalIgnoreCase)) return CaptureHealth.Unknown;
+        return detail.Contains(DxgKrnlProvider, StringComparison.OrdinalIgnoreCase) ? CaptureHealth.Healthy : CaptureHealth.Broken;
+    }
+
+    /// <summary>Looks at one of our sessions (read-only). Blocks for up to a few seconds: call it off the UI thread.</summary>
+    public static CaptureHealth Check(string name)
+    {
+        if (!Ours.IsMatch(name)) return CaptureHealth.Unknown;
+        var listing = RunLogman(new[] { "query", "-ets" });
+        return Classify(listing, listing is null ? null : RunLogman(new[] { "query", name, "-ets" }), name);
     }
 
     /// <summary>Ends one of our trace sessions. Safe to call when it no longer exists.</summary>
     public static void Stop(string? name)
     {
         if (name is null || !Ours.IsMatch(name)) return;
-        Logman("stop", name, "-ets");
+        RunLogman(new[] { "stop", name, "-ets" });
     }
 
     /// <summary>Ends the gb_ sessions left behind by earlier recordings, except <paramref name="keep"/> (the live always-on
@@ -149,11 +192,8 @@ public static class EtwSessions
     public static int StopLeaked(string? keep = null, int? selfPid = null)
     {
         int n = 0;
-        foreach (var line in Logman("query", "-ets").Split('\n'))
-        {
-            var name = line.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
-            if (name is not null && IsLeaked(name, keep, selfPid ?? Environment.ProcessId, OwnerAlive)) { Stop(name); n++; }
-        }
+        foreach (var name in LeftoverCandidates())
+            if (IsLeaked(name, keep, selfPid ?? Environment.ProcessId, OwnerAlive)) { Stop(name); n++; }
         return n;
     }
 }
@@ -221,6 +261,15 @@ public sealed class DirectCaptureHost : ICaptureHost
     }
 
     public Task<long> EndSegmentAsync(CancellationToken ct) => _standby?.EndSegmentAsync() ?? Task.FromResult(0L);
+
+    public Task StopStandbyAsync(CancellationToken ct)
+    {
+        var old = _standby; _standby = null;                       // first, so that its exit is not reported
+        return Task.Run(() => old?.Dispose(), CancellationToken.None);
+    }
+
+    public Task<CaptureHealth> CheckStandbyAsync(CancellationToken ct) =>
+        _standby is { Alive: true } s ? Task.Run(() => EtwSessions.Check(s.Session), ct) : Task.FromResult(CaptureHealth.Unknown);
 
     public ValueTask DisposeAsync() { _disposed = true; Stop(); _proc?.Dispose(); _standby?.Dispose(); _standby = null; return ValueTask.CompletedTask; }
 }
@@ -303,14 +352,19 @@ public sealed class HelperCaptureHost : ICaptureHost
                                 StandbyExited?.Invoke(new CaptureExit(root.TryGetProperty("code", out var c) ? c.GetInt32() : -1,
                                                                       root.TryGetProperty("log", out var l) ? l.GetString() ?? "" : ""));
                             break;
+                        case "health":                                 // answered out of order: not one of the queued requests
+                            if (_health is { } h && root.TryGetProperty("id", out var id) && id.GetInt32() == h.Id)
+                                h.Reply.TrySetResult(Enum.TryParse<CaptureHealth>(root.GetProperty("state").GetString(), out var state) ? state : CaptureHealth.Unknown);
+                            break;
                         case "error":
                             var msg = root.GetProperty("msg").GetString() ?? "helper error";
                             if (Interlocked.Exchange(ref _pending, null) is { } p) p.TrySetException(new InvalidOperationException(msg));
                             else _exit?.TrySetResult(new CaptureExit(-1, msg));
                             break;
-                        default:                                      // standby, seg-begun, seg-ended, diag
+                        default:                                      // standby, standby-stopped, seg-begun, seg-ended, diag
                             // set here, in message order, so a following "standby-exited" can't be overwritten by the caller
                             if (root.GetProperty("event").GetString() == "standby") _standbyAlive = root.GetProperty("ok").GetBoolean();
+                            if (root.GetProperty("event").GetString() == "standby-stopped") _standbyAlive = false;
                             Interlocked.Exchange(ref _pending, null)?.TrySetResult(root);
                             break;
                     }
@@ -319,6 +373,7 @@ public sealed class HelperCaptureHost : ICaptureHost
             catch (Exception ex) { closed = ex.Message; }
             _connected = false;
             _standbyAlive = false;
+            _health?.Reply.TrySetResult(CaptureHealth.Unknown);
             _exit?.TrySetResult(new CaptureExit(-2, closed));
             Interlocked.Exchange(ref _pending, null)?.TrySetException(new InvalidOperationException(closed));
             if (!_disposed) StandbyExited?.Invoke(new CaptureExit(-2, closed));
@@ -384,6 +439,30 @@ public sealed class HelperCaptureHost : ICaptureHost
     {
         var r = await RequestAsync(new { cmd = "seg-end" }, TimeSpan.FromSeconds(15), ct);
         return r.GetProperty("rows").GetInt64();
+    }
+
+    public async Task StopStandbyAsync(CancellationToken ct) => await RequestAsync(new { cmd = "standby-stop" }, TimeSpan.FromSeconds(30), ct);
+
+    private sealed record HealthQuestion(int Id, TaskCompletionSource<CaptureHealth> Reply);
+    private readonly SemaphoreSlim _healthGate = new(1, 1);
+    private volatile HealthQuestion? _health;
+    private int _healthId;
+
+    /// <summary>Does not take the request queue, so a slow look never holds up a recording that is starting.</summary>
+    public async Task<CaptureHealth> CheckStandbyAsync(CancellationToken ct)
+    {
+        EnsurePump();
+        await _healthGate.WaitAsync(ct);
+        try
+        {
+            var q = new HealthQuestion(++_healthId, new TaskCompletionSource<CaptureHealth>(TaskCreationOptions.RunContinuationsAsynchronously));
+            _health = q;
+            if (!_connected) return CaptureHealth.Unknown;
+            await SendAsync(new { cmd = "health", id = q.Id });
+            return await q.Reply.Task.WaitAsync(TimeSpan.FromSeconds(20), ct);
+        }
+        catch (Exception ex) when (ex is TimeoutException or IOException or ObjectDisposedException) { return CaptureHealth.Unknown; }
+        finally { _health = null; _healthGate.Release(); }
     }
 
     public async ValueTask DisposeAsync()
@@ -484,6 +563,22 @@ public static class CaptureHelper
                     case "seg-end":
                         long rows = standby is null ? 0 : await standby.EndSegmentAsync();
                         await Send(new { @event = "seg-ended", rows });
+                        break;
+
+                    case "standby-stop":
+                        var old = standby; standby = null;             // first, so that "standby-exited" is not sent for it
+                        old?.Dispose();
+                        await Send(new { @event = "standby-stopped" });
+                        break;
+                    case "health":                                     // off the command loop: recording commands go on meanwhile
+                        int question = doc.RootElement.TryGetProperty("id", out var qid) && qid.TryGetInt32(out var qn) ? qn : 0;
+                        var looked = standby;                          // only ever our own session, never a name from the pipe
+                        _ = Task.Run(async () =>
+                        {
+                            var state = CaptureHealth.Unknown;
+                            try { if (looked is { Alive: true }) state = EtwSessions.Check(looked.Session); } catch { }
+                            await Send(new { @event = "health", id = question, state = state.ToString() });
+                        });
                         break;
 
                     case "diagnose":

@@ -26,6 +26,11 @@ The suite is xUnit. At the time of writing all of its tests pass. The tests do n
 data (recordings, captures, logs) to a throwaway folder, selected by the `GAMEBENCH_DATA` environment variable, so they
 never touch your own `%LOCALAPPDATA%\GameBench`. Please run them before you open a pull request.
 
+`DiagnosticsTests` and `CaptureHelperProtocolTests` use the real Windows trace system: they run the bundled PresentMon,
+which starts real traces if your account is allowed to. No test stops a trace it did not start, but do not run these two
+while GameBench is recording, because extra traces can disturb the measurement. To leave them out, add
+`--filter "FullyQualifiedName!~Diagnostics&FullyQualifiedName!~CaptureHelper"`.
+
 Other checks:
 
 - **Packaging:** `powershell -ExecutionPolicy Bypass -File build\package.ps1` runs the tests, publishes a
