@@ -36,8 +36,8 @@
     </UserControl.Resources>
 
     <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-        <local:FillViewport Viewport="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
-            <Grid Margin="0,10,0,14">
+        <local:FillViewport x:Name="Fill" VerticalAlignment="Top" Viewport="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" MaxFill="680">
+            <Grid x:Name="ContentGrid" Margin="0,10,0,14">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition x:Name="SideColumn" Width="264"/></Grid.ColumnDefinitions>
                 <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
 
@@ -70,12 +70,12 @@
                             <TextBlock Text="Left out" Style="{StaticResource Legend}"/>
                         </StackPanel>
                     </WrapPanel>
-                    <local:TimeChart MinHeight="130" Data="{Binding FpsChart}" ZoomCommand="{Binding ZoomCommand}" StutterCommand="{Binding ChooseStutterCommand}"
+                    <local:TimeChart MinHeight="130" MaxHeight="520" Data="{Binding FpsChart}" ZoomCommand="{Binding ZoomCommand}" StutterCommand="{Binding ChooseStutterCommand}"
                                      AutomationProperties.Name="{Binding ChartSummary}"
                                      AutomationProperties.HelpText="Left and Right read values. Drag, or Shift with Left or Right then Enter, to zoom. Plus and minus zoom, 0 shows all. Page Up and Page Down move between stutters, Enter opens one."/>
                 </DockPanel>
 
-                <Border x:Name="PcPanel" Grid.Column="1" Style="{StaticResource Card}" Margin="20,0,0,0">
+                <Border x:Name="PcPanel" Grid.Column="1" Style="{StaticResource Card}" Margin="20,0,0,0" VerticalAlignment="Top">
                     <StackPanel>
                         <TextBlock Text="Your PC during the recording" Style="{StaticResource Section}" Margin="0,0,0,12"/>
                         <ItemsControl x:Name="Meters" ItemsSource="{Binding Meters}" IsTabStop="False" ItemTemplate="{StaticResource Wide}"/>

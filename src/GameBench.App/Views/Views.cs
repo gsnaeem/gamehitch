@@ -11,11 +11,13 @@ public partial class CompareView : UserControl
     public CompareView()
     {
         InitializeComponent();
-        SizeChanged += (_, e) => Arrange(e.NewSize.Width < 760);
+        SizeChanged += (_, e) => Arrange(e.NewSize.Width);
     }
 
-    private void Arrange(bool narrow)
+    private void Arrange(double width)
     {
+        CompareChart.Height = width >= 1600 ? 240 : width >= 1100 ? 190 : 162;
+        bool narrow = width < 760;
         if (narrow == _narrow) return;
         _narrow = narrow;
         GapCol.Width = new GridLength(narrow ? 0 : 32);
