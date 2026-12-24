@@ -12,7 +12,7 @@ GameBench reads your game's frame timing from Windows (Intel **PresentMon**, via
 - **Automatic exclusions** — on an untrimmed recording, startup, loading stalls and focus loss are left out, and listed. The 1% low is 1000 / the 99th-percentile frame time.
 - **Every frame** — a zoomable view of the raw frames in any 2–60 s window.
 - **Plain-language findings** — the limiter (GPU, CPU, frame cap, or mixed) with a confidence level and the numbers behind it, judged from how busy the GPU was; V-Sync / compositor warnings; and a verdict against your goal.
-- **Compare two recordings side by side** — overlaid charts, per-metric deltas (green/red), and — for supported games — the in-game settings each recording was made with, with differences highlighted.
+- **Compare two recordings side by side** — overlaid charts, per-metric deltas (green/red), and the game settings and PC changes between the two, where GameBench could read them.
 
 It never launches your game or changes your game's files, and GameBench's own code never touches the game process. The bundled PresentMon's behaviour toward games has not been verified, so don't assume it is safe alongside anti-cheat without checking it yourself.
 
@@ -31,7 +31,9 @@ Rebuild: `powershell -ExecutionPolicy Bypass -File build\package.ps1` (needs the
 5. **Trim the range** with the sliders (skip loading screens / menus), choose a **Goal** (Visuals 60 FPS · Balanced 90 FPS · Performance = your monitor's Hz), and write what you had set in the **Notes** box.
 6. Change a setting in the game → record again → pick the first recording in **Compare with**.
 
-For games with a settings profile (Rocket League, Apex Legends, Fortnite, and generic Unreal Engine titles) GameBench also reads the game's config file when recording starts and saves the settings with the recording; the comparison then shows exactly which settings differ, and a model-based **settings suggestion** for your goal ("Shadows: High → Medium … estimated ~N FPS"). That's a starting point to try, not a promise. For other games, describe your settings in Notes.
+GameBench reads the game's settings file (never writing to it) when recording starts, when it stops and again after the game closes, and saves the graphics values with the recording. Compare then shows what changed, before and after; values it can't name are shown as written in the game's file. Some games only save settings when they close, so "no saved change" doesn't prove nothing changed. If a game's settings aren't found, use **Find my settings** (in the report or in Settings).
+
+To know where games keep their settings, GameBench can download a public list (the [Ludusavi Manifest](https://github.com/mtkennerly/ludusavi-manifest), MIT, compiled from [PCGamingWiki](https://www.pcgamingwiki.com), CC BY-NC-SA 3.0) from GitHub about once a week. Nothing about you or your games is sent. Turn it off in Settings and the downloaded copy is deleted.
 
 ## What has and hasn't been verified
 
@@ -70,10 +72,10 @@ docs/history/            shelved design notes (ARCHITECTURE.md) and prototype sc
 ## Troubleshooting
 
 - `GameBench.exe --selfcheck report.txt` writes hardware, display, every game found (and how it will be recognised), whether the hotkey registers, and what's recorded.
-- Data lives in `%LOCALAPPDATA%\GameBench`: `recordings\<id>\capture.csv` (raw PresentMon data — open it in a spreadsheet if you like) + `recording.json`, `logs\`, `settings.json`.
+- Data lives in `%LOCALAPPDATA%\GameBench`: `recordings\<id>\capture.csv` (raw PresentMon data — open it in a spreadsheet if you like) + `recording.json` + `settings.json` (the game's graphics settings), `logs\`, `settings.json`.
 - **"PresentMon … exit code 6 / access denied"** → Windows refused to let PresentMon start its trace. GameBench writes a diagnostic report to the log automatically the first time this happens (token privileges, existing trace sessions, anti-cheat services, and four PresentMon variants); **Settings → Diagnose recording problems** produces it on demand, and `GameBench.exe --diagnose-capture report.txt` produces it from an administrator terminal (or, after a sign-out/in, from a normal one if you're in the "Performance Log Users" group). Send that report along with `session.log`.
 - "Hotkey is already used" → pick another in Settings. "Recorder not armed" → click *Arm recorder* on the Record page (the admin prompt was declined or not yet shown).
 - A 2-hour recording is ~250 MB on disk and needs a few seconds to open.
-- Battlefield 6's settings file (`PROFSAVE_profile`) is plain text, but GameBench does not read it yet, so its recordings have no settings snapshot. Recordings, graphs and comparison all still work — use the Notes box.
+- Battlefield 6 writes most quality levels as numbers, so GameBench shows them as written in the game's file.
 
 Created in [T3 Code](https://t3.codes).
