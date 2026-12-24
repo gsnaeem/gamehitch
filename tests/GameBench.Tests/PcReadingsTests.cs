@@ -61,7 +61,7 @@ public class PcReadingsTests : IDisposable
 
     private ShellViewModel Shell(AppServices services) => new(services, new NoNotice(), new FactsCache(_cache));
 
-    private static PcReading Reading(ReportViewModel report, string name) => report.PcUse.Single(r => r.Name == name);
+    private static PcMeter Reading(ReportViewModel report, string name) => report.Meters.Single(r => r.Name == name);
 
     [Fact]
     public async Task TheReportFollowsTheTrimAndAgreesWithSummaryJson()
@@ -89,58 +89,53 @@ public class PcReadingsTests : IDisposable
     }
 
     [Fact]
-    public async Task FourReadingsAndTheGraphicsCardFigures()
+    public async Task FourMetersAndACardForEachKindOfReading()
     {
         var services = Services();
         var shell = Shell(services);
         await shell.Report.Open(Saved(services.Store, Rows()));
 
-        Assert.Equal(new[] { PcReadings.GraphicsUse, PcReadings.ProcessorUse, PcReadings.VideoMemory, PcReadings.Ram }, shell.Report.PcUse.Select(r => r.Name));
-        Assert.Contains("Busiest core 80%", Reading(shell.Report, PcReadings.ProcessorUse).Note);
+        Assert.Equal(new[] { PcReadings.GraphicsUse, PcReadings.ProcessorUse, PcReadings.VideoMemory, PcReadings.Ram }, shell.Report.Meters.Select(r => r.Name));
+        Assert.Contains("Busiest core: 80%", shell.Report.MetersNote);
         Assert.Equal($"{Words.Num(4, "0.0")} of 12 GB", Reading(shell.Report, PcReadings.VideoMemory).Value);
         Assert.Equal($"{Words.Num(8, "0.0")} of 32 GB", Reading(shell.Report, PcReadings.Ram).Value);
-        Assert.Equal(3, shell.Report.GraphicsFigures.Count);
-        Assert.Null(shell.Report.UseChart);                       // only drawn once Details is open
-
-        shell.Report.DetailsOpen = true;
-        var chart = shell.Report.UseChart!;
-        Assert.Equal((shell.Report.FpsChart!.XFrom, shell.Report.FpsChart.XTo), (chart.XFrom, chart.XTo));
-        Assert.Equal(100, chart.YMax);
-        Assert.True(shell.Report.HasGraphicsLine && shell.Report.HasProcessorLine);
-        Assert.Contains(PcReadings.GraphicsUse, shell.Report.UseChartSummary);
+        var cards = shell.Report.Hardware;
+        Assert.Equal(6, cards.Count);
+        Assert.All(cards, c => Assert.Equal((shell.Report.FpsChart!.XFrom, shell.Report.FpsChart.XTo), (c.Chart.XFrom, c.Chart.XTo)));
+        Assert.Equal(100, cards[0].Chart.YMax);
+        Assert.Equal(2, cards[0].Chart.Series.Count);
     }
 
     [Fact]
-    public async Task WhatWasNotReadIsLeftOutNotShownAsZero()
+    public async Task WhatWasNotReadIsSaidNotShownAsZero()
     {
         var services = Services();
         var shell = Shell(services);
         await shell.Report.Open(Saved(services.Store, Rows(make: t => new TelemetrySample { T = t, CpuPct = 40, VramUsedMb = 2048 })));
-        shell.Report.DetailsOpen = true;
 
-        Assert.Equal(new[] { PcReadings.ProcessorUse, PcReadings.VideoMemory }, shell.Report.PcUse.Select(r => r.Name));
-        Assert.Equal("", Reading(shell.Report, PcReadings.ProcessorUse).Note);
+        Assert.Equal(PcReadings.NotRead, Reading(shell.Report, PcReadings.GraphicsUse).Value);
+        Assert.Null(Reading(shell.Report, PcReadings.GraphicsUse).Share);
         Assert.Equal($"{Words.Num(2, "0.0")} GB", Reading(shell.Report, PcReadings.VideoMemory).Value);
-        Assert.False(shell.Report.HasGraphicsFigures);
-        Assert.False(shell.Report.HasGraphicsLine);
-        Assert.Single(shell.Report.UseChart!.Series);
+        Assert.Equal(PcReadings.NotRead, Reading(shell.Report, PcReadings.Ram).Value);
+        Assert.Equal(2, shell.Report.Hardware.Count);
+        Assert.Single(shell.Report.Hardware[0].Chart.Series);
+        Assert.NotEqual("", shell.Report.UnreadNote);
     }
 
     [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("not,a,reading\n12,70")]
-    public async Task NoReadingsHidesEverything(string? content)
+    public async Task NoReadingsIsSaid(string? content)
     {
         var services = Services();
         var shell = Shell(services);
         await shell.Report.Open(Saved(services.Store, content?.Split('\n')));
-        shell.Report.DetailsOpen = true;
 
         Assert.True(shell.Report.Has);
-        Assert.False(shell.Report.HasPcUse);
-        Assert.False(shell.Report.HasUseChart);
-        Assert.False(shell.Report.HasGraphicsFigures);
+        Assert.True(shell.Report.NoHardware);
+        Assert.Empty(shell.Report.Hardware);
+        Assert.All(shell.Report.Meters, m => Assert.Equal(PcReadings.NotRead, m.Value));
     }
 
     [Fact]

@@ -3,432 +3,163 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:GameBench.App">
     <UserControl.Resources>
-        <Style x:Key="Th" TargetType="TextBlock" BasedOn="{StaticResource Subtle}">
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Margin" Value="0,0,12,6"/>
+        <!-- the header's look is set inside the template: what is set on a TabItem would be inherited by the tab's content -->
+        <Style x:Key="Tab" TargetType="TabItem">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+            <Setter Property="Padding" Value="16,7"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="b" Background="Transparent" BorderBrush="Transparent" BorderThickness="1,1,1,0" CornerRadius="7,7,0,0" Cursor="Hand">
+                            <Grid>
+                                <ContentPresenter x:Name="text" ContentSource="Header" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center"
+                                                  TextElement.Foreground="{DynamicResource Text2}" TextElement.FontSize="13.5" TextElement.FontWeight="Medium"/>
+                                <Rectangle x:Name="bar" Height="3" RadiusX="1.5" RadiusY="1.5" Margin="8,0" VerticalAlignment="Bottom" Fill="{DynamicResource Accent}" Visibility="Hidden"/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="text" Property="TextElement.Foreground" Value="{DynamicResource Text}"/></Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="{DynamicResource Surface}"/>
+                                <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource Border}"/>
+                                <Setter TargetName="bar" Property="Visibility" Value="Visible"/>
+                                <Setter TargetName="text" Property="TextElement.Foreground" Value="{DynamicResource Text}"/>
+                                <Setter TargetName="text" Property="TextElement.FontWeight" Value="Bold"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsCompact, RelativeSource={RelativeSource AncestorType=local:ReportView}}" Value="True">
+                    <Setter Property="Padding" Value="9,7"/>
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
-        <Style x:Key="Td" TargetType="TextBlock" BasedOn="{StaticResource Body}">
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="Margin" Value="0,0,12,0"/>
-            <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
-        </Style>
-        <Style x:Key="TdRight" TargetType="TextBlock" BasedOn="{StaticResource Td}">
-            <Setter Property="TextAlignment" Value="Right"/>
-        </Style>
-        <Style x:Key="Legend" TargetType="TextBlock" BasedOn="{StaticResource Muted}">
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="Margin" Value="6,0,14,0"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-        </Style>
-        <Style x:Key="MetricName" TargetType="TextBlock" BasedOn="{StaticResource Strong}">
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="Margin" Value="0,4,0,0"/>
+
+        <!-- the tabs, with the trim marker beside them on every tab -->
+        <Style x:Key="Tabs" TargetType="TabControl">
+            <Setter Property="ItemContainerStyle" Value="{StaticResource Tab}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabControl">
+                        <Grid KeyboardNavigation.TabNavigation="Local">
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                            <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" KeyboardNavigation.TabIndex="1">
+                                <DockPanel LastChildFill="True">
+                                    <Button DockPanel.Dock="Right" Height="28" Padding="10,0" Margin="8,0,0,3" VerticalAlignment="Center" FontSize="12"
+                                            Command="{Binding ShowTrimCommand}" Visibility="{Binding IsTrimmed, Converter={StaticResource BoolToVis}}">
+                                        <Button.ToolTip>Change the trim in Notes and trim</Button.ToolTip>
+                                        <AutomationProperties.Name><Binding Path="TrimMarker" StringFormat="{}{0}. Change"/></AutomationProperties.Name>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock>
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Text" Value="{Binding TrimMarker}"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsCompact, RelativeSource={RelativeSource AncestorType=local:ReportView}}" Value="True">
+                                                                <Setter Property="Text" Value="{Binding TrimMarkerShort}"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <TextBlock Text="Change" FontWeight="Bold" TextDecorations="Underline" Margin="8,0,0,0">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsCompact, RelativeSource={RelativeSource AncestorType=local:ReportView}}" Value="True">
+                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </Button>
+                                    <TabPanel IsItemsHost="True" VerticalAlignment="Bottom" KeyboardNavigation.TabIndex="1"/>
+                                </DockPanel>
+                            </Border>
+                            <ContentPresenter x:Name="PART_SelectedContentHost" Grid.Row="1" ContentSource="SelectedContent" KeyboardNavigation.TabIndex="2"/>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
     </UserControl.Resources>
 
-    <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" Focusable="False">
-        <Grid Margin="28,18,28,26" MaxWidth="1180" DataContext="{Binding Report}">
-            <StackPanel>
-                <!-- top bar -->
-                <Grid Margin="0,0,0,14">
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                    <Button Style="{StaticResource Ghost}" Width="30" Padding="0" Margin="-8,0,6,0" ToolTip="Back to recordings" AutomationProperties.Name="Back to recordings"
-                            Command="{Binding DataContext.GoCommand, RelativeSource={RelativeSource AncestorType=local:ReportView}}" CommandParameter="Recordings">
-                        <local:Icon Data="{StaticResource IconBack}"/>
-                    </Button>
-                    <DockPanel Grid.Column="1">
-                        <Border Style="{StaticResource GameTile}" Width="28" Height="28" CornerRadius="6" Margin="0,0,10,0">
-                            <TextBlock Text="{Binding Initial}" Style="{StaticResource Strong}" FontSize="12.5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="{Binding Title}" Style="{StaticResource Strong}" FontSize="15" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-                            <TextBlock Text="{Binding MetaLine}" Style="{StaticResource Subtle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Typography.NumeralAlignment="Tabular"/>
-                        </StackPanel>
-                    </DockPanel>
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="12,0,0,0">
-                        <Button x:Name="CompareButton" Margin="0,0,8,0" AutomationProperties.Name="Compare with another recording" Click="CompareClick">
+    <Grid x:Name="Page" Margin="28,16,28,0" MaxWidth="1180" DataContext="{Binding Report}">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <StackPanel>
+            <Border Background="{DynamicResource BadSoft}" CornerRadius="8" Padding="14,10" Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}">
+                <DockPanel>
+                    <local:Icon Data="{StaticResource IconError}" Foreground="{DynamicResource Bad}" Margin="0,0,10,0"/>
+                    <TextBlock Text="{Binding LoadError}" Style="{StaticResource Body}" AutomationProperties.LiveSetting="Assertive"/>
+                </DockPanel>
+            </Border>
+            <TextBlock Text="Reading the recording…" Style="{StaticResource Muted}" Visibility="{Binding Loading, Converter={StaticResource BoolToVis}}"/>
+
+            <StackPanel x:Name="Header" Visibility="{Binding Has, Converter={StaticResource BoolToVis}}">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
+                        <Button Content="Compare" AutomationProperties.Name="Compare with another recording" Margin="0,0,8,0" Click="CompareClick"/>
+                        <Button Content="Copy for AI" ToolTip="Copy the report as text, ready to paste into a chat assistant" Margin="0,0,8,0" Click="CopyForAiClick"/>
+                        <Button AutomationProperties.Name="More actions" Click="MoreClick">
                             <StackPanel Orientation="Horizontal">
-                                <local:Icon Data="{StaticResource IconCompare}" Size="14"/>
-                                <TextBlock x:Name="CompareText" Text="Compare" Margin="7,0,0,0"/>
+                                <TextBlock Text="More"/>
+                                <local:Icon Data="{StaticResource IconChevron}" Size="12" Margin="6,1,0,0"/>
                             </StackPanel>
-                        </Button>
-                        <Button Margin="0,0,8,0" AutomationProperties.Name="Copy for AI" ToolTip="Copy the report as text, ready to paste into a chat assistant" Click="CopyForAiClick" IsEnabled="{Binding Has}">
-                            <StackPanel Orientation="Horizontal">
-                                <local:Icon Data="{StaticResource IconCopy}" Size="14"/>
-                                <TextBlock Text="Copy for AI" Margin="7,0,0,0"/>
-                            </StackPanel>
-                        </Button>
-                        <Button Margin="0,0,4,0" AutomationProperties.Name="Share as image" Click="ShareClick" IsEnabled="{Binding Has}">
-                            <StackPanel Orientation="Horizontal">
-                                <local:Icon Data="{StaticResource IconShare}" Size="14"/>
-                                <TextBlock x:Name="ShareText" Text="Share as image" Margin="7,0,0,0"/>
-                            </StackPanel>
-                        </Button>
-                        <Button Style="{StaticResource Ghost}" Width="32" Padding="0" ToolTip="More actions" AutomationProperties.Name="More actions" Click="MoreClick">
-                            <local:Icon Data="{StaticResource IconMore}"/>
                         </Button>
                     </StackPanel>
-                </Grid>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding GameName}" Style="{StaticResource Strong}" FontSize="15" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding WhenLine}" Style="{StaticResource Subtle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Typography.NumeralAlignment="Tabular"/>
+                    </StackPanel>
+                </DockPanel>
 
-                <Border Background="{DynamicResource BadSoft}" CornerRadius="8" Padding="14,10" Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}">
-                    <DockPanel>
-                        <local:Icon Data="{StaticResource IconError}" Foreground="{DynamicResource Bad}" Margin="0,0,10,0"/>
-                        <TextBlock Text="{Binding LoadError}" Style="{StaticResource Body}" AutomationProperties.LiveSetting="Assertive"/>
-                    </DockPanel>
-                </Border>
-                <TextBlock Text="Reading the recording…" Style="{StaticResource Muted}" Visibility="{Binding Loading, Converter={StaticResource BoolToVis}}"/>
+                <TextBlock x:Name="Verdict" Text="{Binding Headline}" Style="{StaticResource Display}" FontSize="23" LineHeight="29" Margin="0,10,0,4" AutomationProperties.HeadingLevel="Level1"/>
 
-                <StackPanel Visibility="{Binding Has, Converter={StaticResource BoolToVis}}">
-                    <!-- 1. how was it -->
-                    <DockPanel Margin="0,0,0,14">
-                        <Border DockPanel.Dock="Right" VerticalAlignment="Top" CornerRadius="12" Padding="10,4" Margin="16,4,0,0">
-                            <Border.Style>
-                                <Style TargetType="Border">
-                                    <Setter Property="Background" Value="{DynamicResource WarnSoft}"/>
-                                    <Style.Triggers><DataTrigger Binding="{Binding IsSmooth}" Value="True"><Setter Property="Background" Value="{DynamicResource GoodSoft}"/></DataTrigger></Style.Triggers>
-                                </Style>
-                            </Border.Style>
-                            <TextBlock Text="{Binding SmoothText}" FontSize="12" FontWeight="SemiBold">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Foreground" Value="{DynamicResource Warn}"/>
-                                        <Style.Triggers><DataTrigger Binding="{Binding IsSmooth}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Good}"/></DataTrigger></Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
+                <DockPanel Margin="0,0,0,8">
+                    <local:PaceRuler x:Name="Ruler" DockPanel.Dock="Right" Width="300" Margin="16,6,0,0" VerticalAlignment="Top" Labels="Caption"
+                                     Low="{Binding LowValue}" Average="{Binding AvgValue}" Refresh="{Binding RefreshValue}" BrushKey="{Binding RulerBrush}"/>
+                    <WrapPanel>
+                        <StackPanel Margin="0,0,18,0">
+                            <TextBlock Text="{Binding Avg}" Style="{StaticResource Figure}" FontSize="23" Foreground="{DynamicResource Text}"/>
+                            <TextBlock Text="FPS average" Style="{StaticResource Subtle}" Margin="0,-2,0,0"/>
+                        </StackPanel>
+                        <Border BorderBrush="{DynamicResource Border}" BorderThickness="1,0,0,0" Padding="18,0" Margin="0,2">
+                            <StackPanel Margin="0,-2">
+                                <TextBlock Text="{Binding Low}" Style="{StaticResource Figure}" FontSize="23" Foreground="{DynamicResource Text}"/>
+                                <TextBlock Text="FPS, 1% low" Style="{StaticResource Subtle}" Margin="0,-2,0,0" ToolTip="The frame rate over the slowest 1% of the time"/>
+                            </StackPanel>
                         </Border>
-                        <TextBlock Text="{Binding Headline}" Style="{StaticResource Display}" FontSize="23" LineHeight="29" MaxWidth="700" HorizontalAlignment="Left"/>
-                    </DockPanel>
-
-                    <!-- metrics and what held it back -->
-                    <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,1" Padding="0,12">
-                        <Grid x:Name="Metrics">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition x:Name="LimitColumn" Width="1.9*"/>
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                            <StackPanel>
+                        <Border BorderBrush="{DynamicResource Border}" BorderThickness="1,0,0,0" Padding="18,0" Margin="0,2">
+                            <StackPanel Margin="0,-2">
+                                <TextBlock Text="{Binding StutterCount}" Style="{StaticResource Figure}" FontSize="23" Foreground="{DynamicResource Text}"/>
+                                <TextBlock Text="{Binding StutterUnit}" Style="{StaticResource Subtle}" Margin="0,-2,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        <Border BorderBrush="{DynamicResource Border}" BorderThickness="1,0,0,0" Padding="18,0,0,0" Margin="0,2">
+                            <StackPanel VerticalAlignment="Center">
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="{Binding Avg}" Style="{StaticResource Figure}" FontSize="30"/>
-                                    <TextBlock Text="FPS" Style="{StaticResource Subtle}" Margin="5,0,0,3" VerticalAlignment="Bottom"/>
+                                    <local:LimitGlyph Kind="{Binding Limit}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                    <TextBlock Text="{Binding LimitName}" Style="{StaticResource Strong}" FontSize="14.5"/>
                                 </StackPanel>
-                                <TextBlock Text="Average FPS" Style="{StaticResource MetricName}"/>
-                                <TextBlock Text="{Binding AvgHint}" Style="{StaticResource Subtle}" FontSize="11.5"/>
-                            </StackPanel>
-                            <Border Grid.Column="1" BorderBrush="{DynamicResource Border}" BorderThickness="1,0,0,0" Padding="18,0,0,0">
-                                <StackPanel>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding Low}" Style="{StaticResource Figure}" FontSize="30"/>
-                                        <TextBlock Text="FPS" Style="{StaticResource Subtle}" Margin="5,0,0,3" VerticalAlignment="Bottom"/>
-                                    </StackPanel>
-                                    <TextBlock Text="1% low" Style="{StaticResource MetricName}"/>
-                                    <TextBlock Text="Slowest 1% of the time" Style="{StaticResource Subtle}" FontSize="11.5"/>
-                                </StackPanel>
-                            </Border>
-                            <Border Grid.Column="2" BorderBrush="{DynamicResource Border}" BorderThickness="1,0,0,0" Padding="18,0,0,0">
-                                <StackPanel>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding StutterCount}" Style="{StaticResource Figure}" FontSize="30"/>
-                                        <TextBlock Text="{Binding StutterUnit}" Style="{StaticResource Subtle}" Margin="5,0,0,3" VerticalAlignment="Bottom"/>
-                                    </StackPanel>
-                                    <TextBlock Text="{Binding StutterRate}" Style="{StaticResource MetricName}"/>
-                                    <TextBlock Text="{Binding StutterHint}" Style="{StaticResource Subtle}" FontSize="11.5"/>
-                                </StackPanel>
-                            </Border>
-                            <Border x:Name="LimitCell" Grid.Column="3" BorderBrush="{DynamicResource Border}" BorderThickness="1,0,0,0" Padding="18,0,0,0">
-                                <StackPanel>
-                                    <DockPanel Margin="0,0,0,8">
-                                        <Border DockPanel.Dock="Right" CornerRadius="11" Padding="9,3" Background="{DynamicResource Surface2}" Margin="8,0,0,0">
-                                            <StackPanel Orientation="Horizontal">
-                                                <local:LimitGlyph Kind="{Binding Limit}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                                <TextBlock Text="{Binding LimitBadge}" Style="{StaticResource Strong}" FontSize="12"/>
-                                            </StackPanel>
-                                        </Border>
-                                        <TextBlock Text="What's holding it back" Style="{StaticResource Strong}" FontSize="13" VerticalAlignment="Center"/>
-                                    </DockPanel>
-                                    <local:ShareBar Segments="{Binding Segments}" AutomationProperties.Name="{Binding BarDescription}"/>
-                                    <ItemsControl ItemsSource="{Binding Legend}" IsTabStop="False" Margin="0,8,0,0">
-                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <StackPanel Orientation="Horizontal" Margin="0,0,14,2">
-                                                    <local:LimitGlyph Kind="{Binding Kind}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                                    <TextBlock Style="{StaticResource Muted}" FontSize="12">
-                                                        <Run Text="{Binding Name, Mode=OneWay}"/><Run Text=" "/><Run Text="{Binding Percent, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource Text}"/>
-                                                    </TextBlock>
-                                                </StackPanel>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </StackPanel>
-                            </Border>
-                        </Grid>
-                    </Border>
-
-                    <!-- the trace -->
-                    <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="0,12,0,8">
-                        <StackPanel>
-                            <DockPanel Margin="0,0,0,8">
-                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                    <Rectangle Width="14" Height="2.5" Fill="{DynamicResource Accent}" VerticalAlignment="Center"/>
-                                    <TextBlock Text="Average" Style="{StaticResource Legend}"/>
-                                    <Rectangle Width="14" Height="1.5" Fill="{DynamicResource ChartLow}" VerticalAlignment="Center"/>
-                                    <TextBlock Text="1% low" Style="{StaticResource Legend}"/>
-                                    <StackPanel Orientation="Horizontal" Visibility="{Binding RefreshLegend.Length, Converter={StaticResource CountToVis}}">
-                                        <Line X2="14" Stroke="{DynamicResource ChartRef}" StrokeThickness="1.5" StrokeDashArray="3 2" VerticalAlignment="Center"/>
-                                        <TextBlock Text="{Binding RefreshLegend}" Style="{StaticResource Legend}"/>
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal" Visibility="{Binding HasStutters, Converter={StaticResource BoolToVis}}">
-                                        <Rectangle Width="7" Height="7" Fill="{DynamicResource Warn}" VerticalAlignment="Center">
-                                            <Rectangle.LayoutTransform><RotateTransform Angle="45"/></Rectangle.LayoutTransform>
-                                        </Rectangle>
-                                        <TextBlock Text="Stutter" Style="{StaticResource Legend}"/>
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal" Visibility="{Binding HasShades, Converter={StaticResource BoolToVis}}">
-                                        <Rectangle Width="11" Height="11" Fill="{DynamicResource HatchBg}" Stroke="{DynamicResource Hatch}" VerticalAlignment="Center"/>
-                                        <TextBlock Text="Left out" Style="{StaticResource Legend}"/>
-                                    </StackPanel>
-                                </StackPanel>
-                                <TextBlock Text="FPS over time" Style="{StaticResource Section}"/>
-                            </DockPanel>
-                            <local:TimeChart Height="194" Data="{Binding FpsChart}" AutomationProperties.Name="{Binding ChartSummary}"/>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- the PC while that happened -->
-                    <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="0,10,0,10"
-                            Visibility="{Binding HasPcUse, Converter={StaticResource BoolToVis}}">
-                        <StackPanel>
-                            <DockPanel Margin="0,0,0,6">
-                                <TextBlock DockPanel.Dock="Right" Text="Memory counts every program, not only the game." Style="{StaticResource Subtle}" FontSize="11.5" VerticalAlignment="Center"/>
-                                <TextBlock Text="Your PC during the recording" Style="{StaticResource Section}"/>
-                            </DockPanel>
-                            <ItemsControl ItemsSource="{Binding PcUse}" IsTabStop="False">
-                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4" Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <StackPanel Background="Transparent" Margin="0,0,14,0" ToolTip="{Binding Tip}" AutomationProperties.HelpText="{Binding Tip}">
-                                            <TextBlock Text="{Binding Name}" Style="{StaticResource Strong}" FontSize="13"/>
-                                            <TextBlock Text="{Binding Value}" Style="{StaticResource Figure}" Foreground="{DynamicResource Text}" FontSize="22"/>
-                                            <TextBlock Text="{Binding Highest}" Style="{StaticResource Subtle}" FontSize="11.5" Typography.NumeralAlignment="Tabular"/>
-                                            <TextBlock Text="{Binding Note}" Style="{StaticResource Subtle}" FontSize="11.5" Visibility="{Binding Note.Length, Converter={StaticResource CountToVis}}"/>
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- 3. what next -->
-                    <Border Margin="0,14,0,12" CornerRadius="8" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="1">
-                        <Border BorderBrush="{DynamicResource Accent}" BorderThickness="3,0,0,0" CornerRadius="8,0,0,8" Padding="17,12,18,12">
-                            <StackPanel>
-                                <TextBlock Text="Try next" Style="{StaticResource Strong}" FontSize="12" Foreground="{DynamicResource AccentText}"/>
-                                <TextBlock Text="{Binding TryTitle}" Style="{StaticResource Strong}" FontSize="14.5" Margin="0,3,0,2"/>
-                                <TextBlock Text="{Binding TryWhy}" Style="{StaticResource Muted}" LineHeight="19"/>
+                                <TextBlock Text="{Binding LimitDetail}" Style="{StaticResource Muted}" FontSize="12" Margin="0,3,0,0"/>
                             </StackPanel>
                         </Border>
-                    </Border>
-
-                    <!-- everything else -->
-                    <ToggleButton x:Name="DetailsToggle" Style="{StaticResource Disclosure}" Content="Details" IsChecked="{Binding DetailsOpen}"
-                                  Tag="Frame times, distribution, stutters, trimming, game settings, notes, raw data"/>
-                    <StackPanel Visibility="{Binding DetailsOpen, Converter={StaticResource BoolToVis}}">
-                        <StackPanel Visibility="{Binding HasUseChart, Converter={StaticResource BoolToVis}}">
-                            <TextBlock Text="Hardware over time" Style="{StaticResource Section}" Margin="0,22,0,2"/>
-                            <TextBlock Text="How busy the graphics card and processor were, as Windows and the driver report it." Style="{StaticResource Subtle}"/>
-                            <StackPanel Orientation="Horizontal" Margin="0,6,0,6">
-                                <StackPanel Orientation="Horizontal" Visibility="{Binding HasGraphicsLine, Converter={StaticResource BoolToVis}}">
-                                    <local:LimitGlyph Kind="Gpu" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                    <Line X2="16" Stroke="{DynamicResource Gpu}" StrokeThickness="2" VerticalAlignment="Center"/>
-                                    <TextBlock Text="Graphics card" Style="{StaticResource Legend}"/>
-                                </StackPanel>
-                                <StackPanel Orientation="Horizontal" Visibility="{Binding HasProcessorLine, Converter={StaticResource BoolToVis}}">
-                                    <local:LimitGlyph Kind="Cpu" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                    <Line X2="16" Stroke="{DynamicResource Cpu}" StrokeThickness="2" StrokeDashArray="3 2" VerticalAlignment="Center"/>
-                                    <TextBlock Text="Processor" Style="{StaticResource Legend}"/>
-                                </StackPanel>
-                            </StackPanel>
-                            <local:TimeChart Height="150" Data="{Binding UseChart}" AutomationProperties.Name="{Binding UseChartSummary}"/>
-                        </StackPanel>
-                        <StackPanel Visibility="{Binding HasGraphicsFigures, Converter={StaticResource BoolToVis}}" Width="620" HorizontalAlignment="Left" Margin="0,14,0,0">
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="110"/><ColumnDefinition Width="110"/></Grid.ColumnDefinitions>
-                                <TextBlock Text="Graphics card" Style="{StaticResource Th}"/>
-                                <TextBlock Grid.Column="1" Text="Average" Style="{StaticResource Th}" TextAlignment="Right"/>
-                                <TextBlock Grid.Column="2" Text="Highest" Style="{StaticResource Th}" TextAlignment="Right"/>
-                            </Grid>
-                            <ItemsControl ItemsSource="{Binding GraphicsFigures}" IsTabStop="False">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Border Style="{StaticResource Hairline}" Padding="0,6">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="110"/><ColumnDefinition Width="110"/></Grid.ColumnDefinitions>
-                                                <TextBlock Text="{Binding Name}" Style="{StaticResource Td}" Foreground="{DynamicResource Text2}"/>
-                                                <TextBlock Grid.Column="1" Text="{Binding Average}" Style="{StaticResource TdRight}" FontWeight="SemiBold"/>
-                                                <TextBlock Grid.Column="2" Text="{Binding Highest}" Style="{StaticResource TdRight}"/>
-                                            </Grid>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-
-                        <DockPanel Margin="0,22,0,8">
-                            <ComboBox DockPanel.Dock="Right" Width="140" ItemsSource="{Binding ZoomChoices}" SelectedItem="{Binding Zoom}" AutomationProperties.Name="Zoom"/>
-                            <StackPanel>
-                                <TextBlock Text="Frame times" Style="{StaticResource Section}"/>
-                                <TextBlock Text="How long each frame took. Lower is better; a spike is a stutter." Style="{StaticResource Subtle}"/>
-                            </StackPanel>
-                        </DockPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                            <Rectangle Width="14" Height="2.5" Fill="{DynamicResource Accent}" VerticalAlignment="Center"/>
-                            <TextBlock Text="Typical" Style="{StaticResource Legend}"/>
-                            <Rectangle Width="14" Height="1.5" Fill="{DynamicResource Warn}" VerticalAlignment="Center"/>
-                            <TextBlock Text="Slowest" Style="{StaticResource Legend}"/>
-                        </StackPanel>
-                        <local:TimeChart Height="190" Data="{Binding FrameChart}" AutomationProperties.Name="Frame times over time"/>
-                        <Slider Minimum="0" Maximum="{Binding ZoomMax, Mode=OneWay}" Value="{Binding ZoomStart}" SmallChange="1" LargeChange="10" Margin="40,6,10,0"
-                                AutomationProperties.Name="Scroll the frame times" Visibility="{Binding CanScroll, Converter={StaticResource BoolToVis}}"/>
-
-                        <TextBlock Text="How long frames took" Style="{StaticResource Section}" Margin="0,26,0,2"/>
-                        <TextBlock Text="Each bar is a group of frames. Bars on the right are the slow ones." Style="{StaticResource Subtle}" Margin="0,0,0,10"/>
-                        <local:Histogram Height="120" Data="{Binding Distribution}" AutomationProperties.Name="How many frames took how long"/>
-
-                        <DockPanel Margin="0,26,0,10">
-                            <TextBlock DockPanel.Dock="Right" Text="{Binding StutterCaption}" Style="{StaticResource Subtle}" VerticalAlignment="Center"/>
-                            <TextBlock Text="Stutters" Style="{StaticResource Section}"/>
-                        </DockPanel>
-                        <StackPanel Visibility="{Binding HasStutters, Converter={StaticResource BoolToVis}}">
-                            <Grid Margin="0,0,0,0">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="80"/><ColumnDefinition Width="90"/><ColumnDefinition Width="130"/><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                <TextBlock Text="When" Style="{StaticResource Th}"/>
-                                <TextBlock Grid.Column="1" Text="Took" Style="{StaticResource Th}" TextAlignment="Right"/>
-                                <TextBlock Grid.Column="2" Text="Graphics card" Style="{StaticResource Th}" TextAlignment="Right"/>
-                                <TextBlock Grid.Column="3" Text="Processor" Style="{StaticResource Th}" TextAlignment="Right"/>
-                                <TextBlock Grid.Column="4" Text="What it looks like" Style="{StaticResource Th}" Margin="14,0,0,6"/>
-                            </Grid>
-                            <ItemsControl ItemsSource="{Binding Stutters}" IsTabStop="False">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Border Style="{StaticResource Hairline}" Padding="0,7">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions><ColumnDefinition Width="80"/><ColumnDefinition Width="90"/><ColumnDefinition Width="130"/><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                                <TextBlock Text="{Binding Time}" Style="{StaticResource Td}"/>
-                                                <TextBlock Grid.Column="1" Text="{Binding Length}" Style="{StaticResource TdRight}" FontWeight="SemiBold"/>
-                                                <TextBlock Grid.Column="2" Text="{Binding Gpu}" Style="{StaticResource TdRight}"/>
-                                                <TextBlock Grid.Column="3" Text="{Binding Cpu}" Style="{StaticResource TdRight}"/>
-                                                <TextBlock Grid.Column="4" Text="{Binding What}" Style="{StaticResource Td}" Margin="14,0,0,0" Foreground="{DynamicResource Text2}"/>
-                                            </Grid>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-
-                        <StackPanel Visibility="{Binding LeftOut.Count, Converter={StaticResource CountToVis}}">
-                            <TextBlock Text="Left out of the numbers" Style="{StaticResource Section}" Margin="0,26,0,8"/>
-                            <ItemsControl ItemsSource="{Binding LeftOut}" IsTabStop="False">
-                                <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" Style="{StaticResource Muted}"/></DataTemplate></ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-
-                        <TextBlock Text="Trim" Style="{StaticResource Section}" Margin="0,26,0,2"/>
-                        <TextBlock Text="Cut menus or loading screens off the ends. The numbers above update." Style="{StaticResource Subtle}" Margin="0,0,0,10"/>
-                        <Grid MaxWidth="620" HorizontalAlignment="Left" Width="620">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="48"/><ColumnDefinition Width="*"/><ColumnDefinition Width="64"/></Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
-                            <TextBlock Text="From" Style="{StaticResource Td}" VerticalAlignment="Center"/>
-                            <Slider Grid.Column="1" Minimum="0" Maximum="{Binding Total, Mode=OneWay}" Value="{Binding From}" SmallChange="1" LargeChange="10" AutomationProperties.Name="Start of the part to measure"/>
-                            <TextBlock Grid.Column="2" Text="{Binding FromText}" Style="{StaticResource TdRight}" VerticalAlignment="Center"/>
-                            <TextBlock Grid.Row="1" Text="To" Style="{StaticResource Td}" VerticalAlignment="Center"/>
-                            <Slider Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="{Binding Total, Mode=OneWay}" Value="{Binding To}" SmallChange="1" LargeChange="10" AutomationProperties.Name="End of the part to measure"/>
-                            <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding ToText}" Style="{StaticResource TdRight}" VerticalAlignment="Center"/>
-                        </Grid>
-                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                            <Button Content="Skip the first 30 s" Command="{Binding SkipStartCommand}"/>
-                            <Button Style="{StaticResource Ghost}" Content="Use the whole recording" Margin="8,0,0,0" Command="{Binding WholeCommand}"/>
-                            <TextBlock Text="{Binding TrimText}" Style="{StaticResource Subtle}" VerticalAlignment="Center" Margin="12,0,0,0" Typography.NumeralAlignment="Tabular"/>
-                        </StackPanel>
-
-                        <TextBlock Text="Game settings at the time" Style="{StaticResource Section}" Margin="0,26,0,2"/>
-                        <TextBlock Text="{Binding SettingsNote}" Style="{StaticResource Subtle}" MaxWidth="620" HorizontalAlignment="Left"/>
-                        <TextBlock Text="Some settings are shown as written in the game's file." Style="{StaticResource Subtle}" MaxWidth="620" HorizontalAlignment="Left" Visibility="{Binding HasAsWritten, Converter={StaticResource BoolToVis}}"/>
-                        <Button Content="Find my settings" HorizontalAlignment="Left" Margin="0,8,0,0" Visibility="{Binding CanFind, Converter={StaticResource BoolToVis}}"
-                                Command="{Binding DataContext.FindSettingsCommand, RelativeSource={RelativeSource AncestorType=local:ReportView}}"/>
-                        <ItemsControl ItemsSource="{Binding SettingSections}" IsTabStop="False" HorizontalAlignment="Left" Width="620">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding Title}" Style="{StaticResource Strong}" FontSize="12.5" Margin="0,10,0,2"/>
-                                        <ItemsControl ItemsSource="{Binding Lines}" IsTabStop="False">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Border Style="{StaticResource Hairline}" Padding="0,6">
-                                                        <Grid>
-                                                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
-                                                            <TextBlock Text="{Binding Name}" Style="{StaticResource Td}" Foreground="{DynamicResource Text2}" Margin="0,0,12,0"/>
-                                                            <StackPanel Grid.Column="1">
-                                                                <TextBlock Text="{Binding Value}" FontSize="13" FontWeight="SemiBold" TextAlignment="Right" TextWrapping="Wrap"/>
-                                                            </StackPanel>
-                                                        </Grid>
-                                                    </Border>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </StackPanel>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <Button Style="{StaticResource Ghost}" Content="{Binding ShowAllSettingsText}" HorizontalAlignment="Left" Margin="0,6,0,0" Command="{Binding ShowAllSettingsCommand}"
-                                Visibility="{Binding HasMoreSettings, Converter={StaticResource BoolToVis}}"/>
-
-                        <TextBlock Text="Notes" Style="{StaticResource Section}" Margin="0,26,0,2"/>
-                        <TextBlock Text="What you changed before this recording, so you can tell them apart later." Style="{StaticResource Subtle}" Margin="0,0,0,8"/>
-                        <TextBox Text="{Binding Notes, UpdateSourceTrigger=LostFocus}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="60" MaxWidth="620" Width="620" HorizontalAlignment="Left"
-                                 AutomationProperties.Name="Notes" VerticalContentAlignment="Top"/>
-
-                        <StackPanel Visibility="{Binding HasOtherApps, Converter={StaticResource BoolToVis}}">
-                            <TextBlock Text="Wrong app picked?" Style="{StaticResource Section}" Margin="0,26,0,2"/>
-                            <TextBlock Text="Choose the one you meant. GameBench saw all of these drawing while it recorded." Style="{StaticResource Subtle}" Margin="0,0,0,8"/>
-                            <ComboBox ItemsSource="{Binding Apps}" SelectedItem="{Binding App}" Width="420" HorizontalAlignment="Left" AutomationProperties.Name="Which app to report on"/>
-                        </StackPanel>
-
-                        <DockPanel Margin="0,26,0,8">
-                            <Button DockPanel.Dock="Right" Content="Open folder" Click="OpenFolderClick"/>
-                            <Button DockPanel.Dock="Right" Content="Export CSV" Margin="0,0,8,0" Click="ExportClick"/>
-                            <StackPanel>
-                                <TextBlock Text="Raw data" Style="{StaticResource Section}"/>
-                                <TextBlock Text="The first few frames. The file holds them all." Style="{StaticResource Subtle}"/>
-                            </StackPanel>
-                        </DockPanel>
-                        <Grid Width="420" HorizontalAlignment="Left">
-                            <StackPanel>
-                                <UniformGrid Columns="4">
-                                    <TextBlock Text="Second" Style="{StaticResource Th}" TextAlignment="Right"/>
-                                    <TextBlock Text="Frame ms" Style="{StaticResource Th}" TextAlignment="Right"/>
-                                    <TextBlock Text="Graphics ms" Style="{StaticResource Th}" TextAlignment="Right"/>
-                                    <TextBlock Text="Processor ms" Style="{StaticResource Th}" TextAlignment="Right"/>
-                                </UniformGrid>
-                                <ItemsControl ItemsSource="{Binding Raw}" IsTabStop="False">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border Style="{StaticResource Hairline}" Padding="0,5">
-                                                <UniformGrid Columns="4">
-                                                    <TextBlock Text="{Binding Time}" Style="{StaticResource TdRight}"/>
-                                                    <TextBlock Text="{Binding Frame}" Style="{StaticResource TdRight}"/>
-                                                    <TextBlock Text="{Binding Gpu}" Style="{StaticResource TdRight}"/>
-                                                    <TextBlock Text="{Binding Cpu}" Style="{StaticResource TdRight}"/>
-                                                </UniformGrid>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </StackPanel>
-                        </Grid>
-                    </StackPanel>
-                </StackPanel>
+                    </WrapPanel>
+                </DockPanel>
             </StackPanel>
-        </Grid>
-    </ScrollViewer>
+        </StackPanel>
+
+        <TabControl x:Name="Tabs" Grid.Row="1" Style="{StaticResource Tabs}" SelectedIndex="{Binding SelectedTab, Mode=TwoWay}"
+                    Visibility="{Binding Has, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Report sections">
+            <TabItem Header="Overview"><local:OverviewTab x:Name="Overview"/></TabItem>
+            <TabItem Header="Smoothness"><local:SmoothnessTab x:Name="Smoothness"/></TabItem>
+            <TabItem Header="Hardware"><local:HardwareTab x:Name="HardwarePage"/></TabItem>
+            <TabItem Header="Game settings"><local:GameSettingsTab x:Name="GameSettings"/></TabItem>
+            <TabItem Header="Notes and trim"><local:NotesTab x:Name="NotesPage"/></TabItem>
+        </TabControl>
+    </Grid>
 </UserControl>

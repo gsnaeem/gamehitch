@@ -164,7 +164,7 @@ public static class Words
         "GPU partly idle, long CPU frame" => "Processor took long, graphics card partly waiting",
         "long CPU frame, GPU busy" => "Processor and graphics card both busy",
         "GPU busy for most of the frame" => "Graphics card busy",
-        "CPU and GPU both mostly idle" => "Both were waiting (pause or loading)",
+        "CPU and GPU both mostly idle" => "Both were waiting",
         _ => "Neither side stood out",
     };
 
