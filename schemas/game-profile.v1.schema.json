@@ -1,0 +1,917 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gamebench.example/schemas/game-profile.v1.json",
+  "title": "GameProfile",
+  "description": "Declarative description of how GameBench finds, configures, benchmarks and (safely) tunes one game or one engine family.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "id",
+    "displayName",
+    "match",
+    "antiCheat",
+    "allowedTiers",
+    "config",
+    "settings",
+    "benchmark"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{2,63}$"
+    },
+    "displayName": {
+      "type": "string",
+      "minLength": 1
+    },
+    "extends": {
+      "type": "string",
+      "description": "id of a parent profile (e.g. ue-generic); child settings override parent settings with the same id."
+    },
+    "engine": {
+      "enum": [
+        "unreal3",
+        "unreal4",
+        "unreal5",
+        "unity",
+        "source2",
+        "source-respawn",
+        "idtech",
+        "frostbite",
+        "custom",
+        "unknown"
+      ]
+    },
+    "profileRevision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "verifiedOn": {
+      "type": "array",
+      "description": "Game build / GPU vendor combinations a human actually verified. Unverified profiles may only run in Tier 2.",
+      "items": {
+        "type": "object",
+        "required": [
+          "gameBuild",
+          "gpuVendors",
+          "date"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "gameBuild": {
+            "type": "string"
+          },
+          "gpuVendors": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "nvidia",
+                "amd",
+                "intel"
+              ]
+            },
+            "minItems": 1
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      }
+    },
+    "match": {
+      "type": "object",
+      "description": "How the scanner binds a discovered install to this profile. At least one identifier is required.",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "steamAppId": {
+          "type": "integer"
+        },
+        "epicAppName": {
+          "type": "string"
+        },
+        "gogProductId": {
+          "type": "string"
+        },
+        "xboxPackageFamilyName": {
+          "type": "string"
+        },
+        "exeNames": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "installDirContains": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Relative paths whose presence identifies the game/engine (e.g. 'Engine/Binaries/ThirdParty')."
+        },
+        "exeGlobs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "e.g. '*-Win64-Shipping.exe' for generic Unreal."
+        },
+        "nameContains": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Case-insensitive fragments of the store display name."
+        }
+      }
+    },
+    "antiCheat": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "none",
+            "eac",
+            "battleye",
+            "vanguard",
+            "ricochet",
+            "xigncode",
+            "gameguard",
+            "denuvo-ac",
+            "other",
+            "unknown"
+          ],
+          "description": "Anything other than 'none' (including 'unknown') hard-locks the game to Tier 2."
+        },
+        "signatures": {
+          "type": "object",
+          "description": "Evidence the AntiCheatDetector looks for. A profile may add signatures; it can never remove built-in ones.",
+          "additionalProperties": false,
+          "properties": {
+            "installFiles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "services": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "drivers": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "processes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "multiplayerOnly": {
+          "type": "boolean"
+        },
+        "settingsSyncedFromCloud": {
+          "type": "boolean",
+          "description": "Server/cloud overwrites local config (e.g. Valorant, CS2 via Steam Cloud). Edits may be reverted."
+        }
+      }
+    },
+    "allowedTiers": {
+      "type": "array",
+      "items": {
+        "enum": [
+          1,
+          2,
+          3
+        ]
+      },
+      "uniqueItems": true,
+      "minItems": 1,
+      "description": "Execution tiers this profile may use. 1=autonomous, 2=assisted safe mode, 3=vision agent."
+    },
+    "vision": {
+      "type": "object",
+      "description": "Required iff allowedTiers contains 3.",
+      "required": [
+        "singlePlayerVerified",
+        "menuPathHint"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "singlePlayerVerified": {
+          "const": true
+        },
+        "menuPathHint": {
+          "type": "string",
+          "description": "Plain-language hint for the navigator, e.g. 'Options > Graphics > Advanced'."
+        },
+        "maxSteps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200,
+          "default": 60
+        },
+        "allowedActions": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "click",
+              "key",
+              "scroll",
+              "wait"
+            ]
+          },
+          "default": [
+            "click",
+            "key",
+            "scroll",
+            "wait"
+          ]
+        }
+      }
+    },
+    "config": {
+      "type": "object",
+      "required": [
+        "files"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "files": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "pathTemplate",
+              "format"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_-]+$"
+              },
+              "pathTemplate": {
+                "type": "string",
+                "description": "Tokens: %LOCALAPPDATA% %APPDATA% %USERPROFILE% {InstallDir} {ProjectName} {ConfigPlatform} {SteamUserId}. ConfigPlatform for Unreal = Windows (UE5) | WindowsNoEditor (UE4) | WinGDK (Xbox/MS Store)."
+              },
+              "format": {
+                "enum": [
+                  "ini",
+                  "json",
+                  "xml",
+                  "kv-cfg",
+                  "vdf",
+                  "registry"
+                ]
+              },
+              "encoding": {
+                "enum": [
+                  "utf-8",
+                  "utf-8-bom",
+                  "utf-16le"
+                ],
+                "default": "utf-8"
+              },
+              "writeLocation": {
+                "enum": [
+                  "user-data",
+                  "install-dir"
+                ],
+                "default": "user-data",
+                "description": "AC-locked titles may only use 'user-data'."
+              },
+              "rewritesOnExit": {
+                "type": "boolean",
+                "default": false,
+                "description": "Game re-serialises the file on quit; adapter must write while the game is closed and re-verify after exit."
+              },
+              "readOnly": {
+                "type": "boolean",
+                "default": false,
+                "description": "GameBench only reads this file (settings snapshot). Lets an anti-cheat title's read-only file live outside user-data."
+              },
+              "readOnlyAfterWrite": {
+                "type": "boolean",
+                "default": false
+              },
+              "versionKey": {
+                "type": "string",
+                "description": "Key the game uses to invalidate stale config; adapter refuses to write if value changed since the profile was verified."
+              }
+            }
+          }
+        },
+        "adapter": {
+          "enum": [
+            "ue-gameusersettings",
+            "generic-ini",
+            "generic-json",
+            "generic-xml",
+            "kv-cfg",
+            "registry"
+          ],
+          "default": "generic-ini"
+        }
+      }
+    },
+    "settings": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/setting"
+      }
+    },
+    "presets": {
+      "type": "array",
+      "description": "Ordered lowest -> highest. Used for the coarse search phase.",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "values"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "values": {
+            "type": "object",
+            "description": "settingId -> value (must be a level value of that setting).",
+            "additionalProperties": {
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            }
+          },
+          "relativeGpuCost": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1,
+            "description": "Optional override. Normally preset cost is DERIVED from settings[].impact; set this only when the preset also touches settings not listed in the profile."
+          },
+          "relativeCpuCost": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1
+          }
+        }
+      }
+    },
+    "frameCap": {
+      "type": "object",
+      "description": "Where the game stores its FPS limit. Visuals mode writes {fps}=60 here at the end of a successful session.",
+      "required": [
+        "file",
+        "locator"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "type": "string",
+          "description": "config.files[].id"
+        },
+        "locator": {
+          "$ref": "#/$defs/setting/properties/locator"
+        },
+        "value": {
+          "$ref": "#/$defs/scalar",
+          "default": "{fps}"
+        }
+      }
+    },
+    "benchmark": {
+      "type": "object",
+      "required": [
+        "kind",
+        "processNames"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "none",
+            "cli",
+            "builtin-ui",
+            "scripted-map",
+            "manual-play"
+          ],
+          "description": "cli/scripted-map: fully automatic (Tier 1). builtin-ui: needs UI driving (Tier 3, or user clicks). manual-play: Tier 2."
+        },
+        "launch": {
+          "type": "object",
+          "required": [
+            "via"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "via": {
+              "enum": [
+                "exe",
+                "steam-uri",
+                "epic-uri",
+                "xbox-aumid",
+                "gog-exe"
+              ]
+            },
+            "target": {
+              "type": "string",
+              "description": "exe relative to InstallDir, or URI/AUMID template."
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Tokens: {w} {h} {hz} {seconds} {outDir}. Example: ['-benchmark','-seconds={seconds}','-ResX={w}','-ResY={h}']"
+            }
+          }
+        },
+        "processNames": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "description": "Exact exe names handed to PresentMon --process_name (the launcher exe is usually NOT the rendering process)."
+        },
+        "warmupSec": {
+          "type": "number",
+          "minimum": 0,
+          "default": 5
+        },
+        "durationSec": {
+          "type": "number",
+          "minimum": 10,
+          "default": 60
+        },
+        "captureSecTier2": {
+          "type": "number",
+          "minimum": 20,
+          "default": 30
+        },
+        "completion": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "enum": [
+                "process-exit",
+                "file-appears",
+                "log-line",
+                "timeout"
+              ]
+            },
+            "pattern": {
+              "type": "string"
+            },
+            "timeoutSec": {
+              "type": "number"
+            }
+          }
+        },
+        "nativeResultFile": {
+          "type": "string",
+          "description": "Optional built-in benchmark output used only to cross-check PresentMon."
+        },
+        "deterministic": {
+          "type": "boolean",
+          "description": "True when the scene is identical every run (fly-through). Enables tighter acceptance margins."
+        },
+        "requiresWarmupRun": {
+          "type": "boolean",
+          "default": true,
+          "description": "Discard one run to fill shader/PSO caches."
+        }
+      }
+    },
+    "solver": {
+      "type": "object",
+      "description": "Per-game overrides of solver defaults.",
+      "additionalProperties": false,
+      "properties": {
+        "maxRuns": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 8
+        },
+        "safetyMargin": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.2
+        },
+        "disallowUpscalerBelow": {
+          "type": "string",
+          "description": "Lowest upscaler level id the solver may select (image-quality floor)."
+        },
+        "allowFrameGeneration": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "verified": {
+      "type": "boolean",
+      "description": "True only when a human verified every setting key/value on a specific game build."
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "antiCheat": {
+            "properties": {
+              "kind": {
+                "not": {
+                  "const": "none"
+                }
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "allowedTiers": {
+            "items": {
+              "const": 2
+            }
+          },
+          "config": {
+            "properties": {
+              "files": {
+                "items": {
+                  "anyOf": [
+                    { "properties": { "readOnly": { "const": true } }, "required": [ "readOnly" ] },
+                    { "properties": { "writeLocation": { "const": "user-data" } } }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "allowedTiers": {
+            "contains": {
+              "const": 3
+            }
+          }
+        },
+        "required": [
+          "allowedTiers"
+        ]
+      },
+      "then": {
+        "required": [
+          "vision"
+        ],
+        "properties": {
+          "antiCheat": {
+            "properties": {
+              "kind": {
+                "const": "none"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "allowedTiers": {
+            "contains": {
+              "const": 1
+            }
+          }
+        },
+        "required": [
+          "allowedTiers"
+        ]
+      },
+      "then": {
+        "required": [
+          "presets",
+          "frameCap"
+        ],
+        "properties": {
+          "benchmark": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "cli",
+                  "scripted-map"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "scalar": {
+      "type": [
+        "string",
+        "number",
+        "boolean"
+      ]
+    },
+    "setting": {
+      "type": "object",
+      "required": [
+        "id",
+        "label",
+        "file",
+        "locator",
+        "type",
+        "levels",
+        "domain",
+        "adjustTier",
+        "impact"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_.]+$"
+        },
+        "label": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string",
+          "description": "config.files[].id"
+        },
+        "locator": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "section",
+                "key"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "section": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": [
+                "jsonPointer"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "jsonPointer": {
+                  "type": "string"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": [
+                "xpath"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "xpath": {
+                  "type": "string"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": [
+                "cfgKey"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "cfgKey": {
+                  "type": "string"
+                }
+              }
+            }
+          ]
+        },
+        "type": {
+          "enum": [
+            "enum",
+            "int",
+            "float",
+            "bool"
+          ]
+        },
+        "levels": {
+          "type": "array",
+          "minItems": 2,
+          "description": "Ordered lowest -> highest quality.",
+          "items": {
+            "type": "object",
+            "required": [
+              "value",
+              "costFactor",
+              "visualFactor"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "value": {
+                "$ref": "#/$defs/scalar"
+              },
+              "label": {
+                "type": "string"
+              },
+              "costFactor": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "Share of this setting's TOP-level cost still paid at this level (top = 1.0)."
+              },
+              "visualFactor": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "Share of this setting's visual contribution retained at this level (top = 1.0)."
+              }
+            }
+          }
+        },
+        "domain": {
+          "enum": [
+            "gpu",
+            "cpu",
+            "vram",
+            "gpu+cpu"
+          ],
+          "description": "Which resource the setting mainly relieves. Drives bottleneck-targeted adjustment."
+        },
+        "adjustTier": {
+          "enum": [
+            1,
+            2,
+            3
+          ],
+          "description": "Order in which the solver lowers it. 1 = cheap fidelity (shadows res, volumetrics, SSR); 2 = noticeable (GI, RT, effects, view distance); 3 = visual-critical (textures, resolution scale, upscaler, AA)."
+        },
+        "impact": {
+          "type": "object",
+          "required": [
+            "gpu",
+            "cpu",
+            "visual"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "gpu": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Fraction of max-settings GPU frame time recovered when this setting goes top -> bottom. Sum over all settings should be <= 1 (the remainder is fixed cost)."
+            },
+            "cpu": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Same, for CPU frame time."
+            },
+            "vramMb": {
+              "type": "number",
+              "minimum": 0,
+              "description": "VRAM at top level above bottom level."
+            },
+            "visual": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Perceptual importance: fidelity lost when going top -> bottom."
+            }
+          }
+        },
+        "modes": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "visuals": {
+              "$ref": "#/$defs/modeRule"
+            },
+            "performance": {
+              "$ref": "#/$defs/modeRule"
+            }
+          }
+        },
+        "requiresRestart": {
+          "type": "boolean",
+          "default": true
+        },
+        "requires": {
+          "type": "array",
+          "description": "Dependency: only meaningful when another setting has one of the listed values.",
+          "items": {
+            "type": "object",
+            "required": [
+              "setting",
+              "in"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "setting": {
+                "type": "string"
+              },
+              "in": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/scalar"
+                }
+              }
+            }
+          }
+        },
+        "hardware": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "vendors": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "nvidia",
+                  "amd",
+                  "intel"
+                ]
+              }
+            },
+            "minVramMb": {
+              "type": "integer"
+            },
+            "needsRayTracing": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    "modeRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "raiseEligible": {
+          "type": "boolean",
+          "default": true,
+          "description": "May the solver RAISE this when there is headroom? (Performance mode: false for shadows/GI/volumetrics; true for textures/AF/view distance.)"
+        },
+        "lowerEligible": {
+          "type": "boolean",
+          "default": true
+        },
+        "pin": {
+          "$ref": "#/$defs/scalar",
+          "description": "Force this value in this mode and never search it."
+        },
+        "visualWeightScale": {
+          "type": "number",
+          "minimum": 0,
+          "default": 1,
+          "description": "Multiplies impact.visual for this mode (Performance mode typically down-weights fidelity)."
+        }
+      }
+    }
+  }
+}

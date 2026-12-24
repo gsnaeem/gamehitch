@@ -1,0 +1,98 @@
+using System.Text.Json;
+using GameBench.Core;
+using GameBench.Platform.Config;
+
+namespace GameBench.Platform.Recording;
+
+public sealed class ProcessInfo
+{
+    public string Name { get; set; } = "";
+    public int Pid { get; set; }
+    public string Swap { get; set; } = "";
+    public int Frames { get; set; }
+    public double DurationSec { get; set; }
+}
+
+/// <summary>Everything about a recording except the frames themselves (those stay in capture.csv).</summary>
+public sealed class RecordingMeta
+{
+    public string Id { get; set; } = "";
+    public DateTime CreatedUtc { get; set; }
+    public string Title { get; set; } = "";
+    public string GameId { get; set; } = "";
+    public string GameName { get; set; } = "";
+    public string Process { get; set; } = "";
+    public int Pid { get; set; }
+    public string Swap { get; set; } = "";
+    public double DurationSec { get; set; }
+    public int Frames { get; set; }
+    /// <summary>Headline numbers for the list view (whole recording, first 3 s skipped).</summary>
+    public double AvgFps { get; set; }
+    public double P1Fps { get; set; }
+    public double RefreshHz { get; set; }
+    public string Gpu { get; set; } = "";
+    public string Cpu { get; set; } = "";
+    /// <summary>Free text: the in-game settings used (the user's own description).</summary>
+    public string Notes { get; set; } = "";
+    /// <summary>Selected analysis range in seconds; 0/0 = whole recording.</summary>
+    public double RangeFrom { get; set; }
+    public double RangeTo { get; set; }
+    public List<ProcessInfo> Processes { get; set; } = new();
+    /// <summary>Settings read from the game's config file when recording started (only for games with a profile).</summary>
+    public SettingsSnapshot? Settings { get; set; }
+
+    public string DisplayName => string.IsNullOrWhiteSpace(Title) ? $"{(GameName.Length > 0 ? GameName : Process)} · {CreatedUtc.ToLocalTime():MMM d, HH:mm}" : Title;
+}
+
+public sealed class RecordingStore
+{
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, PropertyNameCaseInsensitive = true };
+
+    public string Root { get; }
+
+    public RecordingStore(string? root = null) => Root = Directory.CreateDirectory(root ?? AppPaths.Recordings).FullName;
+
+    public static string NewId() => DateTime.Now.ToString("yyyyMMdd-HHmmss-fff");
+
+    public string Dir(string id) => Directory.CreateDirectory(Path.Combine(Root, id)).FullName;
+    public string CsvPath(string id) => Path.Combine(Dir(id), "capture.csv");
+    private string MetaPath(string id) => Path.Combine(Dir(id), "recording.json");
+
+    public void Save(RecordingMeta m) => File.WriteAllText(MetaPath(m.Id), JsonSerializer.Serialize(m, Json));
+
+    public List<RecordingMeta> List()
+    {
+        var list = new List<RecordingMeta>();
+        if (!Directory.Exists(Root)) return list;
+        foreach (var d in Directory.EnumerateDirectories(Root))
+        {
+            var f = Path.Combine(d, "recording.json");
+            if (!File.Exists(f)) continue;
+            try { var m = JsonSerializer.Deserialize<RecordingMeta>(File.ReadAllText(f), Json); if (m is not null && File.Exists(Path.Combine(d, "capture.csv"))) list.Add(m); }
+            catch { /* skip a corrupt entry rather than failing the whole list */ }
+        }
+        return list.OrderByDescending(m => m.CreatedUtc).ToList();
+    }
+
+    public void Delete(string id)
+    {
+        var d = Path.Combine(Root, id);
+        if (Directory.Exists(d) && Path.GetFullPath(d).StartsWith(Path.GetFullPath(Root), StringComparison.OrdinalIgnoreCase)) Directory.Delete(d, true);
+    }
+}
+
+/// <summary>Chooses which process in an all-process capture is "the game".</summary>
+public static class ProcessPicker
+{
+    public static ProcessCapture Pick(CaptureSet set, IReadOnlyList<GameRecord> library, out GameRecord? game)
+    {
+        var top = set.Processes[0];
+        var known = set.Processes
+            .Select(p => (cap: p, game: library.FirstOrDefault(g => g.ExeNames.Contains(p.Name, StringComparer.OrdinalIgnoreCase))))
+            .Where(x => x.game is not null && x.cap.Frames.Count >= 0.15 * top.Frames.Count)
+            .OrderByDescending(x => x.cap.Frames.Count).FirstOrDefault();
+        if (known.cap is not null) { game = known.game; return known.cap; }
+        game = null;
+        return top;
+    }
+}

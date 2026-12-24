@@ -1,0 +1,40 @@
+using System.Diagnostics;
+using System.Security.Principal;
+using System.Text.Json;
+using GameBench.Core;
+
+namespace GameBench.Platform.Engine;
+
+public static class Elevation
+{
+    public static bool IsElevated() => new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
+    public static bool InPerformanceLogUsers() => new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(new SecurityIdentifier("S-1-5-32-559"));
+    public static bool CanRunPresentMonDirectly() => IsElevated() || InPerformanceLogUsers();
+
+    /// <summary>One UAC prompt; takes effect after the user signs out and back in.</summary>
+    public static bool AddCurrentUserToPerformanceLogUsers()
+    {
+        var user = WindowsIdentity.GetCurrent().Name;
+        var psi = new ProcessStartInfo("net.exe", $"localgroup \"Performance Log Users\" \"{user}\" /add")
+        { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden };
+        try { using var p = Process.Start(psi); p?.WaitForExit(); return p?.ExitCode is 0 or 2; }   // 2 = already a member
+        catch { return false; }
+    }
+}
+
+public sealed class AppSettings
+{
+    /// <summary>One hotkey starts AND stops a recording.</summary>
+    public string Hotkey { get; set; } = "CTRL+SHIFT+F9";
+    /// <summary>Safety stop for a forgotten recording (a 2 h recording is ~250 MB).</summary>
+    public int MaxRecordMinutes { get; set; } = 120;
+    /// <summary>Goal the analysis is judged against: Visuals (60), Balanced (90), Performance (monitor Hz).</summary>
+    public OptimizeMode Goal { get; set; } = OptimizeMode.Balanced;
+    public bool ArmOnStartup { get; set; } = true;
+
+    public static AppSettings Load()
+    {
+        try { return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(AppPaths.SettingsFile)) ?? new(); } catch { return new(); }
+    }
+    public void Save() { try { File.WriteAllText(AppPaths.SettingsFile, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true })); } catch { } }
+}

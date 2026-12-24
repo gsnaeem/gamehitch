@@ -1,0 +1,598 @@
+{
+  "schemaVersion": 1,
+  "id": "ue-generic",
+  "displayName": "Unreal Engine game (generic GameUserSettings.ini)",
+  "engine": "unreal5",
+  "verified": false,
+  "notes": "Fallback for any Unreal Engine 4/5 game whose GameUserSettings.ini is found under %LOCALAPPDATA%\\<Project>\\Saved\\Config. Uses only the standard sg.* scalability groups, which many (not all) games honour.",
+  "match": {
+    "exeGlobs": [
+      "*-Win64-Shipping.exe",
+      "*-WinGDK-Shipping.exe"
+    ]
+  },
+  "antiCheat": {
+    "kind": "none"
+  },
+  "allowedTiers": [
+    2
+  ],
+  "config": {
+    "adapter": "ue-gameusersettings",
+    "files": [
+      {
+        "id": "gus",
+        "pathTemplate": "%LOCALAPPDATA%\\{Project}\\Saved\\Config\\*\\GameUserSettings.ini",
+        "format": "ini",
+        "writeLocation": "user-data",
+        "rewritesOnExit": true
+      }
+    ]
+  },
+  "settings": [
+    {
+      "id": "res_quality",
+      "label": "3D resolution",
+      "file": "gus",
+      "locator": {
+        "section": "ScalabilityGroups",
+        "key": "sg.ResolutionQuality"
+      },
+      "type": "enum",
+      "domain": "gpu",
+      "adjustTier": 3,
+      "levels": [
+        {
+          "value": "50",
+          "label": "50%",
+          "costFactor": 0.25,
+          "visualFactor": 0.35
+        },
+        {
+          "value": "67",
+          "label": "67%",
+          "costFactor": 0.45,
+          "visualFactor": 0.6
+        },
+        {
+          "value": "80",
+          "label": "80%",
+          "costFactor": 0.64,
+          "visualFactor": 0.78
+        },
+        {
+          "value": "100",
+          "label": "100%",
+          "costFactor": 1.0,
+          "visualFactor": 1.0
+        }
+      ],
+      "impact": {
+        "gpu": 0.3,
+        "cpu": 0,
+        "vramMb": 600,
+        "visual": 0.9
+      },
+      "modes": {
+        "performance": {
+          "lowerEligible": false,
+          "visualWeightScale": 0.6
+        }
+      }
+    },
+    {
+      "id": "shadow_quality",
+      "label": "Shadows",
+      "file": "gus",
+      "locator": {
+        "section": "ScalabilityGroups",
+        "key": "sg.ShadowQuality"
+      },
+      "type": "enum",
+      "domain": "gpu+cpu",
+      "adjustTier": 1,
+      "levels": [
+        {
+          "value": "0",
+          "label": "Low",
+          "costFactor": 0.15,
+          "visualFactor": 0.3
+        },
+        {
+          "value": "1",
+          "label": "Medium",
+          "costFactor": 0.4,
+          "visualFactor": 0.6
+        },
+        {
+          "value": "2",
+          "label": "High",
+          "costFactor": 0.7,
+          "visualFactor": 0.85
+        },
+        {
+          "value": "3",
+          "label": "Epic",
+          "costFactor": 1.0,
+          "visualFactor": 1.0
+        }
+      ],
+      "impact": {
+        "gpu": 0.12,
+        "cpu": 0.03,
+        "vramMb": 300,
+        "visual": 0.45
+      },
+      "modes": {
+        "performance": {
+          "raiseEligible": false,
+          "visualWeightScale": 0.3
+        }
+      }
+    },
+    {
+      "id": "gi_quality",
+      "label": "Global illumination",
+      "file": "gus",
+      "locator": {
+        "section": "ScalabilityGroups",
+        "key": "sg.GlobalIlluminationQuality"
+      },
+      "type": "enum",
+      "domain": "gpu",
+      "adjustTier": 2,
+      "levels": [
+        {
+          "value": "0",
+          "label": "Low",
+          "costFactor": 0.15,
+          "visualFactor": 0.3
+        },
+        {
+          "value": "1",
+          "label": "Medium",
+          "costFactor": 0.4,
+          "visualFactor": 0.6
+        },
+        {
+          "value": "2",
+          "label": "High",
+          "costFactor": 0.7,
+          "visualFactor": 0.85
+        },
+        {
+          "value": "3",
+          "label": "Epic",
+          "costFactor": 1.0,
+          "visualFactor": 1.0
+        }
+      ],
+      "impact": {
+        "gpu": 0.15,
+        "cpu": 0,
+        "vramMb": 400,
+        "visual": 0.7
+      },
+      "modes": {
+        "performance": {
+          "raiseEligible": false,
+          "visualWeightScale": 0.3
+        }
+      }
+    },
+    {
+      "id": "reflection_quality",
+      "label": "Reflections",
+      "file": "gus",
+      "locator": {
+        "section": "ScalabilityGroups",
+        "key": "sg.ReflectionQuality"
+      },
+      "type": "enum",
+      "domain": "gpu",
+      "adjustTier": 1,
+      "levels": [
+        {
+          "value": "0",
+          "label": "Low",
+          "costFactor": 0.15,
+          "visualFactor": 0.3
+        },
+        {
+          "value": "1",
+          "label": "Medium",
+          "costFactor": 0.4,
+          "visualFactor": 0.6
+        },
+        {
+          "value": "2",
+          "label": "High",
+          "costFactor": 0.7,
+          "visualFactor": 0.85
+        },
+        {
+          "value": "3",
+          "label": "Epic",
+          "costFactor": 1.0,
+          "visualFactor": 1.0
+        }
+      ],
+      "impact": {
+        "gpu": 0.08,
+        "cpu": 0,
+        "vramMb": 150,
+        "visual": 0.4
+      },
+      "modes": {
+        "performance": {
+          "raiseEligible": false,
+          "visualWeightScale": 0.3
+        }
+      }
+    },
+    {
+      "id": "post_quality",
+      "label": "Post processing",
+      "file": "gus",
+      "locator": {
+        "section": "ScalabilityGroups",
+        "key": "sg.PostProcessQuality"
+      },
+      "type": "enum",
+      "domain": "gpu",
+      "adjustTier": 1,
+      "levels": [
+        {
+          "value": "0",
+          "label": "Low",
+          "costFactor": 0.15,
+          "visualFactor": 0.3
+        },
+        {
+          "value": "1",
+          "label": "Medium",
+          "costFactor": 0.4,
+          "visualFactor": 0.6
+        },
+        {
+          "value": "2",
+          "label": "High",
+          "costFactor": 0.7,
+          "visualFactor": 0.85
+        },
+        {
+          "value": "3",
+          "label": "Epic",
+          "costFactor": 1.0,
+          "visualFactor": 1.0
+        }
+      ],
+      "impact": {
+        "gpu": 0.05,
+        "cpu": 0,
+        "vramMb": 0,
+        "visual": 0.25
+      },
+      "modes": {
+        "performance": {
+          "raiseEligible": false,
+          "visualWeightScale": 0.3
+        }
+      }
+    },
+    {
+      "id": "shading_quality",
+      "label": "Shading",
+      "file": "gus",
+      "locator": {
+        "section": "ScalabilityGroups",
+        "key": "sg.ShadingQuality"
+      },
+      "type": "enum",
+      "domain": "gpu",
+      "adjustTier": 2,
+      "levels": [
+        {
+          "value": "0",
+          "label": "Low",
+          "costFactor": 0.15,
+          "visualFactor": 0.3
+        },
+        {
+          "value": "1",
+          "label": "Medium",
+          "costFactor": 0.4,
+          "visualFactor": 0.6
+        },
+        {
+          "value": "2",
+          "label": "High",
+          "costFactor": 0.7,
+          "visualFactor": 0.85
+        },
+        {
+          "value": "3",
+          "label": "Epic",
+          "costFactor": 1.0,
+          "visualFactor": 1.0
+        }
+      ],
+      "impact": {
+        "gpu": 0.06,
+        "cpu": 0,
+        "vramMb": 0,
+        "visual": 0.35
+      },
+      "modes": {
+        "performance": {
+          "raiseEligible": false,
+          "visualWeightScale": 0.3
+        }
+      }
+    },
+    {
+      "id": "effects_quality",
+      "label": "Effects",
+      "file": "gus",
+      "locator": {
+        "section": "ScalabilityGroups",
+        "key": "sg.EffectsQuality"
+      },
+      "type": "enum",
+      "domain": "gpu+cpu",
+      "adjustTier": 1,
+      "levels": [
+        {
+          "value": "0",
+          "label": "Low",
+          "costFactor": 0.15,
+          "visualFactor": 0.3
+        },
+        {
+          "value": "1",
+          "label": "Medium",
+          "costFactor": 0.4,
+          "visualFactor": 0.6
+        },
+        {
+          "value": "2",
+          "label": "High",
+          "costFactor": 0.7,
+          "visualFactor": 0.85
+        },
+        {
+          "value": "3",
+          "label": "Epic",
+          "costFactor": 1.0,
+          "visualFactor": 1.0
+        }
+      ],
+      "impact": {
+        "gpu": 0.05,
+        "cpu": 0.04,
+        "vramMb": 100,
+        "visual": 0.3
+      },
+      "modes": {
+        "performance": {
+          "raiseEligible": false,
+          "visualWeightScale": 0.3
+        }
+      }
+    },
+    {
+      "id": "foliage_quality",
+      "label": "Foliage",
+      "file": "gus",
+      "locator": {
+        "section": "ScalabilityGroups",
+        "key": "sg.FoliageQuality"
+      },
+      "type": "enum",
+      "domain": "gpu+cpu",
+      "adjustTier": 1,
+      "levels": [
+        {
+          "value": "0",
+          "label": "Low",
+          "costFactor": 0.15,
+          "visualFactor": 0.3
+        },
+        {
+          "value": "1",
+          "label": "Medium",
+          "costFactor": 0.4,
+          "visualFactor": 0.6
+        },
+        {
+          "value": "2",
+          "label": "High",
+          "costFactor": 0.7,
+          "visualFactor": 0.85
+        },
+        {
+          "value": "3",
+          "label": "Epic",
+          "costFactor": 1.0,
+          "visualFactor": 1.0
+        }
+      ],
+      "impact": {
+        "gpu": 0.03,
+        "cpu": 0.04,
+        "vramMb": 50,
+        "visual": 0.2
+      },
+      "modes": {
+        "performance": {
+          "raiseEligible": false,
+          "visualWeightScale": 0.3
+        }
+      }
+    },
+    {
+      "id": "view_distance",
+      "label": "View distance",
+      "file": "gus",
+      "locator": {
+        "section": "ScalabilityGroups",
+        "key": "sg.ViewDistanceQuality"
+      },
+      "type": "enum",
+      "domain": "cpu",
+      "adjustTier": 2,
+      "levels": [
+        {
+          "value": "0",
+          "label": "Low",
+          "costFactor": 0.15,
+          "visualFactor": 0.3
+        },
+        {
+          "value": "1",
+          "label": "Medium",
+          "costFactor": 0.4,
+          "visualFactor": 0.6
+        },
+        {
+          "value": "2",
+          "label": "High",
+          "costFactor": 0.7,
+          "visualFactor": 0.85
+        },
+        {
+          "value": "3",
+          "label": "Epic",
+          "costFactor": 1.0,
+          "visualFactor": 1.0
+        }
+      ],
+      "impact": {
+        "gpu": 0.03,
+        "cpu": 0.12,
+        "vramMb": 0,
+        "visual": 0.4
+      },
+      "modes": {
+        "performance": {
+          "raiseEligible": true,
+          "visualWeightScale": 1.0
+        }
+      }
+    },
+    {
+      "id": "texture_quality",
+      "label": "Textures",
+      "file": "gus",
+      "locator": {
+        "section": "ScalabilityGroups",
+        "key": "sg.TextureQuality"
+      },
+      "type": "enum",
+      "domain": "vram",
+      "adjustTier": 3,
+      "levels": [
+        {
+          "value": "0",
+          "label": "Low",
+          "costFactor": 0.15,
+          "visualFactor": 0.3
+        },
+        {
+          "value": "1",
+          "label": "Medium",
+          "costFactor": 0.4,
+          "visualFactor": 0.6
+        },
+        {
+          "value": "2",
+          "label": "High",
+          "costFactor": 0.7,
+          "visualFactor": 0.85
+        },
+        {
+          "value": "3",
+          "label": "Epic",
+          "costFactor": 1.0,
+          "visualFactor": 1.0
+        }
+      ],
+      "impact": {
+        "gpu": 0.01,
+        "cpu": 0,
+        "vramMb": 2500,
+        "visual": 0.65
+      },
+      "modes": {
+        "performance": {
+          "raiseEligible": true,
+          "visualWeightScale": 1.0
+        }
+      }
+    },
+    {
+      "id": "aa_quality",
+      "label": "Anti-aliasing",
+      "file": "gus",
+      "locator": {
+        "section": "ScalabilityGroups",
+        "key": "sg.AntiAliasingQuality"
+      },
+      "type": "enum",
+      "domain": "gpu",
+      "adjustTier": 3,
+      "levels": [
+        {
+          "value": "0",
+          "label": "Low",
+          "costFactor": 0.15,
+          "visualFactor": 0.3
+        },
+        {
+          "value": "1",
+          "label": "Medium",
+          "costFactor": 0.4,
+          "visualFactor": 0.6
+        },
+        {
+          "value": "2",
+          "label": "High",
+          "costFactor": 0.7,
+          "visualFactor": 0.85
+        },
+        {
+          "value": "3",
+          "label": "Epic",
+          "costFactor": 1.0,
+          "visualFactor": 1.0
+        }
+      ],
+      "impact": {
+        "gpu": 0.04,
+        "cpu": 0,
+        "vramMb": 0,
+        "visual": 0.35
+      },
+      "modes": {
+        "performance": {
+          "raiseEligible": true,
+          "visualWeightScale": 1.0
+        }
+      }
+    }
+  ],
+  "frameCap": {
+    "file": "gus",
+    "locator": {
+      "section": "/Script/Engine.GameUserSettings",
+      "key": "FrameRateLimit"
+    },
+    "value": "{fps}"
+  },
+  "benchmark": {
+    "kind": "manual-play",
+    "processNames": [
+      "game.exe"
+    ]
+  }
+}

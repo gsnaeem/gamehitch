@@ -1,0 +1,454 @@
+{
+  "schemaVersion": 1,
+  "id": "rocket-league",
+  "displayName": "Rocket League",
+  "engine": "unreal3",
+  "verified": false,
+  "notes": "Starter profile built from the game's own TASystemSettings.ini keys. Weights are priors; GameBench re-calibrates them from your measured GPU/CPU time. Rocket League is CPU-bound on most modern GPUs, so expect the CPU-side advice to matter.",
+  "match": {
+    "nameContains": [
+      "Rocket League"
+    ]
+  },
+  "antiCheat": {
+    "kind": "eac",
+    "settingsSyncedFromCloud": false
+  },
+  "allowedTiers": [
+    2
+  ],
+  "config": {
+    "adapter": "generic-ini",
+    "files": [
+      {
+        "id": "sys",
+        "pathTemplate": "%USERPROFILE%\\Documents\\My Games\\Rocket League\\TAGame\\Config\\TASystemSettings.ini",
+        "format": "ini",
+        "writeLocation": "user-data",
+        "rewritesOnExit": true
+      }
+    ]
+  },
+  "settings": [
+    {
+      "id": "detail_mode",
+      "label": "Render detail",
+      "file": "sys",
+      "locator": {
+        "section": "SystemSettings",
+        "key": "DetailMode"
+      },
+      "type": "enum",
+      "domain": "gpu+cpu",
+      "adjustTier": 2,
+      "levels": [
+        {
+          "value": "0",
+          "label": "Performance",
+          "costFactor": 0.55,
+          "visualFactor": 0.4
+        },
+        {
+          "value": "1",
+          "label": "Quality",
+          "costFactor": 0.8,
+          "visualFactor": 0.75
+        },
+        {
+          "value": "2",
+          "label": "High quality",
+          "costFactor": 1.0,
+          "visualFactor": 1.0
+        }
+      ],
+      "impact": {
+        "gpu": 0.08,
+        "cpu": 0.05,
+        "vramMb": 0,
+        "visual": 0.55
+      },
+      "modes": {
+        "performance": {
+          "raiseEligible": false,
+          "visualWeightScale": 0.3
+        }
+      }
+    },
+    {
+      "id": "dynamic_shadows",
+      "label": "Dynamic shadows",
+      "file": "sys",
+      "locator": {
+        "section": "SystemSettings",
+        "key": "DynamicShadows"
+      },
+      "type": "enum",
+      "domain": "gpu+cpu",
+      "adjustTier": 1,
+      "levels": [
+        {
+          "value": "False",
+          "label": "Off",
+          "costFactor": 0.0,
+          "visualFactor": 0.0
+        },
+        {
+          "value": "True",
+          "label": "On",
+          "costFactor": 1.0,
+          "visualFactor": 1.0
+        }
+      ],
+      "impact": {
+        "gpu": 0.1,
+        "cpu": 0.03,
+        "vramMb": 0,
+        "visual": 0.45
+      },
+      "modes": {
+        "performance": {
+          "raiseEligible": false,
+          "visualWeightScale": 0.3
+        }
+      }
+    },
+    {
+      "id": "ambient_occlusion",
+      "label": "Ambient occlusion",
+      "file": "sys",
+      "locator": {
+        "section": "SystemSettings",
+        "key": "AmbientOcclusion"
+      },
+      "type": "enum",
+      "domain": "gpu",
+      "adjustTier": 2,
+      "levels": [
+        {
+          "value": "False",
+          "label": "Off",
+          "costFactor": 0.0,
+          "visualFactor": 0.0
+        },
+        {
+          "value": "True",
+          "label": "On",
+          "costFactor": 1.0,
+          "visualFactor": 1.0
+        }
+      ],
+      "impact": {
+        "gpu": 0.12,
+        "cpu": 0,
+        "vramMb": 0,
+        "visual": 0.35
+      },
+      "modes": {
+        "performance": {
+          "raiseEligible": false,
+          "visualWeightScale": 0.3
+        }
+      }
+    },
+    {
+      "id": "bloom",
+      "label": "Bloom",
+      "file": "sys",
+      "locator": {
+        "section": "SystemSettings",
+        "key": "Bloom"
+      },
+      "type": "enum",
+      "domain": "gpu",
+      "adjustTier": 1,
+      "levels": [
+        {
+          "value": "False",
+          "label": "Off",
+          "costFactor": 0.0,
+          "visualFactor": 0.0
+        },
+        {
+          "value": "True",
+          "label": "On",
+          "costFactor": 1.0,
+          "visualFactor": 1.0
+        }
+      ],
+      "impact": {
+        "gpu": 0.03,
+        "cpu": 0,
+        "vramMb": 0,
+        "visual": 0.2
+      },
+      "modes": {
+        "performance": {
+          "raiseEligible": false,
+          "visualWeightScale": 0.3
+        }
+      }
+    },
+    {
+      "id": "depth_of_field",
+      "label": "Depth of field",
+      "file": "sys",
+      "locator": {
+        "section": "SystemSettings",
+        "key": "DepthOfField"
+      },
+      "type": "enum",
+      "domain": "gpu",
+      "adjustTier": 1,
+      "levels": [
+        {
+          "value": "False",
+          "label": "Off",
+          "costFactor": 0.0,
+          "visualFactor": 0.0
+        },
+        {
+          "value": "True",
+          "label": "On",
+          "costFactor": 1.0,
+          "visualFactor": 1.0
+        }
+      ],
+      "impact": {
+        "gpu": 0.04,
+        "cpu": 0,
+        "vramMb": 0,
+        "visual": 0.15
+      },
+      "modes": {
+        "performance": {
+          "raiseEligible": false,
+          "visualWeightScale": 0.3
+        }
+      }
+    },
+    {
+      "id": "light_shafts",
+      "label": "Light shafts",
+      "file": "sys",
+      "locator": {
+        "section": "SystemSettings",
+        "key": "bAllowLightShafts"
+      },
+      "type": "enum",
+      "domain": "gpu",
+      "adjustTier": 1,
+      "levels": [
+        {
+          "value": "False",
+          "label": "Off",
+          "costFactor": 0.0,
+          "visualFactor": 0.0
+        },
+        {
+          "value": "True",
+          "label": "On",
+          "costFactor": 1.0,
+          "visualFactor": 1.0
+        }
+      ],
+      "impact": {
+        "gpu": 0.03,
+        "cpu": 0,
+        "vramMb": 0,
+        "visual": 0.15
+      },
+      "modes": {
+        "performance": {
+          "raiseEligible": false,
+          "visualWeightScale": 0.3
+        }
+      }
+    },
+    {
+      "id": "lens_flares",
+      "label": "Lens flares",
+      "file": "sys",
+      "locator": {
+        "section": "SystemSettings",
+        "key": "LensFlares"
+      },
+      "type": "enum",
+      "domain": "gpu",
+      "adjustTier": 1,
+      "levels": [
+        {
+          "value": "False",
+          "label": "Off",
+          "costFactor": 0.0,
+          "visualFactor": 0.0
+        },
+        {
+          "value": "True",
+          "label": "On",
+          "costFactor": 1.0,
+          "visualFactor": 1.0
+        }
+      ],
+      "impact": {
+        "gpu": 0.01,
+        "cpu": 0,
+        "vramMb": 0,
+        "visual": 0.08
+      },
+      "modes": {
+        "performance": {
+          "raiseEligible": false,
+          "visualWeightScale": 0.3
+        }
+      }
+    },
+    {
+      "id": "motion_blur",
+      "label": "Motion blur",
+      "file": "sys",
+      "locator": {
+        "section": "SystemSettings",
+        "key": "MotionBlur"
+      },
+      "type": "enum",
+      "domain": "gpu",
+      "adjustTier": 1,
+      "levels": [
+        {
+          "value": "False",
+          "label": "Off",
+          "costFactor": 0.0,
+          "visualFactor": 0.0
+        },
+        {
+          "value": "True",
+          "label": "On",
+          "costFactor": 1.0,
+          "visualFactor": 1.0
+        }
+      ],
+      "impact": {
+        "gpu": 0.02,
+        "cpu": 0,
+        "vramMb": 0,
+        "visual": 0.05
+      },
+      "modes": {
+        "visuals": {
+          "raiseEligible": false
+        },
+        "performance": {
+          "raiseEligible": false
+        }
+      }
+    },
+    {
+      "id": "anisotropy",
+      "label": "Anisotropic filtering",
+      "file": "sys",
+      "locator": {
+        "section": "SystemSettings",
+        "key": "MaxAnisotropy"
+      },
+      "type": "enum",
+      "domain": "gpu",
+      "adjustTier": 3,
+      "levels": [
+        {
+          "value": "2",
+          "label": "2x",
+          "costFactor": 0.97,
+          "visualFactor": 0.55
+        },
+        {
+          "value": "4",
+          "label": "4x",
+          "costFactor": 0.98,
+          "visualFactor": 0.75
+        },
+        {
+          "value": "8",
+          "label": "8x",
+          "costFactor": 0.99,
+          "visualFactor": 0.9
+        },
+        {
+          "value": "16",
+          "label": "16x",
+          "costFactor": 1.0,
+          "visualFactor": 1.0
+        }
+      ],
+      "impact": {
+        "gpu": 0.02,
+        "cpu": 0,
+        "vramMb": 0,
+        "visual": 0.2
+      },
+      "modes": {
+        "performance": {
+          "raiseEligible": true,
+          "visualWeightScale": 1.0
+        }
+      }
+    },
+    {
+      "id": "render_scale",
+      "label": "Render scale",
+      "file": "sys",
+      "locator": {
+        "section": "SystemSettings",
+        "key": "ScreenPercentage"
+      },
+      "type": "enum",
+      "domain": "gpu",
+      "adjustTier": 3,
+      "levels": [
+        {
+          "value": "70.000000",
+          "label": "70%",
+          "costFactor": 0.5,
+          "visualFactor": 0.55
+        },
+        {
+          "value": "85.000000",
+          "label": "85%",
+          "costFactor": 0.75,
+          "visualFactor": 0.8
+        },
+        {
+          "value": "100.000000",
+          "label": "100%",
+          "costFactor": 1.0,
+          "visualFactor": 1.0
+        }
+      ],
+      "impact": {
+        "gpu": 0.3,
+        "cpu": 0,
+        "vramMb": 0,
+        "visual": 0.85
+      },
+      "modes": {
+        "performance": {
+          "lowerEligible": false,
+          "visualWeightScale": 0.6
+        }
+      }
+    }
+  ],
+  "frameCap": {
+    "file": "sys",
+    "locator": {
+      "section": "SystemSettings",
+      "key": "CustomFPS"
+    },
+    "value": "{fps}"
+  },
+  "benchmark": {
+    "kind": "manual-play",
+    "processNames": [
+      "game.exe"
+    ]
+  }
+}
