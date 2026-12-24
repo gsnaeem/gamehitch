@@ -1,0 +1,259 @@
+{
+  "schemaVersion": 1,
+  "id": "apex-legends",
+  "displayName": "Apex Legends",
+  "engine": "source-respawn",
+  "verified": false,
+  "notes": "Starter profile: only the videoconfig.txt keys whose meaning is well known (volumetric lighting, ambient occlusion, anisotropic filtering, impact marks, effects CPU level). Shadow, model-detail and texture-streaming keys are not mapped yet. Apex has no FPS-cap key in videoconfig.txt, so no cap is written.",
+  "match": {
+    "steamAppId": 1172470
+  },
+  "antiCheat": {
+    "kind": "other",
+    "settingsSyncedFromCloud": false
+  },
+  "allowedTiers": [
+    2
+  ],
+  "config": {
+    "adapter": "kv-cfg",
+    "files": [
+      {
+        "id": "video",
+        "pathTemplate": "{SavedGames}\\Respawn\\Apex\\local\\videoconfig.txt",
+        "format": "kv-cfg",
+        "writeLocation": "user-data",
+        "rewritesOnExit": true
+      }
+    ]
+  },
+  "settings": [
+    {
+      "id": "volumetric_lighting",
+      "label": "Volumetric lighting",
+      "file": "video",
+      "locator": {
+        "cfgKey": "setting.volumetric_lighting"
+      },
+      "type": "enum",
+      "domain": "gpu",
+      "adjustTier": 1,
+      "levels": [
+        {
+          "value": "0",
+          "label": "Off",
+          "costFactor": 0.0,
+          "visualFactor": 0.0
+        },
+        {
+          "value": "1",
+          "label": "On",
+          "costFactor": 1.0,
+          "visualFactor": 1.0
+        }
+      ],
+      "impact": {
+        "gpu": 0.06,
+        "cpu": 0,
+        "vramMb": 0,
+        "visual": 0.3
+      },
+      "modes": {
+        "performance": {
+          "raiseEligible": false,
+          "visualWeightScale": 0.3
+        }
+      }
+    },
+    {
+      "id": "ssao_quality",
+      "label": "Ambient occlusion quality",
+      "file": "video",
+      "locator": {
+        "cfgKey": "setting.ssao_quality"
+      },
+      "type": "enum",
+      "domain": "gpu",
+      "adjustTier": 2,
+      "levels": [
+        {
+          "value": "0",
+          "label": "Off",
+          "costFactor": 0.0,
+          "visualFactor": 0.0
+        },
+        {
+          "value": "1",
+          "label": "Low",
+          "costFactor": 0.4,
+          "visualFactor": 0.45
+        },
+        {
+          "value": "2",
+          "label": "Medium",
+          "costFactor": 0.7,
+          "visualFactor": 0.75
+        },
+        {
+          "value": "3",
+          "label": "High",
+          "costFactor": 1.0,
+          "visualFactor": 1.0
+        }
+      ],
+      "impact": {
+        "gpu": 0.08,
+        "cpu": 0,
+        "vramMb": 0,
+        "visual": 0.35
+      },
+      "modes": {
+        "performance": {
+          "raiseEligible": false,
+          "visualWeightScale": 0.3
+        }
+      }
+    },
+    {
+      "id": "anisotropic",
+      "label": "Anisotropic filtering",
+      "file": "video",
+      "locator": {
+        "cfgKey": "setting.mat_forceaniso"
+      },
+      "type": "enum",
+      "domain": "gpu",
+      "adjustTier": 3,
+      "levels": [
+        {
+          "value": "0",
+          "label": "Off",
+          "costFactor": 0.96,
+          "visualFactor": 0.3
+        },
+        {
+          "value": "2",
+          "label": "2x",
+          "costFactor": 0.97,
+          "visualFactor": 0.55
+        },
+        {
+          "value": "4",
+          "label": "4x",
+          "costFactor": 0.98,
+          "visualFactor": 0.75
+        },
+        {
+          "value": "8",
+          "label": "8x",
+          "costFactor": 0.99,
+          "visualFactor": 0.9
+        },
+        {
+          "value": "16",
+          "label": "16x",
+          "costFactor": 1.0,
+          "visualFactor": 1.0
+        }
+      ],
+      "impact": {
+        "gpu": 0.02,
+        "cpu": 0,
+        "vramMb": 0,
+        "visual": 0.25
+      },
+      "modes": {
+        "performance": {
+          "raiseEligible": true,
+          "visualWeightScale": 1.0
+        }
+      }
+    },
+    {
+      "id": "impact_marks",
+      "label": "Impact marks",
+      "file": "video",
+      "locator": {
+        "cfgKey": "setting.r_createmodeldecals"
+      },
+      "type": "enum",
+      "domain": "gpu+cpu",
+      "adjustTier": 1,
+      "levels": [
+        {
+          "value": "0",
+          "label": "Off",
+          "costFactor": 0.0,
+          "visualFactor": 0.0
+        },
+        {
+          "value": "1",
+          "label": "On",
+          "costFactor": 1.0,
+          "visualFactor": 1.0
+        }
+      ],
+      "impact": {
+        "gpu": 0.01,
+        "cpu": 0.02,
+        "vramMb": 0,
+        "visual": 0.1
+      },
+      "modes": {
+        "performance": {
+          "raiseEligible": false,
+          "visualWeightScale": 0.3
+        }
+      }
+    },
+    {
+      "id": "effects_cpu",
+      "label": "Effects (particle CPU level)",
+      "file": "video",
+      "locator": {
+        "cfgKey": "setting.particle_cpu_level"
+      },
+      "type": "enum",
+      "domain": "cpu",
+      "adjustTier": 2,
+      "levels": [
+        {
+          "value": "0",
+          "label": "Low",
+          "costFactor": 0.5,
+          "visualFactor": 0.35
+        },
+        {
+          "value": "1",
+          "label": "Medium",
+          "costFactor": 0.75,
+          "visualFactor": 0.7
+        },
+        {
+          "value": "2",
+          "label": "High",
+          "costFactor": 1.0,
+          "visualFactor": 1.0
+        }
+      ],
+      "impact": {
+        "gpu": 0.02,
+        "cpu": 0.08,
+        "vramMb": 0,
+        "visual": 0.3
+      },
+      "modes": {
+        "performance": {
+          "raiseEligible": false,
+          "visualWeightScale": 0.3
+        }
+      }
+    }
+  ],
+  "benchmark": {
+    "kind": "manual-play",
+    "processNames": [
+      "game.exe"
+    ]
+  }
+}

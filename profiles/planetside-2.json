@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "id": "planetside-2",
+  "displayName": "PlanetSide 2",
+  "engine": "custom",
+  "verified": false,
+  "notes": "Snapshot only: GameBench reads UserOptions.ini in the game folder when a recording starts so each recording shows the quality settings in use. It never writes this file. Level labels are the raw values from the file (0 = lowest in the game's menu, assumed, not yet confirmed). No impact data, so the optimizer makes no suggestions for this game.",
+  "match": {
+    "steamAppId": 218230
+  },
+  "antiCheat": {
+    "kind": "battleye",
+    "settingsSyncedFromCloud": false
+  },
+  "allowedTiers": [
+    2
+  ],
+  "config": {
+    "adapter": "generic-ini",
+    "files": [
+      {
+        "id": "userOptions",
+        "pathTemplate": "{InstallDir}\\UserOptions.ini",
+        "format": "ini",
+        "writeLocation": "install-dir",
+        "readOnly": true
+      }
+    ]
+  },
+  "settings": [
+    { "id": "shadows", "label": "Shadows", "file": "userOptions", "locator": { "section": "Rendering", "key": "ShadowQuality" }, "type": "enum", "domain": "gpu", "adjustTier": 2,
+      "levels": [ { "value": "0", "label": "0", "costFactor": 0, "visualFactor": 0 }, { "value": "1", "label": "1", "costFactor": 0, "visualFactor": 0 }, { "value": "2", "label": "2", "costFactor": 0, "visualFactor": 0 }, { "value": "3", "label": "3", "costFactor": 0, "visualFactor": 0 } ],
+      "impact": { "gpu": 0, "cpu": 0, "vramMb": 0, "visual": 0 }, "modes": {} },
+    { "id": "textures", "label": "Textures", "file": "userOptions", "locator": { "section": "Rendering", "key": "TextureQuality" }, "type": "enum", "domain": "gpu", "adjustTier": 2,
+      "levels": [ { "value": "0", "label": "0", "costFactor": 0, "visualFactor": 0 }, { "value": "1", "label": "1", "costFactor": 0, "visualFactor": 0 }, { "value": "2", "label": "2", "costFactor": 0, "visualFactor": 0 }, { "value": "3", "label": "3", "costFactor": 0, "visualFactor": 0 } ],
+      "impact": { "gpu": 0, "cpu": 0, "vramMb": 0, "visual": 0 }, "modes": {} },
+    { "id": "flora", "label": "Flora", "file": "userOptions", "locator": { "section": "Rendering", "key": "FloraQuality" }, "type": "enum", "domain": "gpu", "adjustTier": 2,
+      "levels": [ { "value": "0", "label": "0", "costFactor": 0, "visualFactor": 0 }, { "value": "1", "label": "1", "costFactor": 0, "visualFactor": 0 }, { "value": "2", "label": "2", "costFactor": 0, "visualFactor": 0 }, { "value": "3", "label": "3", "costFactor": 0, "visualFactor": 0 } ],
+      "impact": { "gpu": 0, "cpu": 0, "vramMb": 0, "visual": 0 }, "modes": {} },
+    { "id": "terrain", "label": "Terrain", "file": "userOptions", "locator": { "section": "Rendering", "key": "TerrainQuality" }, "type": "enum", "domain": "gpu", "adjustTier": 2,
+      "levels": [ { "value": "0", "label": "0", "costFactor": 0, "visualFactor": 0 }, { "value": "1", "label": "1", "costFactor": 0, "visualFactor": 0 }, { "value": "2", "label": "2", "costFactor": 0, "visualFactor": 0 }, { "value": "3", "label": "3", "costFactor": 0, "visualFactor": 0 } ],
+      "impact": { "gpu": 0, "cpu": 0, "vramMb": 0, "visual": 0 }, "modes": {} },
+    { "id": "water", "label": "Water", "file": "userOptions", "locator": { "section": "Rendering", "key": "WaterQuality" }, "type": "enum", "domain": "gpu", "adjustTier": 2,
+      "levels": [ { "value": "0", "label": "0", "costFactor": 0, "visualFactor": 0 }, { "value": "1", "label": "1", "costFactor": 0, "visualFactor": 0 }, { "value": "2", "label": "2", "costFactor": 0, "visualFactor": 0 }, { "value": "3", "label": "3", "costFactor": 0, "visualFactor": 0 } ],
+      "impact": { "gpu": 0, "cpu": 0, "vramMb": 0, "visual": 0 }, "modes": {} },
+    { "id": "lighting", "label": "Lighting", "file": "userOptions", "locator": { "section": "Rendering", "key": "LightingQuality" }, "type": "enum", "domain": "gpu", "adjustTier": 2,
+      "levels": [ { "value": "0", "label": "0", "costFactor": 0, "visualFactor": 0 }, { "value": "1", "label": "1", "costFactor": 0, "visualFactor": 0 }, { "value": "2", "label": "2", "costFactor": 0, "visualFactor": 0 }, { "value": "3", "label": "3", "costFactor": 0, "visualFactor": 0 } ],
+      "impact": { "gpu": 0, "cpu": 0, "vramMb": 0, "visual": 0 }, "modes": {} },
+    { "id": "effects", "label": "Effects", "file": "userOptions", "locator": { "section": "Rendering", "key": "EffectsQuality" }, "type": "enum", "domain": "gpu", "adjustTier": 2,
+      "levels": [ { "value": "0", "label": "0", "costFactor": 0, "visualFactor": 0 }, { "value": "1", "label": "1", "costFactor": 0, "visualFactor": 0 }, { "value": "2", "label": "2", "costFactor": 0, "visualFactor": 0 }, { "value": "3", "label": "3", "costFactor": 0, "visualFactor": 0 } ],
+      "impact": { "gpu": 0, "cpu": 0, "vramMb": 0, "visual": 0 }, "modes": {} },
+    { "id": "models", "label": "Model detail", "file": "userOptions", "locator": { "section": "Rendering", "key": "ModelQuality" }, "type": "enum", "domain": "gpu", "adjustTier": 2,
+      "levels": [ { "value": "0", "label": "0", "costFactor": 0, "visualFactor": 0 }, { "value": "1", "label": "1", "costFactor": 0, "visualFactor": 0 }, { "value": "2", "label": "2", "costFactor": 0, "visualFactor": 0 }, { "value": "3", "label": "3", "costFactor": 0, "visualFactor": 0 } ],
+      "impact": { "gpu": 0, "cpu": 0, "vramMb": 0, "visual": 0 }, "modes": {} },
+    { "id": "graphics", "label": "Graphics quality", "file": "userOptions", "locator": { "section": "Rendering", "key": "GraphicsQuality" }, "type": "enum", "domain": "gpu", "adjustTier": 2,
+      "levels": [ { "value": "0", "label": "0", "costFactor": 0, "visualFactor": 0 }, { "value": "1", "label": "1", "costFactor": 0, "visualFactor": 0 }, { "value": "2", "label": "2", "costFactor": 0, "visualFactor": 0 }, { "value": "3", "label": "3", "costFactor": 0, "visualFactor": 0 } ],
+      "impact": { "gpu": 0, "cpu": 0, "vramMb": 0, "visual": 0 }, "modes": {} },
+    { "id": "aa", "label": "Anti-aliasing", "file": "userOptions", "locator": { "section": "Rendering", "key": "AAQuality" }, "type": "enum", "domain": "gpu", "adjustTier": 2,
+      "levels": [ { "value": "0", "label": "0", "costFactor": 0, "visualFactor": 0 }, { "value": "1", "label": "1", "costFactor": 0, "visualFactor": 0 }, { "value": "2", "label": "2", "costFactor": 0, "visualFactor": 0 }, { "value": "3", "label": "3", "costFactor": 0, "visualFactor": 0 } ],
+      "impact": { "gpu": 0, "cpu": 0, "vramMb": 0, "visual": 0 }, "modes": {} },
+    { "id": "dlss", "label": "DLSS quality", "file": "userOptions", "locator": { "section": "Rendering", "key": "DLSSQuality" }, "type": "enum", "domain": "gpu", "adjustTier": 2,
+      "levels": [ { "value": "-1", "label": "-1", "costFactor": 0, "visualFactor": 0 }, { "value": "0", "label": "0", "costFactor": 0, "visualFactor": 0 }, { "value": "1", "label": "1", "costFactor": 0, "visualFactor": 0 }, { "value": "2", "label": "2", "costFactor": 0, "visualFactor": 0 }, { "value": "3", "label": "3", "costFactor": 0, "visualFactor": 0 } ],
+      "impact": { "gpu": 0, "cpu": 0, "vramMb": 0, "visual": 0 }, "modes": {} },
+    { "id": "fsr", "label": "FSR quality", "file": "userOptions", "locator": { "section": "Rendering", "key": "FSRQuality" }, "type": "enum", "domain": "gpu", "adjustTier": 2,
+      "levels": [ { "value": "-1", "label": "-1", "costFactor": 0, "visualFactor": 0 }, { "value": "0", "label": "0", "costFactor": 0, "visualFactor": 0 }, { "value": "1", "label": "1", "costFactor": 0, "visualFactor": 0 }, { "value": "2", "label": "2", "costFactor": 0, "visualFactor": 0 }, { "value": "3", "label": "3", "costFactor": 0, "visualFactor": 0 } ],
+      "impact": { "gpu": 0, "cpu": 0, "vramMb": 0, "visual": 0 }, "modes": {} },
+    { "id": "vsync", "label": "V-Sync", "file": "userOptions", "locator": { "section": "Rendering", "key": "VSync" }, "type": "enum", "domain": "gpu", "adjustTier": 2,
+      "levels": [ { "value": "0", "label": "Off", "costFactor": 0, "visualFactor": 0 }, { "value": "1", "label": "On", "costFactor": 0, "visualFactor": 0 } ],
+      "impact": { "gpu": 0, "cpu": 0, "vramMb": 0, "visual": 0 }, "modes": {} }
+  ]
+}
