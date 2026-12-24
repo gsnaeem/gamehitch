@@ -42,9 +42,11 @@ Other checks:
 ## Things to keep true
 
 - `GameBench.Core` holds the analysis. Keep it free of device, registry and UI code.
-- GameBench's own code must not inject into, draw over, hook or write to a game process or its files. Reading a
+- GameBench's own code must not inject into, hook or write to a game process or its files. The notice shown over a game
+  stays an ordinary window that ignores the mouse and never takes focus. Reading a
   game's settings files is allowed when it is read-only.
-- Do not add network calls, telemetry or uploads. The README says recordings never leave the PC.
+- Do not add usage tracking or uploads. The README says recordings never leave the PC. Open an issue before adding any
+  other network call.
 - Do not add a driver.
 - Do not commit recordings, `dist\`, or anything from `%LOCALAPPDATA%\GameBench`.
 

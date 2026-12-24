@@ -47,10 +47,11 @@ The build is not code-signed yet, so Windows SmartScreen may say "Windows protec
 
 GameBench reads frame timing from Windows' own event tracing (ETW), through Intel **PresentMon** 2.6.0, which is bundled with it and runs as a separate program.
 
-- GameBench's own code does not inject code into a game, draw over it, or hook it. It does not change game files, and it installs no driver.
+- GameBench does not inject code into a game or hook it. It does not change game files, and it installs no driver.
+- The "Recording" and "Saved" notice is an ordinary small window of GameBench's own, shown on top for about a second and a half. It is not drawn by the game, and you can turn it off in Settings.
 - When a recording starts, GameBench reads a few game settings files, read-only, for the games listed under [Limits](#limits).
 - No anti-cheat company has reviewed or approved GameBench, and we have not verified how PresentMon behaves alongside anti-cheat software. Do not treat GameBench as guaranteed safe. If you are unsure whether a game's anti-cheat allows it, check with the game's publisher before you use it.
-- **Recordings stay on your PC.** This version of GameBench does not connect to the internet and does not send recordings or anything else anywhere. A recording holds frame times, hardware readings, and the names (not the paths) of the busiest running programs. If you paste a report into an AI assistant, that is your choice, and the report then goes where that assistant sends it.
+- **Recordings stay on your PC.** GameBench has no account and no usage tracking, and it does not send your recordings, your settings or anything about you or your games anywhere. A recording holds frame times, hardware readings, and the names (not the paths) of the busiest running programs. If you paste a report into an AI assistant, that is your choice, and the report then goes where that assistant sends it.
 
 ## Limits
 
