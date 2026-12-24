@@ -60,7 +60,7 @@
                     </StackPanel>
 
                     <StackPanel x:Name="Spread" Grid.Row="3" Margin="0,8,0,0">
-                        <TextBlock Margin="0,0,0,6"><Run Text="How long frames took" FontSize="14.5" FontWeight="SemiBold"/><Run Text="  whole measured time" FontSize="12" Foreground="{DynamicResource Text3}"/></TextBlock>
+                        <TextBlock Style="{StaticResource Body}" Margin="0,0,0,6"><Run Text="How long frames took" FontSize="14.5" FontWeight="SemiBold"/><Run Text="  whole measured time" FontSize="12" Foreground="{DynamicResource Text3}"/></TextBlock>
                         <local:Histogram Height="104" Data="{Binding Distribution}" AutomationProperties.Name="How many frames took how long"/>
                     </StackPanel>
                 </Grid>
