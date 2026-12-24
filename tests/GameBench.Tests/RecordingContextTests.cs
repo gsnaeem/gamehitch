@@ -64,6 +64,22 @@ public class RecordingFilesTests : TempDirTest
         Assert.Equal(0, RecordingFiles.Backfill(s, _log.Add));
     }
 
+    [Fact]
+    public void SummariesFromAnOlderAnalysisAreRenewedButNotDuringARecording()
+    {
+        var s = Store(); Add(s, "a", 1); Add(s, "b", 2);
+        RecordingFiles.Backfill(s, _log.Add);
+        var file = Path.Combine(s.Root, "a", "summary.json");
+        var old = File.ReadAllText(file).Replace($"\"analysisVersion\": {RecordingSummary.CurrentAnalysis},", "").Replace("\"verdict\": \"gpu\"", "\"verdict\": \"cpu\"");
+        File.WriteAllText(file, old);
+
+        Assert.Equal(0, RecordingFiles.Backfill(s, _log.Add, () => true));
+        Assert.Equal(old, File.ReadAllText(file));
+        Assert.Equal(1, RecordingFiles.Backfill(s, _log.Add));
+        Assert.Contains("\"verdict\": \"gpu\"", File.ReadAllText(file));
+        Assert.Equal(0, RecordingFiles.Backfill(s, _log.Add));
+    }
+
     [Theory]
     [InlineData("{ not json")]
     [InlineData("{\"schemaVersion\":1}")]
