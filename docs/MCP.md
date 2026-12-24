@@ -30,6 +30,26 @@ The server talks only to the program that starts it, over that program's standar
 
 ## Set-up
 
+### One-click setup in GameBench
+
+Open **Settings > AI agents**. GameBench lists the supported AI apps it finds on this PC and shows whether each one is **Not connected**, **Connected**, or **Connected to another copy** (with **Update**). Click **Connect** next to an app to add GameBench at user scope so it works in every project, or **Disconnect** to remove only the `gamebench` entry that GameBench added.
+
+Before changing a settings file, GameBench backs it up to `<file>.gamebench.bak` and writes through a temporary file, keeping your other settings, comments and encoding. It refuses to edit damaged, read-only or conflicting files, and it never creates a settings file for an app that is not installed. Restart the AI app after connecting or disconnecting (for Claude Desktop, quit it completely and open it again).
+
+Supported apps:
+
+| App | User-scope settings file | Command used when a native `.exe` is on `PATH` | Official docs |
+|---|---|---|---|
+| Claude Code | `%USERPROFILE%\.claude.json` (or `CLAUDE_CONFIG_DIR`) | `claude mcp add --transport stdio --scope user gamebench -- "<exe>" --mcp` | [Claude Code MCP](https://code.claude.com/docs/en/mcp) |
+| Codex CLI | `%USERPROFILE%\.codex\config.toml` (or `CODEX_HOME`) | `codex mcp add gamebench -- "<exe>" --mcp` | [Codex MCP](https://developers.openai.com/codex/mcp) |
+| Gemini CLI | `%USERPROFILE%\.gemini\settings.json` | `gemini mcp add --scope user --transport stdio gamebench "<exe>" -- --mcp` | [Gemini CLI MCP](https://geminicli.com/docs/tools/mcp-server/) |
+| Cursor | `%USERPROFILE%\.cursor\mcp.json` | Edited directly | [Cursor MCP](https://cursor.com/docs/context/mcp) |
+| Claude Desktop | `%APPDATA%\Claude\claude_desktop_config.json` | Edited directly | [MCP local servers](https://modelcontextprotocol.io/docs/develop/connect-local-servers) |
+
+If a command-line app is installed only as a `.cmd`/`.bat` wrapper, GameBench edits its documented settings file directly instead of going through a shell.
+
+### Manual setup
+
 The agent's app starts the server itself with this command. GameBench does not have to be running.
 
 ```text
@@ -47,6 +67,38 @@ claude mcp add --transport stdio --scope user gamebench -- "C:\Program Files\Gam
 ```
 
 `--scope user` makes it available in all your projects. If PowerShell drops the `--` and the command complains about `--mcp`, write it as `'--'`. Check with `claude mcp list`. ([Claude Code MCP documentation](https://code.claude.com/docs/en/mcp))
+
+### Codex CLI
+
+In a terminal:
+
+```powershell
+codex mcp add gamebench -- "C:\Program Files\GameBench\GameBench.exe" --mcp
+```
+
+Or add this to `%USERPROFILE%\.codex\config.toml`:
+
+```toml
+[mcp_servers.gamebench]
+command = "C:\\Program Files\\GameBench\\GameBench.exe"
+args = ["--mcp"]
+```
+
+Check with `codex mcp list`. ([Codex MCP documentation](https://developers.openai.com/codex/mcp))
+
+### Gemini CLI
+
+In a terminal:
+
+```powershell
+gemini mcp add --scope user --transport stdio gamebench "C:\Program Files\GameBench\GameBench.exe" -- --mcp
+```
+
+Check with `gemini mcp list`. ([Gemini CLI MCP documentation](https://geminicli.com/docs/tools/mcp-server/))
+
+### Cursor
+
+Add the `gamebench` entry under `mcpServers` in `%USERPROFILE%\.cursor\mcp.json`, then restart Cursor. ([Cursor MCP documentation](https://cursor.com/docs/context/mcp))
 
 ### Claude Desktop
 

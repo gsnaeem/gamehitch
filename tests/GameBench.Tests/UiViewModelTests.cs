@@ -46,6 +46,7 @@ public class UiViewModelTests : IDisposable
         Hardware = () => new HardwareInfo(new GpuInfo("GPU", "NVIDIA", 1, ""), "CPU", 16, new DisplayInfo(1920, 1080, 144, 144, "d")),
         Direct = () => direct, PendingSignOut = () => false,
         Capture = _ => capture ?? (_ => Task.FromResult<ICaptureHost>(new FakeHost())),
+        Agents = () => new AgentConnector(AgentRoots.Empty(), new RealProcessRunner(), @"C:\Test\GameBench.exe"),
     });
 
     private RecordingMeta Saved(RecordingStore store, string game)
