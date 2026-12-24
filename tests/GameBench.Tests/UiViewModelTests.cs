@@ -175,38 +175,95 @@ public class UiViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task SearchAndRenameInTheLibrary()
+    public async Task SearchAndExistingCustomTitleInTheLibrary()
     {
         var services = Services();
         var shell = new ShellViewModel(services, new NoNotice(), new FactsCache(_cache));
         var meta = Saved(services.Store, "Zeta Racer " + Guid.NewGuid().ToString("N")[..6]);
+        meta.Title = "Night race";
+        services.Store.Save(meta);
         await shell.Library.ReloadAsync();
         await shell.Library.Indexed;
         shell.Library.Search = meta.GameName;
         var row = Assert.Single(Assert.Single(shell.Library.Groups).Rows);
-        shell.Library.Rename(row, "Night race");
         Assert.Equal("Night race", row.Label);
+        Assert.Contains("·", row.Sub);
+        Assert.Contains("1% low", row.AccessibleName);
+        Assert.True(shell.Library.ShowSearch);
         shell.Library.Search = "nothing matches this";
         Assert.True(shell.Library.NoMatches);
     }
 
     [Fact]
-    public async Task TheTrendUsesTheSameAveragesAsTheRows()
+    public async Task GroupTraceMaxUsesHighestTracePointAcrossTheGame()
     {
         var services = Services();
         var shell = new ShellViewModel(services, new NoNotice(), new FactsCache(_cache));
-        var game = "Trend " + Guid.NewGuid().ToString("N")[..6];
-        foreach (var _ in new[] { 1, 2 })
-        {
-            var m = Saved(services.Store, game);
-            m.AvgFps = 500;                                     // a stale figure, e.g. from before loading screens were left out
-            services.Store.Save(m);
-        }
+        var game = "Trace " + Guid.NewGuid().ToString("N")[..6];
+        Saved(services.Store, game);
+        Saved(services.Store, game);
         await shell.Library.ReloadAsync();
         await shell.Library.Indexed;
         var group = Assert.Single(shell.Library.Groups, g => g.Name == game);
-        Assert.Equal(group.Rows.Select(r => r.Facts!.Avg).Reverse(), group.Trend);
-        Assert.DoesNotContain(500, group.Trend);
+        Assert.All(group.Rows, r => { Assert.NotNull(r.Trace); Assert.InRange(r.Trace.Count, 1, Facts.MaxTracePoints); });
+        double expectedMax = group.Rows.SelectMany(r => r.Trace!).OfType<double>().Max();
+        Assert.Equal(expectedMax, group.TraceMax);
+    }
+
+    [Fact]
+    public void FactsTraceCapsPointsUsesNullForGapsAndInvalidatesOldCache()
+    {
+        Assert.Empty(Facts.BuildTrace(Array.Empty<GameBench.Core.Analysis.TimelinePoint>()));
+
+        var shortLine = new[]
+        {
+            new GameBench.Core.Analysis.TimelinePoint(0, 100, 80, 10, 12, 8, 4, GameBench.Core.Diagnosis.GpuBound, 60),
+            new GameBench.Core.Analysis.TimelinePoint(1, 0, 0, 0, 0, 0, 0, GameBench.Core.Diagnosis.Undetermined, 0),
+            new GameBench.Core.Analysis.TimelinePoint(2, double.NaN, 0, 0, 0, 0, 0, GameBench.Core.Diagnosis.Undetermined, 10),
+            new GameBench.Core.Analysis.TimelinePoint(3, 120.46, 90, 8.3, 11, 7, 4, GameBench.Core.Diagnosis.GpuBound, 60),
+        };
+        Assert.Equal(new double?[] { 100, null, null, 120.5 }, Facts.BuildTrace(shortLine));
+
+        var longLine = Enumerable.Range(0, 360)
+            .Select(i => i is >= 120 and < 126
+                ? new GameBench.Core.Analysis.TimelinePoint(i, 0, 0, 0, 0, 0, 0, GameBench.Core.Diagnosis.Undetermined, 0)
+                : new GameBench.Core.Analysis.TimelinePoint(i, 90 + (i % 30), 70, 10, 14, 8, 4, GameBench.Core.Diagnosis.GpuBound, 60))
+            .ToArray();
+        var compressed = Facts.BuildTrace(longLine);
+        Assert.Equal(Facts.MaxTracePoints, compressed.Length);
+        Assert.Contains(compressed, p => p is null);
+        Assert.All(compressed.OfType<double>(), p => Assert.True(double.IsFinite(p)));
+
+        var meta = new RecordingMeta { Id = "cache-test", Process = "game.exe", Pid = 1, Swap = "0x1" };
+        var path = Path.Combine(Path.GetTempPath(), "gb-fc-" + Guid.NewGuid().ToString("N")[..8] + ".json");
+        try
+        {
+            // Old entry without a trace must be recomputed.
+            var oldKey = FormattableString.Invariant($"{GameBench.Core.Summary.RecordingSummary.CurrentAnalysis}|{meta.Process}|{meta.Pid}|{meta.Swap}|{meta.RangeFrom:0}|{meta.RangeTo:0}");
+            File.WriteAllText(path, "{\"cache-test\":{\"Key\":\"" + oldKey + "\",\"Avg\":120,\"P1\":90,\"Stutters\":2,\"PerMin\":1,\"Limit\":1,\"Confidence\":2}}");
+            Assert.NotEqual(oldKey, Facts.KeyFor(meta));
+            Assert.Null(new FactsCache(path).Get(meta));
+
+            // Entry with matching key but null Trace must be recomputed.
+            File.WriteAllText(path, "{\"cache-test\":{\"Key\":\"" + Facts.KeyFor(meta) + "\",\"Avg\":120,\"P1\":90,\"Stutters\":2,\"PerMin\":1,\"Limit\":1,\"Confidence\":2}}");
+            Assert.Null(new FactsCache(path).Get(meta));
+
+            // Unreadable JSON cache is harmless.
+            File.WriteAllText(path, "{not valid json");
+            Assert.Null(new FactsCache(path).Get(meta));
+
+            // Round-trip with null gaps produces valid JSON and preserves exact points.
+            var cache = new FactsCache(path);
+            var saved = new Facts(Facts.KeyFor(meta), 120, 90, 2, 1.0, GameBench.Core.Analysis.LimiterKind.Gpu, GameBench.Core.Analysis.Confidence.High, new double?[] { 100, null, 140.5 });
+            cache.Put(meta.Id, saved);
+            var json = File.ReadAllText(path);
+            Assert.DoesNotContain("NaN", json);
+            Assert.Contains("null", json);
+            var loaded = new FactsCache(path).Get(meta);
+            Assert.NotNull(loaded);
+            Assert.Equal(saved, loaded);
+        }
+        finally { try { File.Delete(path); } catch { } }
     }
 
     [Fact]

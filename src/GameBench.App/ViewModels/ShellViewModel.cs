@@ -52,7 +52,6 @@ public sealed class ShellViewModel : Observable
         GoCommand = new RelayCommand(p => Go(Enum.Parse<Page>((string)p!)));
         OpenCommand = new RelayCommand(p => { if (p is RecordingRow r) OpenReport(r.Meta); else if (p is GameGroup g) OpenReport(g.Latest.Meta); });
         AnswerCommand = new RelayCommand(p => Answer(p is int i ? i : 0));
-        RenameCommand = new RelayCommand(p => RenameAsync(Row(p)));
         DeleteCommand = new RelayCommand(p => DeleteAsync(Row(p)));
         CompareCommand = new RelayCommand(p => { Go(Page.Compare); Compare.Open(Row(p)?.Meta.Id); });
     }
@@ -60,7 +59,6 @@ public sealed class ShellViewModel : Observable
     public ICommand GoCommand { get; }
     public ICommand OpenCommand { get; }
     public ICommand AnswerCommand { get; }
-    public ICommand RenameCommand { get; }
     public ICommand DeleteCommand { get; }
     public ICommand CompareCommand { get; }
     public ICommand FindSettingsCommand { get; }
@@ -157,19 +155,6 @@ public sealed class ShellViewModel : Observable
     {
         var d = Dialog; Dialog = null;
         d?.Done.TrySetResult(result);
-    }
-
-    public async Task RenameAsync(RecordingRow? row)
-    {
-        if (row is null) return;
-        var d = new Dialog
-        {
-            Title = "Rename recording", Message = "Give it a name you'll recognise. Leave it empty to use the date.", HasInput = true, Input = Words.CustomTitle(row.Meta) ?? "",
-            Buttons = new DialogButton[] { new("Cancel", "Ghost", 0), new("Save name", "Primary", 1) },
-        };
-        if (await Ask(d) != 1) return;
-        Library.Rename(row, d.Input);
-        if (Report.Meta?.Id == row.Meta.Id) { Report.Meta.Title = row.Meta.Title; _ = Report.Open(Report.Meta); }
     }
 
     public async Task DeleteAsync(RecordingRow? row)
