@@ -45,7 +45,7 @@ internal static class RecordingBuilder
 public static class RecordingRecovery
 {
     /// <returns>How many recordings were recovered.</returns>
-    public static int Run(RecordingStore store, IReadOnlyList<GameRecord> games, Func<HardwareInfo> hardware, Action<string> log)
+    public static int Run(RecordingStore store, IReadOnlyList<GameRecord> games, Func<HardwareInfo> hardware, Action<string> log, Func<bool>? busy = null)
     {
         int recovered = 0;
         foreach (var dir in Directory.EnumerateDirectories(store.Root))
@@ -54,7 +54,7 @@ public static class RecordingRecovery
             try { if (Recover(store, id, games, hardware, log)) recovered++; }
             catch (Exception ex) { log($"Could not recover recording {id} (kept in {dir}): {ex.Message}"); }
         }
-        RecordingFiles.Backfill(store, log);                        // recovered and older recordings get their summary files
+        RecordingFiles.Backfill(store, log, busy);                  // recovered and older recordings get their summary files
         return recovered;
     }
 

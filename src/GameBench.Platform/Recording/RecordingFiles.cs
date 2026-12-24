@@ -66,19 +66,38 @@ public static class RecordingFiles
         catch (Exception ex) { Say(log, $"Could not write the summary files of recording {id}: {ex.Message}"); return false; }
     }
 
-    /// <summary>Gives every saved recording without a summary one. Returns how many were written.</summary>
-    public static int Backfill(RecordingStore store, Action<string> log)
+    /// <summary>Gives every saved recording without a summary one, and renews those made by an older analysis. Oldest first, as a
+    /// recording is compared with the one before it. Returns how many were written.</summary>
+    /// <param name="busy">True while a recording is being made: the rest then waits for the next start.</param>
+    public static int Backfill(RecordingStore store, Action<string> log, Func<bool>? busy = null)
     {
         int written = 0;
         try
         {
-            foreach (var m in store.List())
-                if (!File.Exists(Path.Combine(store.Root, m.Id, "summary.json")) && Regenerate(store, m.Id, log)) written++;
+            foreach (var m in store.List().AsEnumerable().Reverse())
+            {
+                if (busy?.Invoke() == true) break;
+                if (Outdated(Path.Combine(store.Root, m.Id, "summary.json")) && Regenerate(store, m.Id, log)) written++;
+            }
             lock (Gate) { WriteReadme(store); UpdateIndex(store, null, log); }
-            if (written > 0) Say(log, $"Added summary files to {written} older recording(s).");
+            if (written > 0) Say(log, $"Wrote the summary files of {written} older recording(s).");
         }
         catch (Exception ex) { Say(log, "Updating summary files failed: " + ex.Message); }
         return written;
+    }
+
+    /// <summary>Missing, unreadable, or made by an analysis that has been improved since.</summary>
+    private static bool Outdated(string summary)
+    {
+        if (!File.Exists(summary)) return true;
+        try
+        {
+            using var doc = JsonDocument.Parse(ReadShared(summary));
+            return doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty("analysisVersion", out var v)
+                   || !v.TryGetInt32(out int made) || made < RecordingSummary.CurrentAnalysis;
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException) { return true; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }      // in use: next time
     }
 
     /// <summary>Drops deleted recordings from the index.</summary>

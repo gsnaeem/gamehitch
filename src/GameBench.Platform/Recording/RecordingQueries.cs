@@ -334,7 +334,7 @@ public sealed class RecordingQueries
         {
             if (!UpToDate(id, "summary.json")) return null;
             var s = JsonSerializer.Deserialize<RecordingSummary>(ReadShared(Path.Combine(Folder(id), "summary.json")), SummaryJson);
-            bool whole = s is { SchemaVersion: RecordingSummary.CurrentSchema, Fps: not null, FrameMs: not null, Limiter.Verdict: not null,
+            bool whole = s is { SchemaVersion: RecordingSummary.CurrentSchema, AnalysisVersion: >= RecordingSummary.CurrentAnalysis, Fps: not null, FrameMs: not null, Limiter.Verdict: not null,
                                 Hitches.Top10: not null, Presentation.Modes: not null, Presentation.Cap: not null, Excluded: not null, Missing: not null }
                          && s.Id == id;
             return whole ? c.Summary = s : null;

@@ -79,7 +79,13 @@ public sealed record RecordingSummary
     public const int CurrentSchema = 1, MaxBytes = 8 * 1024;
     public const string FpsMethod = "avg = 1000 / mean frame time; p1 = 1000 / 99th-percentile frame time; p01 = 1000 / 99.9th-percentile frame time";
 
+    /// <summary>Raise this whenever the analysis can give another answer for the same frames: saved files with a lower number are
+    /// worked out again. 2: a frame limit that some frames miss is recognised.</summary>
+    public const int CurrentAnalysis = 2;
+
     public int SchemaVersion { get; init; } = CurrentSchema;
+    /// <summary>The analysis that made the numbers. Zero in files from before this was written.</summary>
+    public int AnalysisVersion { get; init; }
     public required string Id { get; init; }
     public required string StartedUtc { get; init; }
     public string? Game { get; init; }
@@ -152,6 +158,7 @@ public sealed record RecordingSummary
 
         var result = new RecordingSummary
         {
+            AnalysisVersion = CurrentAnalysis,
             Id = Clip(c.Id)!,
             StartedUtc = DateTime.SpecifyKind(c.StartedUtc, DateTimeKind.Utc).ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture),
             Game = Clip(c.Game), Process = Clip(c.Process)!,
