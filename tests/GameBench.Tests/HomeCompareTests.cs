@@ -87,17 +87,17 @@ public class HomeCompareTests : IDisposable
     public void HomeSmoothnessAndHotkeyErrorState()
     {
         Assert.Contains("Reading", Words.HomeSmoothness(null));
-        Assert.Equal("Smooth throughout, with no stutters.", Words.HomeSmoothness(new Facts("k", 120, 100, 0, 0, LimiterKind.Gpu, Confidence.High)));
-        Assert.Equal("Mostly smooth, with 1 stutter.", Words.HomeSmoothness(new Facts("k", 120, 100, 1, 0.2, LimiterKind.Cpu, Confidence.High)));
-        Assert.Contains("Frequent stutters", Words.HomeSmoothness(new Facts("k", 120, 90, 20, 4.0, LimiterKind.Cpu, Confidence.High)));
-        Assert.Contains("1 stutter", Words.HomeSmoothness(new Facts("k", 120, 90, 1, 6.0, LimiterKind.Cpu, Confidence.High)));
+        Assert.Equal("Smooth · 0 stutters", Words.HomeSmoothness(new Facts("k", 120, 100, 0, 0, LimiterKind.Gpu, Confidence.High)));
+        Assert.Equal("1 stutter", Words.HomeSmoothness(new Facts("k", 120, 100, 1, 0.2, LimiterKind.Cpu, Confidence.High)));
+        Assert.Equal("20 stutters", Words.HomeSmoothness(new Facts("k", 120, 90, 20, 4.0, LimiterKind.Cpu, Confidence.High)));
+        Assert.Equal("1 stutter", Words.HomeSmoothness(new Facts("k", 120, 90, 1, 6.0, LimiterKind.Cpu, Confidence.High)));
 
         _keys.Taken = true;
         var shell = new ShellViewModel(Services(), new NoNotice(), new FactsCache(_cache));
         Assert.True(shell.Home.HasHotkeyError);
         Assert.Equal("Choose a new hotkey in Settings", shell.Home.Instruction);
-        Assert.Equal("--", shell.Home.LiveFps);
-        Assert.Equal("--", shell.Home.LiveLowest);
+        Assert.Equal("–", shell.Home.LiveFps);
+        Assert.Equal("–", shell.Home.LiveLowest);
     }
 
     [Fact]
@@ -168,9 +168,9 @@ public class HomeCompareTests : IDisposable
         shell.Compare.Second = shell.Compare.Choices.Single(c => c.Row.Meta.Id == capB.Id);
         await shell.Compare.Pending;
 
-        Assert.Contains(shell.Compare.Cautions, c => c.Contains("two different games"));
-        Assert.Contains(shell.Compare.Cautions, c => c.Contains("very different lengths"));
-        Assert.Contains(shell.Compare.Cautions, c => c.Contains("frame rate limit"));
+        Assert.Contains(shell.Compare.Cautions, c => c.Contains("Different games"));
+        Assert.Contains(shell.Compare.Cautions, c => c.Contains("Different lengths"));
+        Assert.Contains(shell.Compare.Cautions, c => c.Contains("capped"));
         Assert.Contains(shell.Compare.PcAndStutters, r => r.Name == "Stutters per minute");
 
         // Same game with several settings changed at once.
@@ -190,8 +190,8 @@ public class HomeCompareTests : IDisposable
     [Fact]
     public void CompareHeadlineUsesPlainWordsAndNoCausation()
     {
-        Assert.Equal("Faster and more even after: up 37 FPS.", Words.CompareHeadline(122, 159, 0.7, 0.1));
-        Assert.Equal("Slower and less even after: down 20 FPS.", Words.CompareHeadline(100, 80, 0.5, 2.0));
-        Assert.Equal("About the same frame rate, with about as many stutters.", Words.CompareHeadline(100, 101, 0.5, 0.6));
+        Assert.Equal("+37 FPS  ·  −0.6 stutters/min", Words.CompareHeadline(122, 159, 0.7, 0.1));
+        Assert.Equal("−20 FPS  ·  +1.5 stutters/min", Words.CompareHeadline(100, 80, 0.5, 2.0));
+        Assert.Equal("Same FPS", Words.CompareHeadline(100, 101, 0.5, 0.6));
     }
 }

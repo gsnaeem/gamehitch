@@ -35,8 +35,7 @@ public partial class OverviewTab : UserControl
         else { PcPanel.ClearValue(Border.BackgroundProperty); PcPanel.ClearValue(Border.BorderThicknessProperty); }
         Meters.ItemTemplate = (DataTemplate)Resources[narrow ? "Narrow" : "Wide"];
         Meters.ItemsPanel = new ItemsPanelTemplate(narrow ? Factory() : new FrameworkElementFactory(typeof(StackPanel)));
-        MetersNote.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
-        TryPanel.Padding = new Thickness(16, narrow ? 8 : 12, 16, narrow ? 8 : 12);
+        TryPanel.Padding = new Thickness(16, narrow ? 8 : 10, 16, narrow ? 8 : 10);
         TryPanel.Margin = new Thickness(0, narrow ? 10 : 12, 0, 0);
 
         static FrameworkElementFactory Factory()

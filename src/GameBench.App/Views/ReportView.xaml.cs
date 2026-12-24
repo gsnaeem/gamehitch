@@ -34,8 +34,6 @@ public partial class ReportView : UserControl
         IsCompact = width < 900;
         Ruler.Visibility = IsCompact ? Visibility.Collapsed : Visibility.Visible;
         Ruler.Width = width >= 1400 ? 360 : 300;
-        Verdict.FontSize = IsCompact ? 19 : 23;
-        Verdict.LineHeight = IsCompact ? 24 : 29;
         Page.Margin = IsCompact ? new Thickness(18, 12, 18, 0) : new Thickness(28, 16, 28, 0);
     }
 

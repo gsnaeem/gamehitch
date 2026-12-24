@@ -79,10 +79,8 @@
                 <!-- Empty state -->
                 <Grid Margin="0,18,0,0" Visibility="{Binding CanCompare, Converter={StaticResource InvBoolToVis}}">
                     <Rectangle Stroke="{DynamicResource BorderStrong}" StrokeDashArray="4 3" RadiusX="12" RadiusY="12"/>
-                    <StackPanel Margin="20,36">
-                        <TextBlock Text="Record twice to compare" Style="{StaticResource Strong}" TextAlignment="Center"/>
-                        <TextBlock Text="Record, change one setting, then record the same kind of play again." Style="{StaticResource Muted}" TextAlignment="Center" Margin="0,4,0,0"/>
-                    </StackPanel>
+                    <TextBlock Text="Record twice to compare" Style="{StaticResource Strong}" TextAlignment="Center" Margin="20,36"
+                               ToolTip="Record, change one setting, then record the same kind of play again."/>
                 </Grid>
 
                 <StackPanel Visibility="{Binding CanCompare, Converter={StaticResource BoolToVis}}">
@@ -92,11 +90,16 @@
 
                     <StackPanel Visibility="{Binding Ready, Converter={StaticResource BoolToVis}}">
                         <!-- Verdict and cautions -->
-                        <TextBlock Text="{Binding Headline}" Style="{StaticResource Display}" FontSize="24" LineHeight="30" Margin="0,4,0,3" AutomationProperties.HeadingLevel="Level1"/>
+                        <TextBlock Text="{Binding Headline}" Style="{StaticResource Display}" FontSize="24" LineHeight="30" Margin="0,4,0,4" AutomationProperties.HeadingLevel="Level1"/>
                         <ItemsControl ItemsSource="{Binding Cautions}" IsTabStop="False" Margin="0,0,0,8" Visibility="{Binding HasCautions, Converter={StaticResource BoolToVis}}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <TextBlock Text="{Binding}" Style="{StaticResource Muted}" FontSize="13" Margin="0,0,0,2"/>
+                                    <Border Background="{DynamicResource WarnSoft}" CornerRadius="10" Padding="9,3" Margin="0,0,6,4">
+                                        <TextBlock Text="{Binding}" Foreground="{DynamicResource Warn}" FontSize="12" FontWeight="SemiBold"/>
+                                    </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -119,11 +122,11 @@
                                         <StackPanel Orientation="Horizontal">
                                             <StackPanel Margin="0,0,20,0">
                                                 <TextBlock Text="{Binding BeforeAvg}" Style="{StaticResource Readout}"/>
-                                                <TextBlock Text="FPS average" Style="{StaticResource Subtle}" FontSize="11.5"/>
+                                                <TextBlock Text="FPS avg" Style="{StaticResource Subtle}" FontSize="11.5"/>
                                             </StackPanel>
                                             <StackPanel>
                                                 <TextBlock Text="{Binding BeforeLow}" Style="{StaticResource Readout}"/>
-                                                <TextBlock Text="FPS, 1% low" Style="{StaticResource Subtle}" FontSize="11.5"/>
+                                                <TextBlock Text="1% low" Style="{StaticResource Subtle}" FontSize="11.5"/>
                                             </StackPanel>
                                         </StackPanel>
                                         <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
@@ -158,11 +161,11 @@
                                             <StackPanel Orientation="Horizontal">
                                                 <StackPanel Margin="0,0,20,0">
                                                     <TextBlock Text="{Binding AfterAvg}" Style="{StaticResource Readout}"/>
-                                                    <TextBlock Text="FPS average" Style="{StaticResource Subtle}" FontSize="11.5"/>
+                                                    <TextBlock Text="FPS avg" Style="{StaticResource Subtle}" FontSize="11.5"/>
                                                 </StackPanel>
                                                 <StackPanel>
                                                     <TextBlock Text="{Binding AfterLow}" Style="{StaticResource Readout}"/>
-                                                    <TextBlock Text="FPS, 1% low" Style="{StaticResource Subtle}" FontSize="11.5"/>
+                                                    <TextBlock Text="1% low" Style="{StaticResource Subtle}" FontSize="11.5"/>
                                                 </StackPanel>
                                             </StackPanel>
                                             <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
@@ -184,6 +187,7 @@
                             </StackPanel>
                         </Border>
                         <TextBlock Text="{Binding StripCaption}" Style="{StaticResource Subtle}" FontSize="11.5" HorizontalAlignment="Right" Margin="0,5,0,0"
+                                   ToolTip="A wider, taller block is a stutter."
                                    Visibility="{Binding ShowStripCaption, Converter={StaticResource BoolToVis}}"/>
 
                         <!-- Frame rate over time -->
@@ -210,12 +214,12 @@
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
 
-                            <!-- What changed in the game -->
-                            <StackPanel x:Name="SettingsPanel">
+                            <!-- What changed -->
+                            <StackPanel x:Name="SettingsPanel" ToolTip="{Binding AsWrittenNote}">
                                 <DockPanel Margin="0,0,0,6">
                                     <Button DockPanel.Dock="Right" Style="{StaticResource ShowAllLink}" Content="{Binding ShowAllText}" Command="{Binding ShowAllCommand}"
                                             Visibility="{Binding HasMore, Converter={StaticResource BoolToVis}}"/>
-                                    <TextBlock Text="What changed in the game" Style="{StaticResource Section}" VerticalAlignment="Center"/>
+                                    <TextBlock Text="What changed" Style="{StaticResource Section}" VerticalAlignment="Center"/>
                                 </DockPanel>
 
                                 <TextBlock Text="{Binding OutcomeText}" Style="{StaticResource Muted}" FontSize="13" Margin="0,0,0,6"
@@ -249,7 +253,6 @@
                                 </StackPanel>
 
                                 <TextBlock Text="{Binding HowFound}" Style="{StaticResource Subtle}" Margin="0,6,0,0" Visibility="{Binding HasHowFound, Converter={StaticResource BoolToVis}}"/>
-                                <TextBlock Text="Some settings are shown as written in the game's file." Style="{StaticResource Subtle}" Margin="0,2,0,0" Visibility="{Binding HasAsWritten, Converter={StaticResource BoolToVis}}"/>
                                 <ItemsControl ItemsSource="{Binding Notices}" IsTabStop="False" Margin="0,4,0,0">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
@@ -259,7 +262,7 @@
                                 </ItemsControl>
 
                                 <StackPanel Visibility="{Binding AskPlayer, Converter={StaticResource BoolToVis}}" Margin="0,10,0,0" MaxWidth="520" HorizontalAlignment="Left">
-                                    <TextBlock Text="Changed something GameBench couldn't see? Write it down. It's kept in the notes of the After recording." Style="{StaticResource Subtle}" Margin="0,0,0,6"/>
+                                    <TextBlock Text="Other changes (saved to After notes)" Style="{StaticResource Subtle}" Margin="0,0,0,6"/>
                                     <TextBox Text="{Binding PlayerNote, UpdateSourceTrigger=LostFocus}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="56" Height="Auto"
                                              AutomationProperties.Name="What did you change?" VerticalContentAlignment="Top"/>
                                 </StackPanel>
@@ -272,12 +275,10 @@
                                               Visibility="{Binding HasNotes, Converter={StaticResource BoolToVis}}"/>
                             </StackPanel>
 
-                            <!-- Your PC and stutters -->
-                            <StackPanel x:Name="PcPanel" Grid.Column="2">
-                                <TextBlock Text="Your PC and stutters" Style="{StaticResource Section}" Margin="0,0,0,6"/>
+                            <!-- PC & stutters -->
+                            <StackPanel x:Name="PcPanel" Grid.Column="2" ToolTip="Averages. Memory counts every program, not only the game.">
+                                <TextBlock Text="PC &amp; stutters" Style="{StaticResource Section}" Margin="0,0,0,6"/>
                                 <ItemsControl ItemsSource="{Binding PcAndStutters}" IsTabStop="False" ItemTemplate="{StaticResource StatLine}"/>
-                                <TextBlock Text="Averages. Memory counts every program, not only the game." Style="{StaticResource Subtle}" FontSize="11.5" Margin="0,6,0,0"
-                                           Visibility="{Binding HasPcNote, Converter={StaticResource BoolToVis}}"/>
                             </StackPanel>
                         </Grid>
                     </StackPanel>

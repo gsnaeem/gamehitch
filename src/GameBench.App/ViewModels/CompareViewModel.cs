@@ -77,8 +77,8 @@ public static class CompareFrameWindow
 
     public static string Caption(double windowSec)
     {
-        string length = Math.Abs(windowSec - 0.5) < 0.01 ? "half second" : $"{Words.Num(windowSec, "0.#")} s";
-        return $"The same {length} of each recording, on the same scale. One block is one frame; a wider, taller block is a stutter.";
+        string length = Math.Abs(windowSec - 0.5) < 0.01 ? "0.5 s" : $"{Words.Num(windowSec, "0.#")} s";
+        return $"{length} window · same scale · 1 block = 1 frame";
     }
 }
 
@@ -148,7 +148,6 @@ public sealed class CompareViewModel : Observable
     public bool HasPcUse => PcUse.Count > 0;
     /// <summary>PC averages present in both recordings, plus stutter counts.</summary>
     public IReadOnlyList<CompareStatRow> PcAndStutters { get; private set; } = Array.Empty<CompareStatRow>();
-    public bool HasPcNote { get; private set; }
 
     // ---- what the player changed ------------------------------------------------------------------------------------
     private IReadOnlyList<ChangeRow> _changes = Array.Empty<ChangeRow>();
@@ -163,6 +162,7 @@ public sealed class CompareViewModel : Observable
     public bool HasMore => !_showAll && _changes.Count > CollapsedCount;
     public string ShowAllText => $"Show all {_changes.Count}";
     public bool HasAsWritten => _changes.Any(c => c.AsWritten);
+    public string? AsWrittenNote => HasAsWritten ? Words.AsWrittenNote : null;
     public IReadOnlyList<SettingRow> SystemChanges { get; private set; } = Array.Empty<SettingRow>();
     public bool HasSystemChanges => SystemChanges.Count > 0;
     public IReadOnlyList<string> Notices { get; private set; } = Array.Empty<string>();
@@ -200,7 +200,7 @@ public sealed class CompareViewModel : Observable
         BeforeStripProblem = FrameSlice.Damaged;
         StripCaption = HasBeforeStrip && HasAfterStrip
             ? CompareFrameWindow.Caption(StripDurationMs / 1000.0)
-            : "One block is one frame; a wider, taller block is a stutter.";
+            : "1 block = 1 frame";
         RaiseAll();
     }
 
@@ -236,26 +236,26 @@ public sealed class CompareViewModel : Observable
         string gameA = Words.GameName(_a.Meta), gameB = Words.GameName(_b.Meta);
         bool sameGame = gameA == gameB;
         if (!sameGame)
-            list.Add("These are two different games, so the numbers aren't a fair test of a settings change.");
+            list.Add("Different games");
         if (_a.Meta.CreatedUtc > _b.Meta.CreatedUtc)
-            list.Add("Before is newer than After.");
+            list.Add("Before is newer");
 
         double durA = a.ToSec - a.FromSec, durB = b.ToSec - b.FromSec;
         double minDur = Math.Min(durA, durB), maxDur = Math.Max(durA, durB);
         if (minDur > 0 && maxDur >= 2.0 * minDur && maxDur - minDur >= 30)
-            list.Add($"These recordings are very different lengths ({Words.Duration(durA)} and {Words.Duration(durB)}), so compare the numbers with care.");
+            list.Add($"Different lengths ({Words.Duration(durA)} vs {Words.Duration(durB)})");
 
         bool capA = a.Limiter.Verdict == LimiterKind.Cap, capB = b.Limiter.Verdict == LimiterKind.Cap;
-        static string Cap(LimiterResult l) => l.CapFps is double fps and > 0 ? $"{Words.Num(fps)} FPS" : "frame rate";
+        static string Cap(LimiterResult l) => l.CapFps is double fps and > 0 ? $" ({Words.Num(fps)} FPS)" : "";
         if (capA && capB)
-            list.Add($"Both recordings stayed at a frame rate limit ({Cap(a.Limiter)} and {Cap(b.Limiter)}), so your PC may have more to give.");
+            list.Add($"Both capped{Cap(a.Limiter)}{(Cap(a.Limiter) == Cap(b.Limiter) ? "" : Cap(b.Limiter))}");
         else if (capA)
-            list.Add($"The first recording stayed at its {Cap(a.Limiter)} limit, so your PC may have more to give.");
+            list.Add($"Before capped{Cap(a.Limiter)}");
         else if (capB)
-            list.Add($"The second recording stayed at its {Cap(b.Limiter)} limit, so your PC may have more to give.");
+            list.Add($"After capped{Cap(b.Limiter)}");
 
         if (sameGame && _changes.Count > 1)
-            list.Add($"{_changes.Count} settings changed at once, so you can't tell which one made the difference.");
+            list.Add($"{_changes.Count} settings changed at once");
         Cautions = list;
     }
 
@@ -370,7 +370,7 @@ public sealed class CompareViewModel : Observable
         StripDurationMs = windowSec * 1000.0;
         StripCaption = HasBeforeStrip && HasAfterStrip
             ? CompareFrameWindow.Caption(windowSec)
-            : "One block is one frame; a wider, taller block is a stutter.";
+            : "1 block = 1 frame";
 
         // PC readings present in both recordings, plus stutters.
         var afterReadings = PcReadings.Readings(PcReadings.Summarize(_b));
@@ -378,7 +378,6 @@ public sealed class CompareViewModel : Observable
             .SelectMany(x => afterReadings.Where(y => y.Name == x.Name).Select(y => new SettingRow(x.Name, x.Value, y.Value)))
             .ToList();
         var rows = PcUse.Select(r => new CompareStatRow(r.Name, r.A, r.B)).ToList();
-        HasPcNote = PcUse.Any(r => r.Name is PcReadings.Ram or PcReadings.VideoMemory);
 
         double durA = a.ToSec - a.FromSec, durB = b.ToSec - b.FromSec;
         bool similarLength = Math.Max(durA, durB) <= Math.Max(1, Math.Min(durA, durB)) * 1.15;
@@ -388,6 +387,12 @@ public sealed class CompareViewModel : Observable
                 ? $"Stutters in {Math.Max(1, (int)Math.Round((durA + durB) / 120))} min"
                 : "Stutters";
             rows.Add(new(label, Words.Num(a.Hitches.Count), Words.Num(b.Hitches.Count)));
+            int dc = b.Hitches.Count - a.Hitches.Count;
+            double df = Math.Round(b.Summary.AvgFps - a.Summary.AvgFps);
+            string fpsPart = Math.Abs(Words.PercentChange(a.Summary.AvgFps, b.Summary.AvgFps)) < 3 || df == 0
+                ? "Same FPS"
+                : $"{(df > 0 ? "+" : "−")}{Words.Num(Math.Abs(df))} FPS";
+            Headline = dc == 0 ? fpsPart : $"{fpsPart}  ·  {(dc > 0 ? "+" : "−")}{Words.Num(Math.Abs(dc))} {(Math.Abs(dc) == 1 ? "stutter" : "stutters")}";
         }
         else
         {

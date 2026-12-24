@@ -226,19 +226,19 @@ public class UiViewModelTests : IDisposable
             Assert.False(settings.NoticeOff);
             Assert.True(settings.NoticeBrief);
             Assert.False(settings.NoticeWhileRecording);
-            Assert.Equal("Says Recording or Saved for a moment", settings.NoticeHint);
+            Assert.Equal("At start, stop and save", settings.NoticeHint);
 
             settings.NoticeWhileRecording = true;
             Assert.True(services.Settings.NoticeEnabled);
             Assert.True(services.Settings.KeepNoticeWhileRecording);
             Assert.True(settings.NoticeWhileRecording);
-            Assert.Equal("Stays on screen (click-through) until you stop. May slightly affect frame pacing on some games.", settings.NoticeHint);
+            Assert.Equal("Stays until you stop. May slightly affect frame pacing.", settings.NoticeHint);
 
             settings.NoticeOff = true;
             Assert.False(services.Settings.NoticeEnabled);
             Assert.True(settings.NoticeOff);
             Assert.False(settings.NoticeWhileRecording);
-            Assert.Equal("Says Recording or Saved for a moment", settings.NoticeHint);
+            Assert.Equal("At start, stop and save", settings.NoticeHint);
 
             settings.NoticeBrief = true;
             Assert.True(services.Settings.NoticeEnabled);
