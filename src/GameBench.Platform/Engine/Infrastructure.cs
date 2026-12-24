@@ -54,6 +54,8 @@ public sealed class AppSettings
     /// <summary>"Closing keeps GameBench in the tray" has been explained.</summary>
     public bool TrayHintShown { get; set; }
     public bool FirstRunDone { get; set; }
+    /// <summary>Download the public list of where games keep their settings (about once a week).</summary>
+    public bool LookUpSettingsLocations { get; set; } = true;
 
     public static AppSettings Load()
     {

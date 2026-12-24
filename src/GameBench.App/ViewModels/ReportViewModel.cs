@@ -1,8 +1,11 @@
 using System.Globalization;
+using System.IO;
 using System.Windows;
 using System.Windows.Input;
 using GameBench.Core;
 using GameBench.Core.Analysis;
+using GameBench.Core.Settings;
+using GameBench.Platform.SettingsCapture;
 using GameBench.Platform.Recording;
 
 namespace GameBench.App;
@@ -29,6 +32,7 @@ public sealed class ReportViewModel : Observable
         _s = s; _analyser = analyser; _library = library;
         SkipStartCommand = new RelayCommand(() => { From = Math.Min(30, _trim.Total); });
         WholeCommand = new RelayCommand(() => { _trim.Reset(); TrimChanged(); });
+        ShowAllSettingsCommand = new RelayCommand(() => { _showAllSettings = true; RefreshSettings(); });
     }
 
     /// <summary>How long after the last slider movement the numbers are worked out again.</summary>
@@ -52,7 +56,7 @@ public sealed class ReportViewModel : Observable
         bool other = Meta?.Id != meta.Id;
         Meta = meta;
         _loadingFields = true;
-        if (other) { Data = null; DetailsOpen = false; _zoom.Window = double.PositiveInfinity; _zoom.Start = 0; }
+        if (other) { Data = null; DetailsOpen = false; _showAllSettings = false; _zoom.Window = double.PositiveInfinity; _zoom.Start = 0; }
         _trim.Load(meta.Processes.FirstOrDefault(p => p.Name == meta.Process && p.Pid == meta.Pid && p.Swap == meta.Swap)?.DurationSec ?? meta.DurationSec, meta.RangeFrom, meta.RangeTo);
         Apps = meta.Processes.OrderByDescending(p => p.Frames).Select(p => new AppChoice(p, $"{Words.AppName(p.Name)}  ({Words.Duration(p.DurationSec)}, {p.Frames:N0} frames)")).ToList();
         _app = Apps.FirstOrDefault(a => a.Info.Name == meta.Process && a.Info.Pid == meta.Pid && a.Info.Swap == meta.Swap) ?? Apps.FirstOrDefault(a => a.Info.Name == meta.Process);
@@ -205,8 +209,61 @@ public sealed class ReportViewModel : Observable
     public HistogramBars? Distribution { get; private set; }
     public IReadOnlyList<StutterRow> Stutters { get; private set; } = Array.Empty<StutterRow>();
     public string StutterCaption { get; private set; } = "";
-    public IReadOnlyList<SettingRow> Settings { get; private set; } = Array.Empty<SettingRow>();
-    public bool HasSettings => Settings.Count > 0;
+    // ---- game settings at the time ------------------------------------------------------------------------------
+    private IReadOnlyList<SettingLine> _allSettings = Array.Empty<SettingLine>();
+    private bool _showAllSettings;
+    public IReadOnlyList<SettingSection> SettingSections { get; private set; } = Array.Empty<SettingSection>();
+    public bool HasSettings => _allSettings.Count > 0;
+    public bool NoSettings => !HasSettings;
+    /// <summary>Where they came from, or the one sentence saying none were found.</summary>
+    public string SettingsNote { get; private set; } = "";
+    public bool HasMoreSettings => !_showAllSettings && _allSettings.Count > SettingLines.Shown;
+    public string ShowAllSettingsText => $"Show all {_allSettings.Count}";
+    /// <summary>The game "Find my settings" would look for; null when GameBench doesn't know the game.</summary>
+    public GameRecord? FindGame => Meta is { GameId.Length: > 0 } m ? _s.Games.FirstOrDefault(g => g.Id == m.GameId) : null;
+    public bool CanFind => NoSettings && FindGame is not null;
+    public ICommand ShowAllSettingsCommand { get; }
+
+    /// <summary>Reads the recording's settings again.</summary>
+    public void RefreshSettings()
+    {
+        if (Meta is null) return;
+        BuildSettings(Meta);
+        RaiseAll();
+    }
+
+    private void BuildSettings(RecordingMeta m)
+    {
+        var captured = CapturedSettings.Read(Path.Combine(_s.Store.Root, m.Id), m.Process);
+        var snapshot = captured?.Primary;
+        var game = _s.Games.FirstOrDefault(g => g.Id == m.GameId);
+        var items = SettingsDigest.Items(snapshot, game is null ? null : _s.ProfileFor(game));
+        if (items.Count > 0)
+        {
+            _allSettings = items.Select(i => new SettingLine(i.Group, i.Name, i.Value, i.AsWritten)).ToList();
+            var files = snapshot!.Files.Where(f => f.Status == SettingsFileStatus.Read && f.Entries.Count > 0).ToList();
+            var names = string.Join(", ", files.Take(3).Select(f => f.Label)) + (files.Count > 3 ? $" and {files.Count - 3} more" : "");
+            var saved = files.Max(f => f.ModifiedUtc) is { } t ? $", saved by the game {t.ToLocalTime().ToString("d MMM yyyy 'at' HH:mm", CultureInfo.InvariantCulture)}" : "";
+            var how = SettingsHistory.How(snapshot.Method) is { } h ? $" Found using {h}." : "";
+            SettingsNote = $"Read from {names}{saved}.{how}";
+        }
+        else if ((captured?.Digest ?? m.Settings) is { Labels.Count: > 0 } old)
+        {
+            const string raw = " (raw)";
+            _allSettings = old.Labels.Select(kv => kv.Value.EndsWith(raw, StringComparison.Ordinal)
+                    ? new SettingLine(SettingMeanings.Classify(kv.Key), kv.Key, kv.Value[..^raw.Length], true)
+                    : new SettingLine(SettingMeanings.Classify(kv.Key), kv.Key, kv.Value, false))
+                .OrderBy(x => x.Group).ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            SettingsNote = old.SourceFile is { } file ? $"Saved with this recording from {file}." : "Saved with this recording.";
+        }
+        else
+        {
+            _allSettings = Array.Empty<SettingLine>();
+            SettingsNote = snapshot is { Files.Count: > 0 } ? "GameBench found this game's settings file but couldn't read it."
+                : "GameBench didn't find this game's settings.";
+        }
+        SettingSections = SettingLines.Sections(_showAllSettings ? _allSettings : _allSettings.Take(SettingLines.Shown));
+    }
     public IReadOnlyList<RawRow> Raw { get; private set; } = Array.Empty<RawRow>();
     public IReadOnlyList<string> LeftOut { get; private set; } = Array.Empty<string>();
 
@@ -216,7 +273,7 @@ public sealed class ReportViewModel : Observable
         var left = a.Excluded.Ranges.Select(r => $"{Words.Clock(r.From)} to {Words.Clock(r.To)}: {Words.ExcludedReason(r.Reason).ToLowerInvariant()}").ToList();
         if (a.Excluded.Note is not null) left.Add("Some stretches look like loading, but they cover too much to leave out automatically. Trim the recording by hand.");
         LeftOut = left;
-        Settings = m.Settings?.Labels.Select(kv => new SettingRow(kv.Key, kv.Value, "")).ToList() ?? new();
+        BuildSettings(m);
         var worst = a.Hitches.All.OrderByDescending(s => s.Ms).Take(10).ToList();
         Stutters = worst.Select(s => new StutterRow(Words.Clock(s.T), $"{Words.Num(s.Ms)} ms", $"{Words.Num(s.GpuMs, "0.0")} ms", $"{Words.Num(s.CpuMs, "0.0")} ms", Words.StutterDetail(s.Cause))).ToList();
         StutterCaption = a.Hitches.Count == 0 ? "No stutters found in this part of the recording."
