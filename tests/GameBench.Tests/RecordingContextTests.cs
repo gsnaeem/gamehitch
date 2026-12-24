@@ -354,17 +354,25 @@ public class FrameLimitAndTelemetryTests
 
 public class HardwareSamplerTests : TempDirTest
 {
-    private static List<TelemetrySample> Run(string csv, List<string> log, HardwareSampler.Options options, int ms = 1500)
+    /// <summary>Samples until <paramref name="done"/>: opening the Windows counters takes seconds on a busy or cold PC.</summary>
+    private static List<TelemetrySample> Run(string csv, List<string> log, HardwareSampler.Options options, Func<List<TelemetrySample>, bool> done)
     {
-        using (new HardwareSampler(csv, log.Add, options)) Thread.Sleep(ms);
-        return File.Exists(csv) ? TelemetryCsv.Parse(File.ReadAllLines(csv)) : new();
+        List<TelemetrySample> Read()
+        {
+            if (!File.Exists(csv)) return new();
+            using var r = new StreamReader(new FileStream(csv, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+            return TelemetryCsv.Parse(r.ReadToEnd().Split('\n'));
+        }
+        using (new HardwareSampler(csv, log.Add, options))
+            SpinWait.SpinUntil(() => { Thread.Sleep(50); return done(Read()); }, TimeSpan.FromSeconds(30));
+        return Read();
     }
 
     [Fact]
     public void WorksWithoutNvmlAndStillReadsTheRest()
     {
         var log = new List<string>();
-        var r = Run(Path.Combine(Dir, "t.csv"), log, new() { Interval = TimeSpan.FromMilliseconds(200), NvmlPath = Path.Combine(Dir, "nvml.dll") });
+        var r = Run(Path.Combine(Dir, "t.csv"), log, new() { Interval = TimeSpan.FromMilliseconds(200), NvmlPath = Path.Combine(Dir, "nvml.dll") }, r => r.Count >= 2);
         Assert.NotEmpty(r);
         var last = r[^1];
         Assert.Null(last.GpuTempC); Assert.Null(last.Throttle);
@@ -377,14 +385,14 @@ public class HardwareSamplerTests : TempDirTest
     public void ADamagedNvmlIsNotFatal()
     {
         var fake = Path.Combine(Dir, "nvml.dll"); File.WriteAllText(fake, "not a library");
-        Assert.NotEmpty(Run(Path.Combine(Dir, "t.csv"), new(), new() { Interval = TimeSpan.FromMilliseconds(200), NvmlPath = fake }));
+        Assert.NotEmpty(Run(Path.Combine(Dir, "t.csv"), new(), new() { Interval = TimeSpan.FromMilliseconds(200), NvmlPath = fake }, r => r.Count >= 1));
     }
 
     [Fact]
     public void AnUnwritableFileIsLoggedAndNothingThrows()
     {
         var log = new List<string>();
-        Run(Path.Combine(Dir, "no", "such", "t.csv"), log, new() { Interval = TimeSpan.FromMilliseconds(100) }, 500);
+        Run(Path.Combine(Dir, "no", "such", "t.csv"), log, new() { Interval = TimeSpan.FromMilliseconds(100) }, _ => log.Count > 0);
         Assert.Contains(log, l => l.StartsWith("Telemetry stopped"));
     }
 }
