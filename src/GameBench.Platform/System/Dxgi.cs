@@ -5,7 +5,7 @@ namespace GameBench.Platform.Sys;
 /// <summary>Adapter list via DXGI (the only reliable source of dedicated VRAM &gt; 4 GB without a vendor SDK).</summary>
 internal static class Dxgi
 {
-    public sealed record Adapter(string Name, uint VendorId, long DedicatedVideoMemory, bool IsSoftware);
+    public sealed record Adapter(string Name, uint VendorId, long DedicatedVideoMemory, bool IsSoftware, long Luid);
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct DXGI_ADAPTER_DESC1
@@ -59,7 +59,7 @@ internal static class Dxgi
             for (uint i = 0; factory.EnumAdapters1(i, out var a) == 0; i++)
             {
                 if (a.GetDesc1(out var d) == 0)
-                    list.Add(new Adapter(d.Description, d.VendorId, (long)d.DedicatedVideoMemory.ToUInt64(), (d.Flags & 2) != 0));
+                    list.Add(new Adapter(d.Description, d.VendorId, (long)d.DedicatedVideoMemory.ToUInt64(), (d.Flags & 2) != 0, d.AdapterLuid));
                 Marshal.ReleaseComObject(a);
             }
             Marshal.ReleaseComObject(factory);
