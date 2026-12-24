@@ -165,6 +165,7 @@ public class PcReadingsTests : IDisposable
         CompareChoice Choice(RecordingMeta m) => shell.Compare.Choices.Single(c => c.Row.Meta.Id == m.Id);
 
         shell.Compare.First = Choice(cpuOnly);
+        shell.Compare.Second = Choice(full);
         await shell.Compare.Pending;
         var row = Assert.Single(shell.Compare.PcUse);
         Assert.Equal((PcReadings.ProcessorUse, "40%", "30%"), (row.Name, row.A, row.B));
