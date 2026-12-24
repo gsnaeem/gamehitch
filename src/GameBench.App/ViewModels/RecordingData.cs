@@ -71,7 +71,7 @@ public sealed class Analyser
 /// <summary>The few numbers a list row needs, so the list doesn't re-read every capture each time.</summary>
 public sealed record Facts(string Key, double Avg, double P1, int Stutters, double PerMin, LimiterKind Limit, Confidence Confidence)
 {
-    public static string KeyFor(RecordingMeta m) => FormattableString.Invariant($"{m.Process}|{m.Pid}|{m.Swap}|{m.RangeFrom:0}|{m.RangeTo:0}");
+    public static string KeyFor(RecordingMeta m) => FormattableString.Invariant($"{RecordingSummary.CurrentAnalysis}|{m.Process}|{m.Pid}|{m.Swap}|{m.RangeFrom:0}|{m.RangeTo:0}");
 
     public static Facts From(Analysed a) => new(KeyFor(a.Meta), a.Analysis.Summary.AvgFps, a.Analysis.Summary.P1Fps,
         a.Analysis.Hitches.Count, a.Analysis.Hitches.PerMin, a.Analysis.Limiter.Verdict, a.Analysis.Limiter.Confidence);

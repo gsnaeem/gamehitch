@@ -183,7 +183,7 @@ public sealed class AppServices
     public async Task<int> RecoverRecordingsAsync(Task scan)
     {
         try { await scan; } catch { /* recover without game names */ }
-        try { return await Task.Run(() => RecordingRecovery.Run(Store, Games, () => _hardware.GetAwaiter().GetResult(), Log)); }
+        try { return await Task.Run(() => RecordingRecovery.Run(Store, Games, () => _hardware.GetAwaiter().GetResult(), Log, () => Measuring)); }
         catch (Exception ex) { Log("Recovering unfinished recordings failed: " + ex.Message); return 0; }
     }
 
