@@ -12,7 +12,6 @@ public sealed class RecordingRow : Observable
     public Facts? Facts { get => _facts; set { _facts = value; RaiseAll(); } }
 
     public string GameName => Words.GameName(Meta);
-    public string Initial => Words.Initial(GameName);
     public DateTime Local => Meta.CreatedUtc.ToLocalTime();
     public string When => Words.When(Local, DateTime.Now);
     public string Label => Words.CustomTitle(Meta) ?? When;
@@ -20,19 +19,17 @@ public sealed class RecordingRow : Observable
     public string Avg => Words.Num(Facts?.Avg ?? Meta.AvgFps);
     public string Low => Words.Num(Facts?.P1 ?? Meta.P1Fps);
     public string Stutters => Facts is null ? "" : Words.Stutters(Facts.Stutters);
+    public string StutterCount => Facts is null ? "" : Words.Num(Facts.Stutters);
     public bool ManyStutters => Facts is { PerMin: >= Words.ManyPerMin };
     public LimiterKind Limit => Facts?.Limit ?? LimiterKind.Unknown;
     public string LimitText => Facts is null ? "Reading…" : Words.LimitShort(Facts.Limit, Facts.Confidence);
     public string Note => Meta.Notes.Split('\n')[0].Trim();
-    public string AccessibleName => $"{GameName}, {Label}, {Avg} frames per second on average, {Stutters}, {LimitText}";
+    public IReadOnlyList<double?>? Trace => Facts?.Trace;
+    public string AccessibleName => $"{GameName}, {Label}, {Avg} FPS avg, {Low} 1% low, {Stutters}, {LimitText}";
 }
 
-public sealed record GameGroup(string Name, IReadOnlyList<RecordingRow> Rows, IReadOnlyList<double> Trend)
+public sealed record GameGroup(string Name, IReadOnlyList<RecordingRow> Rows, double TraceMax)
 {
-    public string Initial => Words.Initial(Name);
-    public string CountText => Rows.Count == 1 ? "1 recording" : $"{Rows.Count} recordings";
-    public string TrendText => Trend.Count > 1 ? $"{Words.Num(Trend[0])} to {Words.Num(Trend[^1])} FPS" : "";
-    public bool HasTrend => Trend.Count > 1;
     public RecordingRow Latest => Rows[0];
 }
 
@@ -60,6 +57,7 @@ public sealed class LibraryViewModel : Observable
     public bool IsEmpty => Loaded && Rows.Count == 0;
     public bool NoMatches => Rows.Count > 0 && Groups.Count == 0;
     public int Count => Rows.Count;
+    public bool ShowSearch => Rows.Count >= 8 || Search.Length > 0;
     public RecordingRow? Latest => Rows.Count > 0 ? Rows[0] : null;
     /// <summary>Finishes when every row has its numbers.</summary>
     public Task Indexed => _index;
@@ -122,19 +120,19 @@ public sealed class LibraryViewModel : Observable
     {
         // games in order of their latest recording; rows newest first
         Groups = Rows.Where(Matches).GroupBy(r => r.GameName).Select(g =>
-            new GameGroup(g.Key, g.ToList(), Rows.Where(r => r.GameName == g.Key).Reverse().Select(r => r.Facts?.Avg ?? r.Meta.AvgFps).Where(v => v > 0).TakeLast(8).ToList())).ToList();
-        foreach (var n in new[] { nameof(Rows), nameof(Groups), nameof(IsEmpty), nameof(NoMatches), nameof(Count), nameof(Latest), nameof(Loaded) }) Raise(n);
+            new GameGroup(g.Key, g.ToList(), GroupTraceMax(Rows.Where(r => r.GameName == g.Key)))).ToList();
+        foreach (var n in new[] { nameof(Rows), nameof(Groups), nameof(IsEmpty), nameof(NoMatches), nameof(Count), nameof(ShowSearch), nameof(Latest), nameof(Loaded) }) Raise(n);
         Changed?.Invoke();
     }
 
-    public void Rename(RecordingRow row, string title)
+    private static double GroupTraceMax(IEnumerable<RecordingRow> rows)
     {
-        title = title.Trim();
-        var m = row.Meta;
-        m.Title = title.Length > 0 ? title : $"{(m.GameName.Length > 0 ? m.GameName : m.Process)} · {m.CreatedUtc.ToLocalTime():MMM d, HH:mm}";
-        Save(m);
-        row.Facts = row.Facts;
-        Regroup();
+        double max = 0;
+        foreach (var r in rows)
+            if (r.Facts?.Trace is { } trace)
+                foreach (var p in trace)
+                    if (p is double d && double.IsFinite(d) && d > max) max = d;
+        return max;
     }
 
     public void Save(RecordingMeta m)

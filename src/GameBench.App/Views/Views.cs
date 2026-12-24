@@ -30,9 +30,4 @@ public partial class CompareView : UserControl
 public partial class RecordingsView : UserControl
 {
     public RecordingsView() => InitializeComponent();
-    private void MoreClick(object sender, System.Windows.RoutedEventArgs e)
-    {
-        var button = (Button)sender;
-        if (DataContext is ShellViewModel shell && button.DataContext is RecordingRow row) Menus.ForRecording(shell, row, button).IsOpen = true;
-    }
 }

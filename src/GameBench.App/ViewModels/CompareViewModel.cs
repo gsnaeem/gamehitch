@@ -18,7 +18,7 @@ public sealed record ChangeRow(string? Group, string Name, string Before, string
     public bool HasGroup => Group is not null;
 }
 
-public sealed record CompareStatRow(string Name, string Before, string After);
+public sealed record CompareStatRow(string Name, string Before, string After, double BeforeShare, double AfterShare, string AccessibleName);
 
 /// <summary>One recording's chosen stretch of real frames for a fair side-by-side strip pair.</summary>
 public sealed record MomentPick(double From, double To, double StutterMs, string Label);
@@ -167,7 +167,14 @@ public sealed class CompareViewModel : Observable
     public bool HasSystemChanges => SystemChanges.Count > 0;
     public IReadOnlyList<string> Notices { get; private set; } = Array.Empty<string>();
     public string HowFound { get; private set; } = "";
-    public bool HasHowFound => HowFound.Length > 0;
+    public string? WhatChangedTip
+    {
+        get
+        {
+            var parts = new[] { HowFound, AsWrittenNote }.Where(s => !string.IsNullOrWhiteSpace(s)).ToArray();
+            return parts.Length > 0 ? string.Join("\n", parts) : null;
+        }
+    }
     public IReadOnlyList<SettingRow> Notes { get; private set; } = Array.Empty<SettingRow>();
     public bool HasNotes => Notes.Count > 0;
     public bool AskPlayer { get; private set; }
@@ -373,11 +380,37 @@ public sealed class CompareViewModel : Observable
             : "1 block = 1 frame";
 
         // PC readings present in both recordings, plus stutters.
-        var afterReadings = PcReadings.Readings(PcReadings.Summarize(_b));
-        PcUse = PcReadings.Readings(PcReadings.Summarize(_a))
+        var sumA = PcReadings.Summarize(_a);
+        var sumB = PcReadings.Summarize(_b);
+        var beforeReadings = PcReadings.Readings(sumA);
+        var afterReadings = PcReadings.Readings(sumB);
+        PcUse = beforeReadings
             .SelectMany(x => afterReadings.Where(y => y.Name == x.Name).Select(y => new SettingRow(x.Name, x.Value, y.Value)))
             .ToList();
-        var rows = PcUse.Select(r => new CompareStatRow(r.Name, r.A, r.B)).ToList();
+
+        var rows = new List<CompareStatRow>();
+        static CompareStatRow Pair(string name, string before, string after, double shareA, double shareB) =>
+            new(name, before, after, Math.Clamp(shareA, 0, 1), Math.Clamp(shareB, 0, 1), $"{name}: before {before}, after {after}");
+        static (double A, double B) Ratio(double a, double b)
+        {
+            double max = Math.Max(a, b);
+            return max > 0 ? (a / max, b / max) : (0, 0);
+        }
+        static (double A, double B) AgainstCap(double a, double b, double cap) =>
+            cap > 0 ? (a / cap, b / cap) : Ratio(a, b);
+
+        foreach (var r in PcUse)
+        {
+            var (sa, sb) = r.Name switch
+            {
+                PcReadings.GraphicsUse => ((sumA?.GpuUtilPct?.Avg ?? 0) / 100.0, (sumB?.GpuUtilPct?.Avg ?? 0) / 100.0),
+                PcReadings.ProcessorUse => ((sumA?.CpuPct?.Avg ?? 0) / 100.0, (sumB?.CpuPct?.Avg ?? 0) / 100.0),
+                PcReadings.VideoMemory => AgainstCap(sumA?.VramUsedMb?.Avg ?? 0, sumB?.VramUsedMb?.Avg ?? 0, Math.Max(sumA?.VramTotalMb ?? 0, sumB?.VramTotalMb ?? 0)),
+                PcReadings.Ram => AgainstCap(sumA?.RamUsedGb?.Avg ?? 0, sumB?.RamUsedGb?.Avg ?? 0, Math.Max(sumA?.RamTotalGb ?? 0, sumB?.RamTotalGb ?? 0)),
+                _ => (0, 0),
+            };
+            rows.Add(Pair(r.Name, r.A, r.B, sa, sb));
+        }
 
         double durA = a.ToSec - a.FromSec, durB = b.ToSec - b.FromSec;
         bool similarLength = Math.Max(durA, durB) <= Math.Max(1, Math.Min(durA, durB)) * 1.15;
@@ -386,7 +419,8 @@ public sealed class CompareViewModel : Observable
             string label = Math.Round((durA + durB) / 2) >= 60
                 ? $"Stutters in {Math.Max(1, (int)Math.Round((durA + durB) / 120))} min"
                 : "Stutters";
-            rows.Add(new(label, Words.Num(a.Hitches.Count), Words.Num(b.Hitches.Count)));
+            var (sa, sb) = Ratio(a.Hitches.Count, b.Hitches.Count);
+            rows.Add(Pair(label, Words.Num(a.Hitches.Count), Words.Num(b.Hitches.Count), sa, sb));
             int dc = b.Hitches.Count - a.Hitches.Count;
             double df = Math.Round(b.Summary.AvgFps - a.Summary.AvgFps);
             string fpsPart = Math.Abs(Words.PercentChange(a.Summary.AvgFps, b.Summary.AvgFps)) < 3 || df == 0
@@ -396,8 +430,10 @@ public sealed class CompareViewModel : Observable
         }
         else
         {
-            rows.Add(new("Stutters per minute", Words.Num(a.Hitches.PerMin, "0.0"), Words.Num(b.Hitches.PerMin, "0.0")));
-            rows.Add(new("Stutters total", Words.Num(a.Hitches.Count), Words.Num(b.Hitches.Count)));
+            var (ra, rb) = Ratio(a.Hitches.PerMin, b.Hitches.PerMin);
+            rows.Add(Pair("Stutters per minute", Words.Num(a.Hitches.PerMin, "0.0"), Words.Num(b.Hitches.PerMin, "0.0"), ra, rb));
+            var (ca, cb) = Ratio(a.Hitches.Count, b.Hitches.Count);
+            rows.Add(Pair("Stutters total", Words.Num(a.Hitches.Count), Words.Num(b.Hitches.Count), ca, cb));
         }
         PcAndStutters = rows;
 
