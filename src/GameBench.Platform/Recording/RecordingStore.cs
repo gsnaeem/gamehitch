@@ -57,8 +57,39 @@ public sealed class RecordingStore
     public string Dir(string id) => Directory.CreateDirectory(Path.Combine(Root, id)).FullName;
     public string CsvPath(string id) => Path.Combine(Dir(id), "capture.csv");
     private string MetaPath(string id) => Path.Combine(Dir(id), "recording.json");
+    public string MarkerPath(string id) => Path.Combine(Root, id, "recording.pending");
 
-    public void Save(RecordingMeta m) => File.WriteAllText(MetaPath(m.Id), JsonSerializer.Serialize(m, Json));
+    /// <summary>Written atomically (temp file, then replace): a crash leaves the old recording.json or the new one, never half.</summary>
+    public void Save(RecordingMeta m)
+    {
+        var path = MetaPath(m.Id);
+        var tmp = path + ".tmp";
+        using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            JsonSerializer.Serialize(fs, m, Json);
+            fs.Flush(flushToDisk: true);
+        }
+        for (int attempt = 1; ; attempt++)
+        {
+            try { File.Move(tmp, path, overwrite: true); return; }
+            catch (Exception ex) when (attempt < 5 && ex is IOException or UnauthorizedAccessException) { Thread.Sleep(50); }   // someone is reading it
+        }
+    }
+
+    /// <summary>
+    /// Marks a recording as started. The returned handle is held while recording: Windows releases it if the app dies, which is
+    /// how recovery tells an unfinished recording from one in progress. Close it, then call <see cref="DeleteMarker"/> once saved.
+    /// </summary>
+    public FileStream WriteMarker(string id, DateTime createdUtc)
+    {
+        Dir(id);
+        var fs = new FileStream(MarkerPath(id), FileMode.Create, FileAccess.Write, FileShare.Read);
+        try { JsonSerializer.Serialize(fs, new RecordingMeta { Id = id, CreatedUtc = createdUtc }, Json); fs.Flush(flushToDisk: true); }
+        catch { fs.Dispose(); throw; }
+        return fs;
+    }
+
+    public void DeleteMarker(string id) { try { File.Delete(MarkerPath(id)); } catch { /* recovery removes it next time */ } }
 
     public List<RecordingMeta> List()
     {

@@ -76,6 +76,10 @@ public interface ICaptureHost : IAsyncDisposable
     /// <summary>Starts (or keeps) the always-on PresentMon. Returns null when it is running, otherwise why it could not start.</summary>
     Task<string?> StartStandbyAsync(CaptureRequest request, CancellationToken ct) => Task.FromResult<string?>("always-on capture is not supported by this host");
     bool StandbyAlive => false;
+    /// <summary>False once the process that runs PresentMon for us (the elevated helper) is gone: the recorder must be armed again.</summary>
+    bool Connected => true;
+    /// <summary>The always-on capture ended without being asked to (or the helper died, exit code -2).</summary>
+    event Action<CaptureExit>? StandbyExited { add { } remove { } }
     /// <summary>From now on, write the stream (header + rows) to <paramref name="csvPath"/>.</summary>
     Task BeginSegmentAsync(string csvPath, CancellationToken ct) => Task.FromException(new NotSupportedException("no always-on capture"));
     /// <summary>Stop writing the segment; returns the number of rows written. The always-on capture keeps running.</summary>
@@ -90,6 +94,31 @@ public interface ICaptureHost : IAsyncDisposable
 public static class EtwSessions
 {
     private static readonly System.Text.RegularExpressions.Regex Ours = new(@"^gb_[A-Za-z0-9_]{1,40}$");
+    private static readonly System.Text.RegularExpressions.Regex Owned = new(@"^gb_p([0-9]{1,10})_");
+
+    /// <summary>A new session name carrying the owning GameBench's process id, so another live instance leaves it alone.</summary>
+    public static string NewSessionName(int? ownerPid = null) => $"gb_p{ownerPid ?? Environment.ProcessId}_{Guid.NewGuid().ToString("N")[..12]}";
+
+    /// <summary>Ours, not the one to keep, and either owned by us, owned by nobody alive, or in the old format without an owner.</summary>
+    public static bool IsLeaked(string name, string? keep, int selfPid, Func<int, bool> ownerAlive)
+    {
+        if (!Ours.IsMatch(name) || string.Equals(name, keep, StringComparison.OrdinalIgnoreCase)) return false;
+        var m = Owned.Match(name);
+        return !m.Success || !int.TryParse(m.Groups[1].Value, out int pid) || pid == selfPid || !ownerAlive(pid);
+    }
+
+    /// <summary>Looks up only the pid we recorded ourselves (no handle is opened). A reused pid with another program's name doesn't count.</summary>
+    private static bool OwnerAlive(int pid)
+    {
+        try
+        {
+            using var p = Process.GetProcessById(pid);
+            using var me = Process.GetCurrentProcess();
+            return string.Equals(p.ProcessName, me.ProcessName, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (ArgumentException) { return false; }
+        catch (InvalidOperationException) { return false; }
+    }
 
     private static string Logman(params string[] args)
     {
@@ -114,15 +143,16 @@ public static class EtwSessions
         Logman("stop", name, "-ets");
     }
 
-    /// <summary>Ends every gb_ session still running (left behind by earlier recordings), except <paramref name="keep"/>
-    /// (the live always-on session). Returns how many were stopped.</summary>
-    public static int StopLeaked(string? keep = null)
+    /// <summary>Ends the gb_ sessions left behind by earlier recordings, except <paramref name="keep"/> (the live always-on
+    /// session) and those of another GameBench that is still running. Returns how many were stopped.</summary>
+    /// <param name="selfPid">Who "we" are: the app's pid (the elevated helper passes its parent's).</param>
+    public static int StopLeaked(string? keep = null, int? selfPid = null)
     {
         int n = 0;
         foreach (var line in Logman("query", "-ets").Split('\n'))
         {
             var name = line.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
-            if (name is not null && Ours.IsMatch(name) && !string.Equals(name, keep, StringComparison.OrdinalIgnoreCase)) { Stop(name); n++; }
+            if (name is not null && IsLeaked(name, keep, selfPid ?? Environment.ProcessId, OwnerAlive)) { Stop(name); n++; }
         }
         return n;
     }
@@ -167,7 +197,9 @@ public sealed class DirectCaptureHost : ICaptureHost
     public Task<string> DiagnoseAsync(CancellationToken ct) => Task.Run(() => CaptureDiagnostics.Run(AppPaths.PresentMonExe), ct);
 
     private StandbyStream? _standby;
+    private volatile bool _disposed;
     public bool StandbyAlive => _standby?.Alive == true;
+    public event Action<CaptureExit>? StandbyExited;
 
     public async Task<string?> StartStandbyAsync(CaptureRequest request, CancellationToken ct)
     {
@@ -176,6 +208,8 @@ public sealed class DirectCaptureHost : ICaptureHost
         EtwSessions.StopLeaked();
         var (s, err) = await StandbyStream.StartAsync(AppPaths.PresentMonExe, request, ct);
         _standby = s;
+        if (s is not null)
+            _ = s.Exited.ContinueWith(t => { if (!_disposed && ReferenceEquals(s, _standby)) StandbyExited?.Invoke(t.Result); }, TaskScheduler.Default);
         return err;
     }
 
@@ -188,7 +222,7 @@ public sealed class DirectCaptureHost : ICaptureHost
 
     public Task<long> EndSegmentAsync(CancellationToken ct) => _standby?.EndSegmentAsync() ?? Task.FromResult(0L);
 
-    public ValueTask DisposeAsync() { Stop(); _proc?.Dispose(); _standby?.Dispose(); _standby = null; return ValueTask.CompletedTask; }
+    public ValueTask DisposeAsync() { _disposed = true; Stop(); _proc?.Dispose(); _standby?.Dispose(); _standby = null; return ValueTask.CompletedTask; }
 }
 
 /// <summary>
@@ -240,7 +274,11 @@ public sealed class HelperCaptureHost : ICaptureHost
     private readonly SemaphoreSlim _send = new(1, 1);
     private TaskCompletionSource<JsonElement>? _pending;          // one request at a time: standby / seg-begin / seg-end / diagnose
     private volatile bool _standbyAlive;
+    private volatile bool _connected = true, _disposed;
+    private readonly SemaphoreSlim _request = new(1, 1);          // _pending holds one request: callers take turns
     private int _pumping;
+    public bool Connected => _connected;
+    public event Action<CaptureExit>? StandbyExited;
 
     private void EnsurePump()
     {
@@ -261,6 +299,9 @@ public sealed class HelperCaptureHost : ICaptureHost
                             break;
                         case "standby-exited":
                             _standbyAlive = false;
+                            if (!_disposed)
+                                StandbyExited?.Invoke(new CaptureExit(root.TryGetProperty("code", out var c) ? c.GetInt32() : -1,
+                                                                      root.TryGetProperty("log", out var l) ? l.GetString() ?? "" : ""));
                             break;
                         case "error":
                             var msg = root.GetProperty("msg").GetString() ?? "helper error";
@@ -268,15 +309,19 @@ public sealed class HelperCaptureHost : ICaptureHost
                             else _exit?.TrySetResult(new CaptureExit(-1, msg));
                             break;
                         default:                                      // standby, seg-begun, seg-ended, diag
+                            // set here, in message order, so a following "standby-exited" can't be overwritten by the caller
+                            if (root.GetProperty("event").GetString() == "standby") _standbyAlive = root.GetProperty("ok").GetBoolean();
                             Interlocked.Exchange(ref _pending, null)?.TrySetResult(root);
                             break;
                     }
                 }
             }
             catch (Exception ex) { closed = ex.Message; }
+            _connected = false;
             _standbyAlive = false;
             _exit?.TrySetResult(new CaptureExit(-2, closed));
             Interlocked.Exchange(ref _pending, null)?.TrySetException(new InvalidOperationException(closed));
+            if (!_disposed) StandbyExited?.Invoke(new CaptureExit(-2, closed));
         });
     }
 
@@ -290,10 +335,16 @@ public sealed class HelperCaptureHost : ICaptureHost
     private async Task<JsonElement> RequestAsync(object msg, TimeSpan timeout, CancellationToken ct)
     {
         EnsurePump();
-        var tcs = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _pending = tcs;
-        await SendAsync(msg);
-        return await tcs.Task.WaitAsync(timeout, ct);
+        await _request.WaitAsync(ct);
+        try
+        {
+            var tcs = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _pending = tcs;
+            if (!_connected) throw new InvalidOperationException("Helper connection closed.");
+            await SendAsync(msg);
+            return await tcs.Task.WaitAsync(timeout, ct);
+        }
+        finally { _pending = null; _request.Release(); }
     }
 
     public async Task StartAsync(CaptureRequest request, CancellationToken ct)
@@ -323,7 +374,6 @@ public sealed class HelperCaptureHost : ICaptureHost
     {
         var r = await RequestAsync(new { cmd = "standby", request }, TimeSpan.FromSeconds(30), ct);
         bool ok = r.GetProperty("ok").GetBoolean();
-        _standbyAlive = ok;
         return ok ? null : (r.GetProperty("msg").GetString() is { Length: > 0 } m ? m : "PresentMon could not start.");
     }
 
@@ -338,6 +388,7 @@ public sealed class HelperCaptureHost : ICaptureHost
 
     public async ValueTask DisposeAsync()
     {
+        _disposed = true;
         try { await SendAsync(new { cmd = "quit" }).WaitAsync(TimeSpan.FromSeconds(2)); } catch { }
         await Task.Delay(100);
         _pipe?.Dispose();
@@ -393,7 +444,7 @@ public static class CaptureHelper
                         { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true, WorkingDirectory = AppPaths.Captures };
                         foreach (var a in PresentMonArgs.Build(req)) psi.ArgumentList.Add(a);
                         log.Clear();
-                        EtwSessions.StopLeaked(keep: standby?.Session);
+                        EtwSessions.StopLeaked(keep: standby?.Session, selfPid: parentPid);
                         session = req.SessionName;
                         pm = Process.Start(psi)!;
                         pm.OutputDataReceived += (_, e) => { if (e.Data is not null) lock (log) log.AppendLine(e.Data); };
@@ -414,12 +465,16 @@ public static class CaptureHelper
                         if (standby is { Alive: true }) { await Send(new { @event = "standby", ok = true, msg = "" }); break; }
                         try { standby?.Dispose(); } catch { }
                         standby = null;
-                        EtwSessions.StopLeaked();
+                        EtwSessions.StopLeaked(selfPid: parentPid);
                         var (s, err) = await StandbyStream.StartAsync(exe, sreq, CancellationToken.None);
                         standby = s;
-                        if (s is not null)
-                            _ = Task.Run(async () => { var x = await s.Exited; await Send(new { @event = "standby-exited", code = x.ExitCode, log = x.Log }); });
                         await Send(new { @event = "standby", ok = s is not null, msg = err ?? "" });
+                        if (s is not null)                             // watched after the reply, so "exited" never overtakes "started"
+                            _ = Task.Run(async () =>
+                            {
+                                var x = await s.Exited;
+                                if (ReferenceEquals(standby, s)) await Send(new { @event = "standby-exited", code = x.ExitCode, log = x.Log });
+                            });
                         break;
                     case "seg-begin":
                         if (standby is null) throw new InvalidOperationException("The always-on capture is not running.");

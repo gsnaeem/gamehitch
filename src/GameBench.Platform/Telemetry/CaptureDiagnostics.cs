@@ -59,7 +59,7 @@ public static class CaptureDiagnostics
 
         H("PresentMon variants (3 s each, no CSV written)");
         if (!File.Exists(presentMonExe)) { sb.AppendLine("PresentMon.exe not found: " + presentMonExe); return sb.ToString(); }
-        string S() => "gb_diag_" + Guid.NewGuid().ToString("N")[..8];
+        string S() => EtwSessions.NewSessionName();
         var variants = new (string label, string args)[]
         {
             ("A  our recording flags, unique session name", $"--session_name {S()} --stop_existing_session --no_console_stats --v2_metrics --no_track_input --no_csv --timed 3 --terminate_after_timed"),

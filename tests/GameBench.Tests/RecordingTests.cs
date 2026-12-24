@@ -351,7 +351,7 @@ public class RecorderTests : IDisposable
         Assert.InRange(meta.DurationSec, 19, 21);
         Assert.Equal("Test GPU", meta.Gpu);
         Assert.Equal("High", meta.Settings!.Labels["Shadows"]);             // settings read when recording STARTED
-        Assert.Equal(new[] { RecorderState.Recording, RecorderState.Saving, RecorderState.Ready }, states);
+        Assert.Equal(new[] { RecorderState.Starting, RecorderState.Recording, RecorderState.Saving, RecorderState.Ready }, states);
         Assert.Single(new RecordingStore().List(), m => m.Id == meta.Id);
     }
 

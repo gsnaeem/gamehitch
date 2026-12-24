@@ -19,8 +19,12 @@ public sealed class StandbyStream : IDisposable
     private readonly StringBuilder _err = new();
     private readonly Timer _flush;
     private string? _header;
-    private StreamWriter? _seg;
+    private TextWriter? _seg;
+    private string? _segError;                      // why the current segment stopped being written
     private long _rows;
+
+    /// <summary>Test hook: opens the segment's writer some other way (e.g. one that fails like a full disk).</summary>
+    public Func<string, TextWriter>? OpenSegment { get; set; }
 
     public string Session { get; }
     public Task<CaptureExit> Exited => _exited.Task;
@@ -30,7 +34,7 @@ public sealed class StandbyStream : IDisposable
     private StandbyStream(Process pm, string session)
     {
         _pm = pm; Session = session;
-        _flush = new Timer(_ => { lock (_gate) { try { _seg?.Flush(); } catch { } } }, null, 500, 500);   // live stats tail the file
+        _flush = new Timer(_ => { lock (_gate) { try { _seg?.Flush(); } catch (Exception ex) { FailSegment(ex); } } }, null, 500, 500);   // live stats tail the file
     }
 
     /// <summary>Starts PresentMon. Waits briefly so an immediate refusal (e.g. "access denied", exit 6) is reported to the caller.</summary>
@@ -78,22 +82,33 @@ public sealed class StandbyStream : IDisposable
                 if (line.Length == 0) continue;
                 lock (_gate)
                 {
-                    if (_header is null)
-                    {
-                        _header = line;
-                        _seg?.WriteLine(line);          // a segment opened before the first line arrived still gets the header
-                        continue;
-                    }
-                    if (_seg is not null) { _seg.WriteLine(line); _rows++; }
+                    bool isHeader = _header is null;
+                    _header ??= line;                   // a segment opened before the first line arrived still gets the header
+                    if (_seg is null) continue;
+                    // a disk problem ends this segment only: PresentMon must keep being drained for the next one
+                    try { _seg.WriteLine(line); if (!isHeader) _rows++; }
+                    catch (Exception ex) { FailSegment(ex); }
                 }
             }
         }
-        catch { /* stream closed */ }
+        catch { try { if (!_pm.HasExited) _pm.Kill(entireProcessTree: true); } catch { } /* unreadable stream: don't look alive */ }
         try { await _pm.WaitForExitAsync(); } catch { }
         lock (_gate) { try { _seg?.Dispose(); } catch { } _seg = null; }
         string log; lock (_err) log = _err.ToString();
         int code; try { code = _pm.ExitCode; } catch { code = -1; }
         _exited.TrySetResult(new CaptureExit(code, log));
+    }
+
+    private void FailSegment(Exception ex)
+    {
+        _segError ??= ex.Message;
+        CloseSegment();
+    }
+
+    private void CloseSegment()
+    {
+        try { _seg?.Dispose(); } catch (Exception ex) { _segError ??= ex.Message; }
+        _seg = null;
     }
 
     public void BeginSegment(string csvPath)
@@ -103,22 +118,25 @@ public sealed class StandbyStream : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(csvPath)!);
         lock (_gate)
         {
-            try { _seg?.Dispose(); } catch { }
-            var fs = new FileStream(csvPath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
-            _seg = new StreamWriter(fs, new UTF8Encoding(false), 1 << 16);
+            CloseSegment();
+            _segError = null;
+            _seg = OpenSegment?.Invoke(csvPath) ?? new StreamWriter(
+                new FileStream(csvPath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete), new UTF8Encoding(false), 1 << 16);
             _rows = 0;
             if (_header is not null) _seg.WriteLine(_header);
         }
     }
 
-    /// <summary>Closes the segment after a short drain (PresentMon writes stdout in chunks) and returns the rows written.</summary>
+    /// <summary>Closes the segment after a short drain (PresentMon writes stdout in chunks) and returns the rows written.
+    /// Throws <see cref="IOException"/> if writing it failed part-way.</summary>
     public async Task<long> EndSegmentAsync()
     {
         await Task.Delay(600);
         lock (_gate)
         {
-            try { _seg?.Flush(); _seg?.Dispose(); } catch { }
-            _seg = null;
+            try { _seg?.Flush(); } catch (Exception ex) { _segError ??= ex.Message; }
+            CloseSegment();
+            if (_segError is { } error) { _segError = null; throw new IOException($"Writing the recording failed after {_rows:N0} rows: {error}"); }
             return _rows;
         }
     }
