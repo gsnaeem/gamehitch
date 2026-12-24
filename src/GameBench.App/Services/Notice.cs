@@ -1,0 +1,75 @@
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Threading;
+
+namespace GameBench.App;
+
+public enum NoticeKind { Recording, Saved, Failed }
+
+public interface INotice
+{
+    /// <summary>Shows the pill for <see cref="Notice.Dwell"/> and closes it; completes once it is gone.</summary>
+    Task ShowAsync(NoticeKind kind, string detail, NoticeCorner corner);
+    void Close();
+}
+
+public sealed class NoNotice : INotice
+{
+    public Task ShowAsync(NoticeKind kind, string detail, NoticeCorner corner) => Task.CompletedTask;
+    public void Close() { }
+}
+
+/// <summary>
+/// The pill over the game: a small topmost window that ignores the mouse, never takes focus and is not in Alt+Tab.
+/// It is a normal window of GameBench's own (nothing is injected into the game) and is destroyed, not hidden, when done.
+/// </summary>
+public sealed class Notice : INotice
+{
+    public static readonly TimeSpan Dwell = TimeSpan.FromSeconds(1.5);
+    private const int GWL_EXSTYLE = -20;
+    private const long WS_EX_TRANSPARENT = 0x20, WS_EX_TOOLWINDOW = 0x80, WS_EX_LAYERED = 0x80000, WS_EX_NOACTIVATE = 0x08000000;
+    private const uint SWP_NOACTIVATE = 0x10, SWP_SHOWWINDOW = 0x40;
+
+    private Window? _window;
+    private TaskCompletionSource? _gone;
+
+    public Task ShowAsync(NoticeKind kind, string detail, NoticeCorner corner)
+    {
+        Close();
+        var pill = new NoticePill();
+        pill.Set(kind, detail);
+        var (area, scale) = Native.ForegroundMonitor();
+        var window = new Window
+        {
+            WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = null, ShowInTaskbar = false, ShowActivated = false,
+            Topmost = true, ResizeMode = ResizeMode.NoResize, SizeToContent = SizeToContent.WidthAndHeight, Content = pill,
+            WindowStartupLocation = WindowStartupLocation.Manual, Left = -32000, Top = -32000, Focusable = false, IsHitTestVisible = false, Title = "GameBench notice",
+        };
+        window.SourceInitialized += (_, _) =>
+        {
+            var handle = new WindowInteropHelper(window).Handle;
+            var style = (long)Native.GetWindowLongPtr(handle, GWL_EXSTYLE);
+            Native.SetWindowLongPtr(handle, GWL_EXSTYLE, (IntPtr)(style | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_NOACTIVATE));
+        };
+        var gone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _window = window; _gone = gone;
+        window.Show();
+        // measured at the monitor's scale, then placed in physical pixels; the second call settles after a DPI change
+        pill.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var at = Placement.Position(area, pill.DesiredSize.Width, pill.DesiredSize.Height, scale, corner);
+        var hwnd = new WindowInteropHelper(window).Handle;
+        for (int i = 0; i < 2; i++) Native.SetWindowPos(hwnd, -1, at.Left, at.Top, at.Width, at.Height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+
+        var timer = new DispatcherTimer { Interval = Dwell };
+        timer.Tick += (_, _) => { timer.Stop(); if (ReferenceEquals(_window, window)) Close(); };
+        timer.Start();
+        return gone.Task;
+    }
+
+    public void Close()
+    {
+        var window = _window; _window = null;
+        window?.Close();
+        _gone?.TrySetResult(); _gone = null;
+    }
+}
