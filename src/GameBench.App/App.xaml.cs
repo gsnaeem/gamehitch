@@ -64,15 +64,44 @@ public partial class App : Application
             ex.Handled = true;
         };
 
+        var instance = SingleInstance.TryAcquire(beforeSignal: () => AllowSetForegroundWindow(-1));
+        if (instance is null) { Shutdown(0); return; }              // the running window comes to the front instead
+        _instance = instance;
+
         var services = new AppServices();
         var shell = new ShellViewModel(services);
         var w = new MainWindow { DataContext = shell };
-        w.Closing += async (_, ev) => { ev.Cancel = true; w.IsEnabled = false; await services.ShutdownAsync(); Shutdown(0); };
+        var gate = new ShutdownGate();
+        w.Closing += (_, ev) =>
+        {
+            if (gate.Done) return;
+            ev.Cancel = true; w.IsEnabled = false;
+            _ = gate.RunAsync(async () => { await System.Windows.Threading.Dispatcher.Yield(); await services.ShutdownAsync(); },    // never exit from inside Closing
+                              () => Shutdown(0), ex => services.Log("Shutdown failed: " + ex), TimeSpan.FromMinutes(3));
+        };
         w.Show();
+        instance.Listen(() => Dispatcher.BeginInvoke(() => BringToFront(w)));
         var scan = services.RescanAsync();
+        _ = RefreshAfterRecoveryAsync(services, shell, scan);
         // The one admin prompt happens now, with the app on screen — never in the middle of a game.
         if (services.Settings.ArmOnStartup) await shell.Recorder.ArmAsync();
         await scan;
+    }
+
+    private SingleInstance? _instance;                              // held until the process ends
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool AllowSetForegroundWindow(int processId);
+
+    private static void BringToFront(Window w)
+    {
+        if (w.WindowState == WindowState.Minimized) w.WindowState = WindowState.Normal;
+        w.Activate();
+        w.Topmost = true; w.Topmost = false;
+    }
+
+    private static async Task RefreshAfterRecoveryAsync(AppServices services, ShellViewModel shell, Task scan)
+    {
+        if (await services.RecoverRecordingsAsync(scan) > 0) shell.Recordings.Reload();
     }
 
     /// <summary>Part of --selfcheck that needs the UI thread: can the hotkey be registered, and what is stored.</summary>
