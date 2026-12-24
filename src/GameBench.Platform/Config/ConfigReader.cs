@@ -70,4 +70,6 @@ public sealed class SettingsSnapshot
     /// <summary>The frame limit switched on in the file; null when off or unknown.</summary>
     public double? FrameLimitFps { get; set; }
     public bool? FrameGen { get; set; }
+    /// <summary>Other files that held another value for a setting listed above; null when none did.</summary>
+    public List<GameBench.Core.Settings.DifferingFile>? DifferingFiles { get; set; }
 }

@@ -238,7 +238,7 @@ public sealed class ReportViewModel : Observable
         var captured = CapturedSettings.Read(Path.Combine(_s.Store.Root, m.Id), m.Process);
         var snapshot = captured?.Primary;
         var game = _s.Games.FirstOrDefault(g => g.Id == m.GameId);
-        var items = SettingsDigest.Items(snapshot, game is null ? null : _s.ProfileFor(game));
+        var (items, differing) = SettingsDigest.Merge(snapshot, game is null ? null : _s.ProfileFor(game));
         if (items.Count > 0)
         {
             _allSettings = items.Select(i => new SettingLine(i.Group, i.Name, i.Value, i.AsWritten)).ToList();
@@ -246,7 +246,8 @@ public sealed class ReportViewModel : Observable
             var names = string.Join(", ", files.Take(3).Select(f => f.Label)) + (files.Count > 3 ? $" and {files.Count - 3} more" : "");
             var saved = files.Max(f => f.ModifiedUtc) is { } t ? $", saved by the game {t.ToLocalTime().ToString("d MMM yyyy 'at' HH:mm", CultureInfo.InvariantCulture)}" : "";
             var how = SettingsHistory.How(snapshot.Method) is { } h ? $" Found using {h}." : "";
-            SettingsNote = $"Read from {names}{saved}.{how}";
+            var other = differing.Count == 0 ? "" : $" {string.Join(" and ", differing.Select(d => d.File))} held different values; the main file's are shown.";
+            SettingsNote = $"Read from {names}{saved}.{how}{other}";
         }
         else if ((captured?.Digest ?? m.Settings) is { Labels.Count: > 0 } old)
         {

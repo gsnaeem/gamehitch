@@ -101,7 +101,7 @@ public static partial class SettingMeanings
         (SettingGroup.Effects, new[] { "effect", "particle", "volumetric", "fog", "bloom", "blur", "depthoffield", "dof", "chromatic", "grain", "sharp", "postprocess", "water", "aa", "antialias", "msaa", "fxaa", "taa" }),
     };
 
-    [GeneratedRegex("[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+", RegexOptions.None, 250)]
+    [GeneratedRegex("[0-9]+D(?![a-z])|[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+", RegexOptions.None, 250)]
     private static partial Regex Word();
 
     public static SettingGroup Classify(string key)
@@ -125,8 +125,29 @@ public static partial class SettingMeanings
         var words = Word().Matches(k).Select(m => m.Value).ToList();
         if (words.Count == 0) return key;
         // All-caps files (RESOLUTION_WIDTH) read better in normal case.
-        if (k == k.ToUpperInvariant()) words = words.Select(w => w.ToLowerInvariant()).ToList();
-        var text = string.Join(' ', words);
+        if (k == k.ToUpperInvariant()) words = words.Select(w => char.IsAsciiDigit(w[0]) ? w.ToUpperInvariant() : w.ToLowerInvariant()).ToList();
+        var text = string.Join(' ', words.Select(w => Joined.TryGetValue(w, out var apart) ? apart : w));
+        text = SplitVSync().Replace(text, "V-Sync");
         return char.ToUpperInvariant(text[0]) + text[1..];
+    }
+
+    /// <summary>Words that files often write as one ("WAITFORVSYNC"), where no capital letter says where to split.</summary>
+    private static readonly Dictionary<string, string> Joined = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["waitforvsync"] = "wait for V-Sync", ["vsync"] = "V-Sync", ["resolutionwidth"] = "resolution width",
+        ["resolutionheight"] = "resolution height", ["refreshrate"] = "refresh rate", ["framerate"] = "frame rate",
+        ["frameratelimit"] = "frame rate limit", ["windowmode"] = "window mode", ["windowedmode"] = "windowed mode",
+        ["motionblur"] = "motion blur", ["depthoffield"] = "depth of field", ["ambientocclusion"] = "ambient occlusion",
+        ["antialiasing"] = "anti-aliasing", ["dynamicresolution"] = "dynamic resolution", ["renderscale"] = "render scale",
+    };
+
+    [GeneratedRegex(@"\bv[ -]sync\b", RegexOptions.IgnoreCase, 250)]
+    private static partial Regex SplitVSync();
+
+    /// <summary>The same setting as two files may spell it: case, separators and a trailing "Quality" do not count.</summary>
+    public static string MatchName(string name)
+    {
+        var compact = new string(name.Where(char.IsAsciiLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
+        return compact.Length > 7 && compact.EndsWith("quality", StringComparison.Ordinal) ? compact[..^7] : compact;
     }
 }

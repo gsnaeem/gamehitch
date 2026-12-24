@@ -79,13 +79,13 @@ public static partial class SettingsComparer
         if (Diff(readA.Join(savedInFirst, f => (f.Label, f.Format), f => (f.Label, f.Format), (x, y) => (x, y)).ToList()).Count > 0)
             notices.Add("The game saved different settings during or after the first recording, so the values compared for it may be out of date.");
 
-        var changes = Diff(pairs);
+        var changes = OncePerSetting(Diff(pairs), readB, notices);
         if (changes.Count > 0)
             return Result(ComparisonOutcome.Changed, changes.Count == 1 ? "1 graphics setting changed." : $"{changes.Count} graphics settings changed.", changes);
 
         // Same at both starts. A game that saves on exit shows the player's change only in the later snapshot.
         var later = Readable(after.Later);
-        var late = Diff(readB.Join(later, f => (f.Label, f.Format), f => (f.Label, f.Format), (x, y) => (x, y)).ToList());
+        var late = OncePerSetting(Diff(readB.Join(later, f => (f.Label, f.Format), f => (f.Label, f.Format), (x, y) => (x, y)).ToList()), readB, notices);
         return late.Count > 0 ? Result(ComparisonOutcome.SavedLater, SavedLaterText, late) : Result(ComparisonOutcome.NoSavedChange, NoSavedChangeText);
     }
 
@@ -129,6 +129,22 @@ public static partial class SettingsComparer
         }
         return changes.OrderBy(c => c.Group).ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
             .ThenBy(c => c.File, StringComparer.Ordinal).ThenBy(c => c.Section, StringComparer.Ordinal).ThenBy(c => c.Key, StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>Two files that hold the same setting give one line, from the one that counts for more.</summary>
+    private static List<SettingChange> OncePerSetting(List<SettingChange> changes, List<SettingsFile> files, List<string> notices)
+    {
+        var order = files.OrderBy(f => f.Rank ?? int.MaxValue).ThenByDescending(f => f.ModifiedUtc).Select(f => f.Label).ToList();
+        var chosen = changes.GroupBy(c => SettingMeanings.MatchName(c.Name))
+            .ToDictionary(g => g.Key, g => g.MinBy(c => order.IndexOf(c.File))!.File);
+        var kept = changes.Where(c => chosen[SettingMeanings.MatchName(c.Name)] == c.File).ToList();
+
+        // a change in a second file only, while the main file holds the setting too, may not be in force
+        var doubtful = kept.Where(c => files.OrderBy(f => order.IndexOf(f.Label)).TakeWhile(f => f.Label != c.File)
+                .Any(f => f.Entries.Any(e => SettingMeanings.MatchName(SettingMeanings.Describe(f.Engine, e.Section, e.Key, e.Value).Name) == SettingMeanings.MatchName(c.Name))))
+            .Select(c => c.File).Distinct().ToList();
+        foreach (var file in doubtful) notices.Add($"Some changes are only in {file}. The main settings file did not change for them.");
+        return kept;
     }
 
     private static Dictionary<(string, string), SettingEntry> Index(SettingsFile f)

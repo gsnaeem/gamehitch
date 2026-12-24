@@ -110,7 +110,7 @@ public static class SettingsHistory
         return new ChangeReport(before, comparison, How(b?.Primary is { Files.Count: > 0 } p ? p.Method : null));
     }
 
-    private static GameProfile? Profile(string? id) => string.IsNullOrEmpty(id) ? null
+    internal static GameProfile? Profile(string? id) => string.IsNullOrEmpty(id) ? null
         : new ProfileRepository(AppPaths.BundledProfiles, AppPaths.UserProfiles).Profiles.FirstOrDefault(p => p.Id == id);
 
     private static List<SettingChange> Differences(Dictionary<string, string> before, Dictionary<string, string> after)
