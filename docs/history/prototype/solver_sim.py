@@ -2,7 +2,7 @@
 Reference implementation of the GameBench optimisation loop, run against a
 synthetic "game" whose true cost model differs from the profile's priors.
 
-Purpose: prove the decision logic in docs/ARCHITECTURE.md converges within the
+Purpose: prove the decision logic in docs/history/ARCHITECTURE.md converges within the
 run cap *before* it is ported to C#. The functions below map 1:1 onto the
 pseudocode (summarize / classify / passes / headroom / optimize).
 
