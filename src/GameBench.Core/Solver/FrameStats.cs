@@ -1,12 +1,11 @@
+using GameBench.Core.Analysis;
+
 namespace GameBench.Core.Solver;
 
 /// <summary>PresentMon frames -> RunSummary + bottleneck diagnosis. Pure: no I/O.</summary>
 public static class FrameStats
 {
     public const double WarmupSec = 3.0;           // Tier 2 captures are user-triggered, already in-scene: short warm-up
-    public const double GpuBoundRatio = 0.90;
-    public const double CpuBoundRatio = 0.85;
-    public const double CapCv = 0.04;
 
     public static RunSummary Summarize(IReadOnlyList<FrameRow> rows, double refreshHz, double warmupSec = WarmupSec)
     {
@@ -23,7 +22,8 @@ public static class FrameStats
         double sd = Math.Sqrt(ft.Select(x => (x - mean) * (x - mean)).Average());
         double p99 = Percentile(ft, 99), p999 = Percentile(ft, 99.9), median = Percentile(ft, 50);
         double gpuRatio = hasGpu ? gpuMean / mean : 0, cpuRatio = cpuMean / mean;
-        bool capped = DetectCap(f, mean, sd / mean, gpuRatio, hasGpu, refreshHz);
+        var limiter = Limiter.Assess(f, refreshHz);
+        bool capped = limiter.Verdict == LimiterKind.Cap;
 
         // Headroom: CPUBusy is not trusted when capped (limiter sleeps look like CPU work); without GPUBusy there is no headroom estimate.
         double[] work = f.Select(r => Math.Max(hasGpu ? r.GpuBusyMs : 0, capped ? 0 : r.CpuBusyMs)).ToArray();
@@ -44,27 +44,7 @@ public static class FrameStats
             Capped = capped, HasGpuBusy = hasGpu,
             PotentialAvgFps = potAvg, PotentialP1Fps = potP1,
         };
-        return s with { Diagnosis = Classify(s) };
-    }
-
-    public static Diagnosis Classify(RunSummary s)
-    {
-        if (!s.HasGpuBusy) return s.Capped ? Diagnosis.Capped : Diagnosis.Undetermined;
-        if (s.Capped) return Diagnosis.Capped;
-        if (s.Hitchy && s.GpuRatio < 0.8 && s.CpuRatio < 0.8) return Diagnosis.Stutter;
-        if (s.GpuRatio >= GpuBoundRatio && s.GpuRatio >= s.CpuRatio - 0.02) return Diagnosis.GpuBound;
-        if (s.CpuRatio >= CpuBoundRatio && s.GpuRatio < 0.80) return Diagnosis.CpuBound;
-        if (s.GpuRatio >= 0.8 && s.CpuRatio >= 0.8) return Diagnosis.Balanced;
-        return Diagnosis.Undetermined;
-    }
-
-    private static bool DetectCap(List<FrameRow> f, double mean, double cv, double gpuRatio, bool hasGpu, double hz)
-    {
-        // V-Sync: PresentMon reports SyncInterval > 0 on presents.
-        if (f.Count(r => r.SyncInterval > 0) >= 0.9 * f.Count) return true;
-        if (cv >= CapCv || (hasGpu && gpuRatio >= 0.85)) return false;
-        double[] caps = { 30, 60, 72, 90, 120, 144, 165, 240, hz, hz - 3 };
-        return caps.Any(l => l > 0 && Math.Abs(mean - 1000.0 / l) / mean < 0.02);
+        return s with { Diagnosis = limiter.Diagnosis };
     }
 
     /// <summary>Nearest-rank percentile (same definition as the reference simulation).</summary>

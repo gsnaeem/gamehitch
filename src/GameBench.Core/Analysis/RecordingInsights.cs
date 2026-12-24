@@ -11,75 +11,78 @@ public static class RecordingInsights
     {
         var list = new List<string>();
         var s = a.Summary; var t = Targets.For(goal, a.RefreshHz);
-        double avg = s.EffAvg, p1 = s.EffP1;
-        double Share(Diagnosis d) => a.TimeShare.GetValueOrDefault(d);
 
-        // 1. verdict against the chosen goal
-        bool avgOk = avg >= t.AvgMin, lowOk = p1 >= t.P1Min;
-        if (avgOk && lowOk) list.Add($"✔ Meets the {Targets.Name(goal)} goal: average {F(avg)} FPS (goal ≥ {F(t.AvgMin)}), 1% low {F(p1)} (goal ≥ {F(t.P1Min)}).");
-        else if (avgOk) list.Add($"✘ Average is fine ({F(avg)} FPS) but the 1% low is {F(p1)} — the goal is ≥ {F(t.P1Min)}. The stutter, not the average, is the problem (see spikes and the CPU/GPU chart).");
-        else list.Add($"✘ Below the {Targets.Name(goal)} goal: average {F(avg)} FPS (goal ≥ {F(t.AvgMin)}), 1% low {F(p1)} (goal ≥ {F(t.P1Min)}).");
+        // 1. verdict against the chosen goal, on the frame rate actually delivered
+        bool avgOk = s.AvgFps >= t.AvgMin, lowOk = s.P1Fps >= t.P1Min;
+        if (avgOk && lowOk) list.Add($"✔ Meets the {Targets.Name(goal)} goal: average {F(s.AvgFps)} FPS (goal ≥ {F(t.AvgMin)}), 1% low {F(s.P1Fps)} (goal ≥ {F(t.P1Min)}).");
+        else if (avgOk) list.Add($"✘ Average is fine ({F(s.AvgFps)} FPS) but the 1% low is {F(s.P1Fps)} — the goal is ≥ {F(t.P1Min)}. The slowest frames, not the average, are the problem (see hitches and the CPU/GPU chart).");
+        else list.Add($"✘ Below the {Targets.Name(goal)} goal: average {F(s.AvgFps)} FPS (goal ≥ {F(t.AvgMin)}), 1% low {F(s.P1Fps)} (goal ≥ {F(t.P1Min)}).");
 
-        // 2. what limits you, and what that implies
-        var top = a.TimeShare.OrderByDescending(k => k.Value).FirstOrDefault();
-        if (a.TimeShare.Count > 0 && s.HasGpuBusy)
+        // 2. what limited the average, and what that implies
+        list.Add(LimiterText(a.Limiter));
+        if (a.Limiter.Verdict == LimiterKind.Cap)
+            list.Add($"Actual: {F(s.AvgFps)} FPS (capped). Potential on the GPU side: about {F(s.PotentialAvgFps)} FPS, estimated from GPU Busy time; this is not a measurement, and the CPU may not reach it.");
+        list.Add(AdviceFor(a.Limiter));
+
+        // 3. hitches
+        var h = a.Hitches;
+        if (h.Count > 0)
         {
-            string mix = string.Join(", ", a.TimeShare.Where(k => k.Value >= 0.05 && k.Key != Diagnosis.Undetermined).OrderByDescending(k => k.Value)
-                .Select(k => $"{Name(k.Key)} {F(k.Value * 100)}%"));
-            if (mix.Length > 0) list.Add($"Limited by: {mix} of the time.");
-            switch (top.Key)
-            {
-                case Diagnosis.GpuBound when top.Value >= 0.4:
-                    list.Add("GPU-bound most of the time → lowering GPU-heavy settings raises FPS: resolution scale / upscaling (DLSS, FSR, XeSS), shadows, global illumination, reflections, volumetrics, ray tracing. View distance and crowd density will not help.");
-                    break;
-                case Diagnosis.CpuBound when top.Value >= 0.4:
-                    list.Add($"CPU-bound most of the time → lowering resolution or upscaling will not raise FPS. What helps: view distance, object/crowd/foliage density, shadow distance, physics, background apps. The GPU is only ~{F(s.GpuRatio * 100)}% busy, so GPU-only settings (resolution scale, texture quality, anti-aliasing, DLAA) are close to free to raise.");
-                    break;
-                case Diagnosis.Capped when top.Value >= 0.4:
-                    list.Add($"A frame cap / V-Sync holds the frame rate most of the time. The GPU could do roughly {F(s.PotentialAvgFps)} FPS uncapped (from GPU Busy time) — raise or remove the cap to use it.");
-                    break;
-            }
-        }
-        else if (!s.HasGpuBusy) list.Add("No GPU Busy data in this recording, so CPU/GPU bottlenecks can't be classified (frame-rate and frame-time charts are still valid).");
-
-        // 3. stutter
-        if (a.Spikes.Length > 0)
-        {
-            var worst = a.Spikes.OrderByDescending(x => x.Ms).First();
-            int stalls = a.Spikes.Count(x => x.Cause.StartsWith("stall")), cpu = a.Spikes.Count(x => x.Cause.StartsWith("CPU")), gpu = a.Spikes.Count(x => x.Cause.StartsWith("GPU"));
-            string kind = stalls >= Math.Max(cpu, gpu) && stalls > 0 ? "mostly stalls where neither CPU nor GPU was busy — typical of shader compilation, asset streaming, a full VRAM, or a slow drive. Play the same area twice (shaders cache), close background apps, lower texture quality if VRAM is near full."
-                        : cpu >= gpu && cpu > 0 ? "mostly CPU-side hitches — check background apps, CPU-heavy settings and (for some engines) garbage-collection spikes."
-                        : gpu > 0 ? "mostly GPU-side hitches — a heavy effect or scene; lower the setting that costs most there." : "causes unclear.";
-            list.Add($"{a.Spikes.Length} hitch(es) found; the worst was {F(worst.Ms)} ms at {Clock(worst.T)}. They are {kind}");
+            var worst = h.All.OrderByDescending(x => x.Ms).First();
+            var common = h.All.GroupBy(x => x.Cause).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).First();
+            list.Add($"{h.Count} hitch(es), {F(h.PerMin, "0.0")} per minute, {F(h.MsLost)} ms lost; the worst was {F(worst.Ms)} ms at {Clock(worst.T)}. Most often measured: {common.Key} ({common.Count()} of {h.Count}). The frame data does not show why; things to check are background programs, game updates or downloads, free VRAM and the drive. The limiter advice above is about average FPS, not these.");
         }
         else list.Add("No significant frame-time spikes — frame pacing is smooth.");
 
         // 4. consistency
         if (s.AvgFps > 0 && s.P1Fps > 0 && s.AvgFps / s.P1Fps >= 1.6)
             list.Add($"Large gap between average ({F(s.AvgFps)}) and 1% low ({F(s.P1Fps)}): frame times are uneven even if the average looks fine.");
-        if (a.OverRefreshShare >= 0.25 && a.RefreshHz >= 100)
-            list.Add($"{F(a.OverRefreshShare * 100)}% of frames take longer than one refresh at {F(a.RefreshHz)} Hz — with a fixed refresh that shows as judder; G-Sync/FreeSync smooths it.");
 
         // 5. presentation path
         var mode = a.PresentModes.FirstOrDefault();
-        if (mode.Mode is { } m && (m.Contains("Composed", StringComparison.OrdinalIgnoreCase) || m.Contains("Copy", StringComparison.OrdinalIgnoreCase)) && mode.Share > 0.6)
+        if (mode.Mode is { } m && (m.StartsWith("Composed", StringComparison.OrdinalIgnoreCase) || m.Contains("Copy", StringComparison.OrdinalIgnoreCase)) && mode.Share > 0.6)
             list.Add($"Frames are presented as “{m}” ({F(mode.Share * 100)}%): the desktop compositor is in the path, which adds latency and can limit FPS. Fullscreen/borderless with independent flip (“Hardware: Independent Flip”) is better.");
-        if (a.SyncShare > 0.9) list.Add("V-Sync is on (frame rate is locked to the refresh rate or a divisor of it): smooth but adds latency; with G-Sync/FreeSync use that instead.");
+        if (a.SyncShare > 0.9) list.Add("V-Sync is on: it limits the frame rate to the refresh rate or a fraction of it when the game could run faster, and adds latency.");
         if (a.DisplayLatencyMs > 0) list.Add($"Average display latency (CPU start → on screen): {F(a.DisplayLatencyMs, "0.0")} ms.");
 
-        return new RecordingAnalysis
+        // 6. what was left out
+        foreach (var x in a.Excluded.Ranges) list.Add($"Excluded from the analysis: {Clock(x.From)}–{Clock(x.To)}, {x.Reason}. Trim the range to override.");
+        if (a.Excluded.Note is { } note) list.Add(note);
+
+        return a with { Insights = list };
+    }
+
+    public static string LimiterText(LimiterResult l)
+    {
+        string c = l.Confidence.ToString().ToLowerInvariant();
+        string evidence = l.GpuBusy is double b
+            ? $"GPU busy {F(b * 100)}% of frame time" + (l.GpuWait is double w ? $", GPU wait {F(w * 100)}%" : "")
+            : "no GPU Busy data";
+        return l.Verdict switch
         {
-            Summary = a.Summary, FromSec = a.FromSec, ToSec = a.ToSec, TotalSec = a.TotalSec, Frames = a.Frames, Timeline = a.Timeline, TimeShare = a.TimeShare,
-            Spikes = a.Spikes, Histogram = a.Histogram, Percentiles = a.Percentiles, PresentModes = a.PresentModes, MedianMs = a.MedianMs, StdDevMs = a.StdDevMs,
-            JitterMs = a.JitterMs, SyncShare = a.SyncShare, Over60Share = a.Over60Share, Over90Share = a.Over90Share, OverRefreshShare = a.OverRefreshShare,
-            DisplayLatencyMs = a.DisplayLatencyMs, RefreshHz = a.RefreshHz, Insights = list,
+            LimiterKind.Gpu => $"GPU-bound (confidence: {c}): {evidence}.",
+            LimiterKind.Cpu => $"Mostly CPU-bound (confidence: {c}): {evidence}, so the GPU was waiting for work.",
+            LimiterKind.Cap => $"Frame cap / V-Sync limited (confidence: {c}): the frame rate is held near {F(l.CapFps ?? 0)} FPS; {evidence}.",
+            LimiterKind.Mixed => $"Mixed limiter (confidence: {c}): the limit moved between CPU and GPU during the session; {evidence}.",
+            _ => $"Limiter unknown: {evidence}, so CPU and GPU limits can't be told apart. Frame-rate and frame-time figures are still valid.",
         };
     }
+
+    /// <summary>Advice about average FPS only; hitches are reported separately.</summary>
+    public static string AdviceFor(LimiterResult l) => l.Verdict switch
+    {
+        LimiterKind.Gpu => "To raise average FPS, lower GPU-heavy settings: resolution scale / upscaling, shadows, global illumination, reflections, volumetrics, ray tracing. CPU-side settings are unlikely to change it.",
+        LimiterKind.Cpu when l.Confidence == Confidence.High => "Lowering resolution or upscaling is unlikely to raise average FPS. Try view distance, object/crowd density, physics and background apps. The GPU has spare time, so GPU-only settings (resolution scale, texture quality, anti-aliasing) are close to free to raise.",
+        LimiterKind.Cpu => "Try CPU-side settings first (view distance, object/crowd density, background apps). The margin is not large, so GPU settings may still matter in heavy scenes: to check, lower only the resolution scale and record again; if average FPS barely moves, the CPU side is the limit.",
+        LimiterKind.Cap => "To go faster, raise or remove the frame cap / V-Sync. If the current rate is what you want, nothing needs changing; lowering settings will not raise it.",
+        LimiterKind.Mixed => "Neither side dominates. Change one thing at a time (first the resolution scale, then view distance or density) and record again to see which moves average FPS.",
+        _ => "No advice on settings from this recording. Record again and check that GPU Busy data is captured.",
+    };
 
     public static string Name(Diagnosis d) => d switch
     {
         Diagnosis.GpuBound => "GPU", Diagnosis.CpuBound => "CPU", Diagnosis.Capped => "frame cap / V-Sync", Diagnosis.Stutter => "stutter",
-        Diagnosis.Balanced => "CPU+GPU balanced", _ => "unclear",
+        Diagnosis.Balanced => "mixed CPU/GPU", _ => "unclear",
     };
 
     public static string Clock(double sec) => TimeSpan.FromSeconds(sec).ToString(sec >= 3600 ? @"h\:mm\:ss" : @"m\:ss");
