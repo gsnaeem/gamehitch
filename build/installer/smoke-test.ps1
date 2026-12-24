@@ -58,8 +58,12 @@ function Test-OrdinaryUsersCannotWrite([string]$path) {
 }
 
 function Invoke-Installer([string[]]$extra) {
-    $argList = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$(Join-Path $work ('setup-' + [guid]::NewGuid().ToString('N').Substring(0, 6)) + '.log')`"") + $extra
+    $setupLog = Join-Path $work ('setup-' + [guid]::NewGuid().ToString('N').Substring(0, 6) + '.log')
+    $argList = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$setupLog`"") + $extra
     $p = Start-Process -FilePath $SetupExe -ArgumentList $argList -Wait -PassThru
+    if ($p.ExitCode -ne 0) {                                             # the log is deleted at the end, so show it now
+        if (Test-Path -LiteralPath $setupLog) { Get-Content -LiteralPath $setupLog -Tail 60 | Out-Host } else { Write-Host '(Setup wrote no log)' }
+    }
     return $p.ExitCode
 }
 
