@@ -16,12 +16,10 @@
     <Geometry x:Key="IconWarn">M10.3,3.9 L1.8,18 A2,2 0 0 0 3.5,21 H20.5 A2,2 0 0 0 22.2,18 L13.7,3.9 A2,2 0 0 0 10.3,3.9 Z M12,9 V13 M12,17 V17.2</Geometry>
     <Geometry x:Key="IconError">M12,2 A10,10 0 1 1 11.99,2 Z M15,9 L9,15 M9,9 L15,15</Geometry>
     <Geometry x:Key="IconChevron">M6,9 L12,15 18,9</Geometry>
-    <Geometry x:Key="IconBack">M15,18 L9,12 15,6</Geometry>
     <Geometry x:Key="IconArrow">M5,12 H19 M13,5 L20,12 13,19</Geometry>
     <Geometry x:Key="IconSearch">M11,3 A8,8 0 1 1 10.99,3 Z M21,21 L16.7,16.7</Geometry>
     <Geometry x:Key="IconMore">M5,12 H5.1 M12,12 H12.1 M19,12 H19.1</Geometry>
     <Geometry x:Key="IconCopy">M9,9 H21 V21 H9 Z M5,15 H4 A2,2 0 0 1 2,13 V4 A2,2 0 0 1 4,2 H13 A2,2 0 0 1 15,4 V5</Geometry>
-    <Geometry x:Key="IconShare">M4,12 V20 A2,2 0 0 0 6,22 H18 A2,2 0 0 0 20,20 V12 M16,6 L12,2 8,6 M12,2 V15</Geometry>
     <Geometry x:Key="IconSound">M11,5 L6,9 H2 V15 H6 L11,19 Z M15.5,8.5 A5,5 0 0 1 15.5,15.5</Geometry>
     <Geometry x:Key="IconShield">M12,22 C12,22 20,18 20,12 V5 L12,2 4,5 V12 C4,18 12,22 12,22 Z</Geometry>
 
@@ -172,7 +170,7 @@
         </Style.Triggers>
     </Style>
 
-    <!-- ============ disclosure (Details, Troubleshooting) ============ -->
+    <!-- ============ disclosure (Troubleshooting) ============ -->
     <Style x:Key="Disclosure" TargetType="ToggleButton">
         <Setter Property="Foreground" Value="{DynamicResource Text}"/>
         <Setter Property="Cursor" Value="Hand"/>
@@ -506,5 +504,60 @@
         <Setter Property="Background" Value="{DynamicResource Surface2}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Border}"/>
         <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+
+    <!-- ============ report: cards, stutter rows, range handles ============ -->
+    <Style x:Key="Card" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource Surface}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Border}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="Padding" Value="16,12"/>
+    </Style>
+    <Style x:Key="StutterItem" TargetType="ListBoxItem">
+        <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Border x:Name="b" Background="Transparent" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0">
+                        <Border x:Name="ring" BorderThickness="2" BorderBrush="Transparent" CornerRadius="4" Padding="0,5">
+                            <Grid>
+                                <Path x:Name="mark" Data="M0,0 L6,4 0,8 Z" Fill="{DynamicResource Text}" HorizontalAlignment="Left" VerticalAlignment="Center" Visibility="Collapsed"/>
+                                <ContentPresenter Margin="10,0,0,0"/>
+                            </Grid>
+                        </Border>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Surface2}"/></Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="b" Property="Background" Value="{DynamicResource Surface2}"/>
+                            <Setter TargetName="mark" Property="Visibility" Value="Visible"/>
+                            <Setter Property="FontWeight" Value="Bold"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="ring" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="RangeHandle" TargetType="Thumb">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Thumb">
+                    <Grid>
+                        <Ellipse Fill="{DynamicResource Bg}" Stroke="{DynamicResource Accent}" StrokeThickness="3"/>
+                        <Ellipse x:Name="dot" Width="8" Height="8" Fill="{DynamicResource Accent}" Visibility="Collapsed"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="dot" Property="Visibility" Value="Visible"/></Trigger>
+                        <Trigger Property="IsDragging" Value="True"><Setter TargetName="dot" Property="Visibility" Value="Visible"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 </ResourceDictionary>

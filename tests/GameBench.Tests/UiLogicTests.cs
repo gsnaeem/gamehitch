@@ -69,7 +69,7 @@ public class UserTextTests
     public void ScreensUseNoEngineWords()
     {
         var found = new List<string>();
-        foreach (var file in Directory.EnumerateFiles(Path.Combine(AppSource, "Views"), "*.xaml"))
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(AppSource, "Views"), "*.xaml", SearchOption.AllDirectories))
             foreach (Match m in Regex.Matches(File.ReadAllText(file), "(?:Text|Content|Tag|ToolTip|AutomationProperties\\.Name)=\"([^\"{]+)\""))
                 if (Regex.IsMatch(m.Groups[1].Value, BannedWords.Pattern)) found.Add($"{Path.GetFileName(file)}: {m.Groups[1].Value}");
         Assert.Empty(found);
@@ -79,7 +79,7 @@ public class UserTextTests
     public void SpokenStringsUseNoEngineWords()
     {
         var files = new[] { "Logic/Words.cs", "ViewModels/HomeViewModel.cs", "ViewModels/SettingsViewModel.cs", "ViewModels/ShellViewModel.cs",
-                            "ViewModels/ReportViewModel.cs", "ViewModels/CompareViewModel.cs", "ViewModels/Dialogs.cs", "TrayMenu.cs" };
+                            "ViewModels/ReportViewModel.cs", "ViewModels/PcReadings.cs", "Logic/FrameSlice.cs", "ViewModels/CompareViewModel.cs", "ViewModels/Dialogs.cs", "TrayMenu.cs" };
         var found = new List<string>();
         foreach (var file in files)
             foreach (var line in File.ReadLines(Path.Combine(AppSource, file)))
@@ -120,15 +120,6 @@ public class ChartLogicTests
         Assert.True(trim.From >= 0 && trim.To - trim.From >= TrimRange.MinSpan);
         trim.Reset();
         Assert.True(trim.IsWhole);
-    }
-
-    [Fact]
-    public void ZoomStartStaysInsideTheRecording()
-    {
-        var zoom = new ZoomWindow { Span = 600, Window = 60, Start = 10_000 };
-        Assert.Equal(540, zoom.Start);
-        zoom.Window = double.PositiveInfinity;
-        Assert.Equal((0.0, 0.0, 600.0), (zoom.Start, zoom.Max, zoom.Shown));
     }
 
     [Fact]

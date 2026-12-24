@@ -11,16 +11,26 @@ using GameBench.Platform.Recording;
 
 namespace GameBench.App;
 
-public sealed record LegendItem(LimiterKind Kind, string Name, string Percent);
-public sealed record StutterRow(string Time, string Length, string Gpu, string Cpu, string What);
+/// <param name="Time">Seconds from the start of the recording.</param>
+/// <param name="Gpu">Graphics card use around that moment, or "Not read".</param>
+/// <param name="Detail">What was measured, in a sentence or two. Never a cause.</param>
+public sealed record StutterRow(double Time, double Ms, string When, string Took, string Gpu, string Cpu, string Detail)
+{
+    public string Name => $"Stutter at {When}, frame took {Took}, graphics card use {Gpu}, processor use {Cpu}";
+    public override string ToString() => Name;
+}
 public sealed record SettingRow(string Name, string A, string B);
+public sealed record ChangedSetting(string Name, string Before, string After);
+public sealed record LeftOutRow(string What, string Length);
 public sealed record AppChoice(ProcessInfo Info, string Label) { public override string ToString() => Label; }
-public sealed record ZoomChoice(string Label, double Seconds) { public override string ToString() => Label; }
-public sealed record RawRow(string Time, string Frame, string Gpu, string Cpu);
 
-/// <summary>One recording's report. Three answers first (how was it, what held it back, what next); the rest behind Details.</summary>
+/// <summary>One recording's report: a header with the answers, and five tabs with the evidence.</summary>
 public sealed class ReportViewModel : Observable
 {
+    public const int OverviewTab = 0, SmoothnessTab = 1, HardwareTab = 2, SettingsTab = 3, NotesTab = 4;
+    /// <summary>How much is shown each side of a chosen moment.</summary>
+    public const double Around = 5;
+
     private readonly AppServices _s;
     private readonly Analyser _analyser;
     private readonly LibraryViewModel _library;
@@ -31,17 +41,29 @@ public sealed class ReportViewModel : Observable
     public ReportViewModel(AppServices s, Analyser analyser, LibraryViewModel library)
     {
         _s = s; _analyser = analyser; _library = library;
-        SkipStartCommand = new RelayCommand(() => { From = Math.Min(30, _trim.Total); });
-        WholeCommand = new RelayCommand(() => { _trim.Reset(); TrimChanged(); });
-        ShowAllSettingsCommand = new RelayCommand(() => { _showAllSettings = true; RefreshSettings(); });
+        ResetTrimCommand = new RelayCommand(() => { _trim.Reset(); TrimChanged(); });
+        ZoomCommand = new RelayCommand(p => { if (p is ValueTuple<double, double> range) Zoom(range.Item1, range.Item2); });
+        ShowAllCommand = new RelayCommand(ShowAll);
+        ChooseStutterCommand = new RelayCommand(p => { if (p is double time) ChooseStutter(time); });
+        LookAtCommand = new RelayCommand(p => { if (p is double time) LookAt(time); });
+        ShowTrimCommand = new RelayCommand(() => SelectedTab = NotesTab);
     }
 
     /// <summary>How long after the last slider movement the numbers are worked out again.</summary>
     public TimeSpan TrimDelay { get; set; } = TimeSpan.FromMilliseconds(250);
     public Task Pending { get; private set; } = Task.CompletedTask;
 
-    public ICommand SkipStartCommand { get; }
-    public ICommand WholeCommand { get; }
+    public ICommand ResetTrimCommand { get; }
+    public ICommand ZoomCommand { get; }
+    public ICommand ShowAllCommand { get; }
+    public ICommand ChooseStutterCommand { get; }
+    public ICommand LookAtCommand { get; }
+    public ICommand ShowTrimCommand { get; }
+
+    private int _tab;
+    public int SelectedTab { get => _tab; set { if (value >= 0) Set(ref _tab, value); } }
+    /// <summary>A different recording was opened: every tab starts at its top.</summary>
+    public event Action? Opened;
 
     public RecordingMeta? Meta { get; private set; }
     public Analysed? Data { get; private set; }
@@ -57,7 +79,12 @@ public sealed class ReportViewModel : Observable
         bool other = Meta?.Id != meta.Id;
         Meta = meta;
         _loadingFields = true;
-        if (other) { Data = null; DetailsOpen = false; _showAllSettings = false; _zoom.Window = double.PositiveInfinity; _zoom.Start = 0; }
+        if (other)
+        {
+            Data = null; SelectedTab = OverviewTab; _range.All(); ForgetMoment();
+            Changed = Array.Empty<ChangedSetting>(); ChangedWhen = ChangedNote = "";
+            Opened?.Invoke();
+        }
         _trim.Load(meta.Processes.FirstOrDefault(p => p.Name == meta.Process && p.Pid == meta.Pid && p.Swap == meta.Swap)?.DurationSec ?? meta.DurationSec, meta.RangeFrom, meta.RangeTo);
         Apps = meta.Processes.OrderByDescending(p => p.Frames).Select(p => new AppChoice(p, $"{Words.AppName(p.Name)}  ({Words.Duration(p.DurationSec)}, {p.Frames:N0} frames)")).ToList();
         _app = Apps.FirstOrDefault(a => a.Info.Name == meta.Process && a.Info.Pid == meta.Pid && a.Info.Swap == meta.Swap) ?? Apps.FirstOrDefault(a => a.Info.Name == meta.Process);
@@ -65,7 +92,7 @@ public sealed class ReportViewModel : Observable
         return Pending = Recompute();
     }
 
-    public void Close() { _debounce?.Cancel(); _version++; Meta = null; Data = null; RaiseAll(); }
+    public void Close() { _debounce?.Cancel(); _version++; _stripVersion++; _changesVersion++; Meta = null; Data = null; RaiseAll(); }
 
     private async Task Recompute()
     {
@@ -90,29 +117,30 @@ public sealed class ReportViewModel : Observable
         RaiseAll();
     }
 
-    // ---- header and the three answers ----------------------------------------------------------------------------------
+    // ---- the header, on every tab --------------------------------------------------------------------------------------
     public string GameName => Meta is null ? "" : Words.GameName(Meta);
-    public string Initial => Words.Initial(GameName);
-    public string Label => Meta is null ? "" : Words.CustomTitle(Meta) ?? Words.When(Meta.CreatedUtc.ToLocalTime(), DateTime.Now);
-    public string Title => $"{GameName} · {Label}";
-    public string MetaLine { get; private set; } = "";
+    public string WhenLine { get; private set; } = "";
     public string Headline { get; private set; } = "";
-    public Smoothness Smoothness { get; private set; }
-    public string SmoothText => Words.SmoothBadge(Smoothness);
-    public bool IsSmooth => Smoothness == Smoothness.Smooth;
     public string Avg { get; private set; } = "";
-    public string AvgHint { get; private set; } = "";
     public string Low { get; private set; } = "";
     public string StutterCount { get; private set; } = "";
     public string StutterUnit { get; private set; } = "";
-    public string StutterRate { get; private set; } = "";
-    public string StutterHint { get; private set; } = "";
+    public double AvgValue { get; private set; }
+    public double LowValue { get; private set; }
+    public double RefreshValue { get; private set; }
     public LimiterKind Limit { get; private set; } = LimiterKind.Unknown;
-    public string LimitBadge { get; private set; } = "";
-    public IReadOnlyList<BarSegment> Segments { get; private set; } = Array.Empty<BarSegment>();
-    public IReadOnlyList<LegendItem> Legend { get; private set; } = Array.Empty<LegendItem>();
-    public string BarDescription => "Share of the time each part held the frame rate back: " + string.Join(", ", Legend.Select(l => $"{l.Name} {l.Percent}"));
+    public string LimitName { get; private set; } = "";
+    public string LimitDetail { get; private set; } = "";
+    public string RulerBrush => Limit switch { LimiterKind.Gpu => "Gpu", LimiterKind.Cpu => "Cpu", LimiterKind.Cap => "Other", _ => "Accent" };
+
+    public bool IsTrimmed => Meta is { } m && (m.RangeFrom > 0 || m.RangeTo > 0);
+    public string TrimMarker => IsTrimmed ? $"Trimmed: numbers use {Words.Clock(Meta!.RangeFrom)} to {Words.Clock(TrimEnd)} only" : "";
+    public string TrimMarkerShort => IsTrimmed ? $"Trimmed to {Words.Clock(Meta!.RangeFrom)} to {Words.Clock(TrimEnd)}" : "";
+    private double TrimEnd => Meta is { RangeTo: > 0 } m ? m.RangeTo : _trim.Total;
+
+    // ---- overview ------------------------------------------------------------------------------------------------------
     public ChartData? FpsChart { get; private set; }
+    public string FpsLineName { get; private set; } = "Each second";
     public bool HasShades => FpsChart?.Shades.Count > 0;
     public bool HasStutters => Data?.Analysis.Hitches.Count > 0;
     public string RefreshLegend { get; private set; } = "";
@@ -120,65 +148,76 @@ public sealed class ReportViewModel : Observable
     public string TryWhy { get; private set; } = "";
     public string ChartSummary => Has ? $"Frame rate over time. Average {Avg}, 1% low {Low}, {StutterCount} {StutterUnit}." : "Frame rate over time";
 
-    // ---- the PC during the recording ----------------------------------------------------------------------------------
     private TelemetrySummary? _pc;
-    public IReadOnlyList<PcReading> PcUse { get; private set; } = Array.Empty<PcReading>();
-    public bool HasPcUse => PcUse.Count > 0;
-    public ChartData? UseChart { get; private set; }
-    public bool HasUseChart => UseChart is not null;
-    public bool HasGraphicsLine => UseChart?.Series.Any(s => s.Name == PcReadings.GraphicsUse) == true;
-    public bool HasProcessorLine => UseChart?.Series.Any(s => s.Name == PcReadings.ProcessorUse) == true;
-    public string UseChartSummary => "Graphics card and processor use over time. " + string.Join(" ", PcUse
-        .Where(r => r.Name is PcReadings.GraphicsUse or PcReadings.ProcessorUse).Select(r => $"{r.Name} averaged {r.Value}, {r.Highest.ToLowerInvariant()}."));
-    public IReadOnlyList<PcFigure> GraphicsFigures { get; private set; } = Array.Empty<PcFigure>();
-    public bool HasGraphicsFigures => GraphicsFigures.Count > 0;
+    public IReadOnlyList<PcMeter> Meters { get; private set; } = Array.Empty<PcMeter>();
+    public string MetersNote { get; private set; } = "";
+
+    // ---- hardware ------------------------------------------------------------------------------------------------------
+    public IReadOnlyList<HardwareCard> Hardware { get; private set; } = Array.Empty<HardwareCard>();
+    public bool HasHardware => Hardware.Count > 0;
+    public bool NoHardware => Has && !HasHardware;
+    public string UnreadNote { get; private set; } = "";
 
     private void Apply(Analysed d)
     {
         Data = d;
         var a = d.Analysis; var s = a.Summary; var l = a.Limiter; var h = a.Hitches; var m = d.Meta;
         double leftOut = a.Excluded.Ranges.Sum(r => r.To - r.From);
-        bool trimmed = m.RangeFrom > 0 || m.RangeTo > 0;
-        MetaLine = string.Join(" · ", new[]
-        {
-            Words.When(m.CreatedUtc.ToLocalTime(), DateTime.Now), Words.Duration(m.DurationSec),
-            trimmed ? "trimmed by you" : leftOut >= 1 ? $"{Words.Duration(leftOut)} left out" : "",
-            d.RefreshHz > 0 ? $"{Words.Num(d.RefreshHz)} Hz screen" : "",
-        }.Where(x => x.Length > 0));
+        var when = Words.When(m.CreatedUtc.ToLocalTime(), DateTime.Now);
+        WhenLine = (Words.CustomTitle(m) is { } title ? $"{title}, {when.Replace("Today", "today").Replace("Yesterday", "yesterday")}" : when) +
+                   $", {Words.Duration(m.DurationSec)} recorded" + (leftOut >= 1 ? $", {Words.Duration(leftOut)} left out" : "");
         Headline = Words.Headline(l, h, s.AvgFps, s.P1Fps);
-        Smoothness = Words.Smooth(h, s.AvgFps, s.P1Fps);
-        Avg = Words.Num(s.AvgFps);
-        AvgHint = d.RefreshHz > 0 ? $"On your {Words.Num(d.RefreshHz)} Hz screen" : "Frames per second";
-        Low = Words.Num(s.P1Fps);
+        Avg = Words.Num(s.AvgFps); AvgValue = s.AvgFps;
+        Low = Words.Num(s.P1Fps); LowValue = s.P1Fps;
+        RefreshValue = d.RefreshHz;
         StutterCount = Words.Num(h.Count);
         StutterUnit = h.Count == 1 ? "stutter" : "stutters";
-        StutterRate = h.Count == 0 ? "No stutters" : $"{Words.Num(h.PerMin, "0.0")} per minute";
-        StutterHint = h.Count == 0 ? "No brief freezes found" : h.PerMin >= Words.ManyPerMin ? "Frequent brief freezes" : "Occasional brief freezes";
 
         Limit = l.Verdict;
-        LimitBadge = Words.LimitBadge(l.Verdict, l.Confidence);
-        var shares = new[] { l.Shares.Gpu, l.Shares.Cpu, l.Shares.Capped, l.Shares.Unclear };
-        var pct = Words.Percent(shares);
-        var parts = new (LimiterKind Kind, string Name, string Brush, double Share, int Pct)[]
-        {
-            (LimiterKind.Gpu, "Graphics card", "Gpu", shares[0], pct[0]), (LimiterKind.Cpu, "Processor", "Cpu", shares[1], pct[1]),
-            (LimiterKind.Cap, "Frame rate limit", "Other", shares[2], pct[2]), (LimiterKind.Unknown, "Unclear", "BorderStrong", shares[3], pct[3]),
-        };
-        var used = parts.Where(p => p.Pct > 0).OrderByDescending(p => p.Share).ToList();
-        Segments = used.Select(p => new BarSegment(p.Share, p.Brush)).ToList();
-        Legend = used.Select(p => new LegendItem(p.Kind, p.Name, p.Pct + "%")).ToList();
-
-        FpsChart = BuildFpsChart(d);
-        _pc = PcReadings.Summarize(d);
-        PcUse = PcReadings.Readings(_pc);
-        GraphicsFigures = PcReadings.GraphicsFigures(_pc);
-        RefreshLegend = FpsChart.Reference is double r ? $"{Words.Num(r)} Hz" : "";
+        (LimitName, LimitDetail) = LimitWords(l);
         (TryTitle, TryWhy) = Words.TryNext(l, h, s.AvgFps);
 
-        _zoom.Span = a.ToSec - a.FromSec;
-        BuildDetails(d);
+        _range.Load(a.TotalSec);
+        _pc = PcReadings.Summarize(d);
+        Meters = PcReadings.Meters(_pc);
+        MetersNote = PcReadings.Footnote(_pc);
+        UnreadNote = PcReadings.Unread(d.Telemetry);
+        BuildCharts();
+        RefreshLegend = FpsChart!.Reference is double r ? $"{Words.Num(r)} Hz screen" : "";
+
+        Distribution = new HistogramBars(a.Histogram.BinWidthMs, a.Histogram.Counts, Hitches.Threshold(a.MedianMs));
+        Stutters = h.All.Select(x => Row(x, d.Telemetry)).ToList();
+        _stutter = _stutter is null ? null : Stutters.FirstOrDefault(x => x.Time == _stutter.Time);
+        BuildLeftOut(d);
+        BuildSettings(m);
+        CompareWithPrevious(d);
+
+        // the trim may have removed the moment that was chosen
+        if (MomentTime is double moment && a.Covers(moment)) _ = LoadStrip(moment);
+        else ForgetMoment();
     }
 
+    /// <summary>What held it back, in two short lines.</summary>
+    public static (string Name, string Detail) LimitWords(LimiterResult l) => l.Verdict switch
+    {
+        LimiterKind.Mixed => ("Mixed", "processor and graphics card in turns"),
+        LimiterKind.Unknown => ("Not clear", "could not tell what held it back"),
+        _ => (Words.LimitName(l.Verdict), $"held it back, {l.Confidence.ToString().ToLowerInvariant()} confidence"),
+    };
+
+    /// <summary>Everything drawn over time, for the stretch now shown.</summary>
+    private void BuildCharts()
+    {
+        if (Data is not { } d) return;
+        var full = BuildFpsChart(d);
+        double bin = Math.Clamp((d.Analysis.ToSec - d.Analysis.FromSec) / 1200.0, 1.0, 10.0);
+        FpsLineName = bin < 1.5 ? "Each second" : $"Every {Words.Num(bin)} seconds";
+        FpsChart = full with { XFrom = _range.From, XTo = _range.To };
+        FrameChart = BuildFrameChart(d);
+        Hardware = PcReadings.Cards(d.Telemetry, _pc, FpsChart);
+    }
+
+    /// <summary>The frame rate over the whole recording: a line, and a band down to the slowest moments.</summary>
     public static ChartData BuildFpsChart(Analysed d)
     {
         var a = d.Analysis;
@@ -191,133 +230,182 @@ public sealed class ReportViewModel : Observable
         bool line = hz > 0 && typicalMax >= hz * 0.45;
         double yMax = Math.Ceiling(Math.Max(typicalMax * 1.12, line ? hz * 1.08 : 0) / 10) * 10;
 
-        var shades = new List<ChartShade>();
-        var m = d.Meta;
-        if (m.RangeFrom > 0) shades.Add(new ChartShade(0, m.RangeFrom, "Trimmed"));
-        if (m.RangeTo > 0 && m.RangeTo < a.TotalSec - 1) shades.Add(new ChartShade(m.RangeTo, a.TotalSec, "Trimmed"));
-        shades.AddRange(a.Excluded.Ranges.Select(r => new ChartShade(r.From, r.To, Words.ExcludedReason(r.Reason))));
+        var shades = Shades(d);
         // a left out stretch is a gap in the lines, not a straight line across it
         List<Point> Cut(List<Point> points) => points.Select(p => shades.Any(s => p.X > s.From && p.X < s.To) ? new Point(p.X, double.NaN) : p).ToList();
+        var average = Cut(avg);
 
         return new ChartData
         {
             XFrom = 0, XTo = Math.Max(1, a.TotalSec), YMax = yMax, Reference = line ? hz : null, Shades = shades,
-            Series = new[] { new ChartSeries("1% low", Cut(low), "ChartLow", 1.4), new ChartSeries("Average", Cut(avg), "Accent", 2.2) },
+            Series = new[] { new ChartSeries("Slowest moments", Cut(low), "Accent", 0, Floor: average), new ChartSeries("Frame rate", average, "Accent", 2) },
             Stutters = a.Hitches.All.Select(s => (s.T, s.Ms)).ToList(), ValueSuffix = " FPS",
         };
     }
 
-    // ---- details ----------------------------------------------------------------------------------------------------
-    private bool _detailsOpen;
-    public bool DetailsOpen { get => _detailsOpen; set { if (Set(ref _detailsOpen, value) && value && Data is not null) { BuildDetails(Data); RaiseAll(); } } }
-
-    private readonly ZoomWindow _zoom = new();
-    public IReadOnlyList<ZoomChoice> ZoomChoices { get; } = new ZoomChoice[] { new("Everything", double.PositiveInfinity), new("5 minutes", 300), new("1 minute", 60), new("10 seconds", 10) };
-    public ZoomChoice Zoom
+    private static List<ChartShade> Shades(Analysed d)
     {
-        get => ZoomChoices.First(z => z.Seconds == _zoom.Window);
-        set { if (value is null) return; _zoom.Window = value.Seconds; FrameChart = BuildFrameChart(); foreach (var n in new[] { nameof(Zoom), nameof(ZoomStart), nameof(ZoomMax), nameof(CanScroll), nameof(FrameChart) }) Raise(n); }
+        var a = d.Analysis; var m = d.Meta;
+        var shades = new List<ChartShade>();
+        if (m.RangeFrom > 0) shades.Add(new ChartShade(0, m.RangeFrom, "Trimmed"));
+        if (m.RangeTo > 0 && m.RangeTo < a.TotalSec - 1) shades.Add(new ChartShade(m.RangeTo, a.TotalSec, "Trimmed"));
+        shades.AddRange(a.Excluded.Ranges.Select(r => new ChartShade(r.From, r.To, Words.ExcludedReason(r.Reason))));
+        return shades;
     }
-    public double ZoomStart { get => _zoom.Start; set { _zoom.Start = value; FrameChart = BuildFrameChart(); Raise(); Raise(nameof(FrameChart)); } }
-    public double ZoomMax => _zoom.Max;
-    public bool CanScroll => _zoom.Max > 0;
 
+    // ---- zoom: what the charts show, never what the numbers say ---------------------------------------------------------
+    private readonly TimeRange _range = new();
+    public double ViewFrom => _range.From;
+    public double ViewTo => _range.To;
+    public bool IsZoomed => !_range.IsAll;
+    public string RangeText => IsZoomed ? $"Showing {Words.Clock(_range.From)} to {Words.Clock(_range.To)}" : "Drag across a chart to zoom";
+
+    public void Zoom(double from, double to)
+    {
+        if (Data is null) return;
+        _range.Set(from, to);
+        RangeChanged();
+    }
+
+    public void ShowAll()
+    {
+        _range.All();
+        ForgetMoment();
+        RangeChanged();
+    }
+
+    private void RangeChanged()
+    {
+        BuildCharts();
+        foreach (var n in new[] { nameof(ViewFrom), nameof(ViewTo), nameof(IsZoomed), nameof(RangeText), nameof(FpsChart), nameof(FrameChart), nameof(Hardware) }) Raise(n);
+    }
+
+    // ---- smoothness ----------------------------------------------------------------------------------------------------
     public ChartData? FrameChart { get; private set; }
     public HistogramBars? Distribution { get; private set; }
     public IReadOnlyList<StutterRow> Stutters { get; private set; } = Array.Empty<StutterRow>();
-    public string StutterCaption { get; private set; } = "";
-    // ---- game settings at the time ------------------------------------------------------------------------------
-    private IReadOnlyList<SettingLine> _allSettings = Array.Empty<SettingLine>();
-    private bool _showAllSettings;
-    public IReadOnlyList<SettingSection> SettingSections { get; private set; } = Array.Empty<SettingSection>();
-    public bool HasSettings => _allSettings.Count > 0;
-    public bool NoSettings => !HasSettings;
-    public bool HasAsWritten => _allSettings.Any(l => l.AsWritten);
-    /// <summary>Where they came from, or the one sentence saying none were found.</summary>
-    public string SettingsNote { get; private set; } = "";
-    public bool HasMoreSettings => !_showAllSettings && _allSettings.Count > SettingLines.Shown;
-    public string ShowAllSettingsText => $"Show all {_allSettings.Count}";
-    /// <summary>The game "Find my settings" would look for; null when GameBench doesn't know the game.</summary>
-    public GameRecord? FindGame => Meta is { GameId.Length: > 0 } m ? _s.Games.FirstOrDefault(g => g.Id == m.GameId) : null;
-    public bool CanFind => NoSettings && FindGame is not null;
-    public ICommand ShowAllSettingsCommand { get; }
+    public bool NoStutters => Has && !HasStutters;
+    public string StutterTitle => Words.Stutters(Data?.Analysis.Hitches.Count ?? 0);
 
-    /// <summary>Reads the recording's settings again.</summary>
-    public void RefreshSettings()
+    private StutterRow? _stutter;
+    public StutterRow? SelectedStutter
     {
-        if (Meta is null) return;
-        BuildSettings(Meta);
-        RaiseAll();
+        get => _stutter;
+        set { if (value is not null && value != _stutter) ChooseStutter(value.Time); }
     }
 
-    private void BuildSettings(RecordingMeta m)
-    {
-        var captured = CapturedSettings.Read(Path.Combine(_s.Store.Root, m.Id), m.Process);
-        var snapshot = captured?.Primary;
-        var game = _s.Games.FirstOrDefault(g => g.Id == m.GameId);
-        var (items, differing) = SettingsDigest.Merge(snapshot, game is null ? null : _s.ProfileFor(game));
-        if (items.Count > 0)
-        {
-            _allSettings = items.Select(i => new SettingLine(i.Group, i.Name, i.Value, i.AsWritten)).ToList();
-            var files = snapshot!.Files.Where(f => f.Status == SettingsFileStatus.Read && f.Entries.Count > 0).ToList();
-            var names = string.Join(", ", files.Take(3).Select(f => f.Label)) + (files.Count > 3 ? $" and {files.Count - 3} more" : "");
-            var saved = files.Max(f => f.ModifiedUtc) is { } t ? $", saved by the game {t.ToLocalTime().ToString("d MMM yyyy 'at' HH:mm", CultureInfo.InvariantCulture)}" : "";
-            var how = SettingsHistory.How(snapshot.Method) is { } h ? $" Found using {h}." : "";
-            var other = differing.Count == 0 ? "" : $" {string.Join(" and ", differing.Select(d => d.File))} held different values; the main file's are shown.";
-            SettingsNote = $"Read from {names}{saved}.{how}{other}";
-        }
-        else if ((captured?.Digest ?? m.Settings) is { Labels.Count: > 0 } old)
-        {
-            const string raw = " (raw)";
-            _allSettings = old.Labels.Select(kv => kv.Value.EndsWith(raw, StringComparison.Ordinal)
-                    ? new SettingLine(SettingMeanings.Classify(kv.Key), kv.Key, kv.Value[..^raw.Length], true)
-                    : new SettingLine(SettingMeanings.Classify(kv.Key), kv.Key, kv.Value, false))
-                .OrderBy(x => x.Group).ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase).ToList();
-            SettingsNote = old.SourceFile is { } file ? $"Saved with this recording from {file}." : "Saved with this recording.";
-        }
-        else
-        {
-            _allSettings = Array.Empty<SettingLine>();
-            SettingsNote = snapshot is { Files.Count: > 0 } ? "GameBench found this game's settings file but couldn't read it."
-                : "GameBench didn't find this game's settings.";
-        }
-        SettingSections = SettingLines.Sections(_showAllSettings ? _allSettings : _allSettings.Take(SettingLines.Shown));
-    }
-    public IReadOnlyList<RawRow> Raw { get; private set; } = Array.Empty<RawRow>();
-    public IReadOnlyList<string> LeftOut { get; private set; } = Array.Empty<string>();
+    /// <summary>The moment being looked at closely: a stutter, or any point of the frame time chart.</summary>
+    public double? MomentTime { get; private set; }
+    public IReadOnlyList<double> StripFrames { get; private set; } = Array.Empty<double>();
+    public bool HasStrip => StripFrames.Count > 0;
+    public double StripSlowFromMs { get; private set; } = double.PositiveInfinity;
+    public string StripTitle { get; private set; } = "Frame by frame";
+    /// <summary>What to do, or why there are no frames; empty while the strip is drawn.</summary>
+    public string StripMessage { get; private set; } = "";
+    public string MomentText => _stutter?.Detail ?? "";
+    public Task StripPending { get; private set; } = Task.CompletedTask;
+    private int _stripVersion;
 
-    private void BuildDetails(Analysed d)
+    private string Prompt => Data is null ? ""
+        : HasStutters ? "Choose a stutter to see it frame by frame."
+        : "No stutters in this recording. Choose a point on the chart to look closely.";
+
+    private void ForgetMoment()
     {
-        var a = d.Analysis; var m = d.Meta;
-        var left = a.Excluded.Ranges.Select(r => $"{Words.Clock(r.From)} to {Words.Clock(r.To)}: {Words.ExcludedReason(r.Reason).ToLowerInvariant()}").ToList();
-        if (a.Excluded.Note is not null) left.Add("Some stretches look like loading, but they cover too much to leave out automatically. Trim the recording by hand.");
-        LeftOut = left;
-        BuildSettings(m);
-        var worst = a.Hitches.All.OrderByDescending(s => s.Ms).Take(10).ToList();
-        Stutters = worst.Select(s => new StutterRow(Words.Clock(s.T), $"{Words.Num(s.Ms)} ms", $"{Words.Num(s.GpuMs, "0.0")} ms", $"{Words.Num(s.CpuMs, "0.0")} ms", Words.StutterDetail(s.Cause))).ToList();
-        StutterCaption = a.Hitches.Count == 0 ? "No stutters found in this part of the recording."
-            : a.Hitches.Count > worst.Count ? $"The {worst.Count} longest of {a.Hitches.Count}" : "Longest first";
-        UseChart = FpsChart is null || !DetailsOpen ? null : PcReadings.UseChart(d.Telemetry, FpsChart);
-        if (!DetailsOpen) return;
-        FrameChart = BuildFrameChart();
-        double slow = Hitches.Threshold(a.MedianMs);
-        Distribution = new HistogramBars(a.Histogram.BinWidthMs, a.Histogram.Counts, slow);
-        Raw = a.Frames.Take(6).Select(f => new RawRow(f.TimeSec.ToString("0.00", CultureInfo.InvariantCulture), Words.Num(f.FrameMs, "0.0"), Words.Num(f.GpuBusyMs, "0.0"), Words.Num(f.CpuBusyMs, "0.0"))).ToList();
+        _stripVersion++;
+        MomentTime = null; _stutter = null;
+        StripFrames = Array.Empty<double>(); StripTitle = "Frame by frame"; StripMessage = Prompt;
+        RaiseStrip();
     }
 
-    private ChartData? BuildFrameChart()
+    private void RaiseStrip()
     {
-        if (Data is not { } d) return null;
+        foreach (var n in new[] { nameof(SelectedStutter), nameof(MomentTime), nameof(StripFrames), nameof(HasStrip), nameof(StripSlowFromMs), nameof(StripTitle), nameof(StripMessage), nameof(MomentText) }) Raise(n);
+    }
+
+    /// <summary>Shows 5 seconds each side of a stutter, marks its row and draws its frames.</summary>
+    public void ChooseStutter(double time)
+    {
+        if (Stutters.MinBy(r => Math.Abs(r.Time - time)) is not { } row) return;
+        _stutter = row;
+        Show(row.Time);
+    }
+
+    /// <summary>The same for a moment that isn't a stutter.</summary>
+    public void LookAt(double time)
+    {
+        _stutter = null;
+        Show(time);
+    }
+
+    private void Show(double time)
+    {
+        if (Data is null) return;
+        SelectedTab = SmoothnessTab;
+        _range.Set(time - Around, time + Around);
+        RangeChanged();
+        _ = LoadStrip(time);
+    }
+
+    /// <summary>Reads the few frames around the moment from capture.csv, off the UI thread.</summary>
+    private Task LoadStrip(double time)
+    {
+        return StripPending = Load();
+
+        async Task Load()
+        {
+            if (Data is not { } d || Meta is not { } meta) return;
+            int version = ++_stripVersion;
+            MomentTime = time;
+            StripTitle = _stutter is null ? $"At {Words.Clock(time)}, frame by frame" : "The stutter, frame by frame";
+            StripMessage = "Reading the frames…";
+            StripFrames = Array.Empty<double>();
+            RaiseStrip();
+            // half a second around it; a longer stall gets room on both sides to be seen against
+            double ms = _stutter?.Ms ?? 0, half = Math.Max(0.25, ms / 2000);
+            double from = time - ms / 1000 - half, to = time + half;
+            var path = _s.Store.CsvPath(meta.Id); var c = d.Capture;
+            var slice = await Task.Run(() => FrameSlice.Read(path, c.Name, c.Pid, c.Swap, from, to));
+            if (version != _stripVersion) return;
+            StripSlowFromMs = Hitches.Threshold(d.Analysis.MedianMs);
+            StripFrames = slice.Frames.Select(f => f.Ms).ToList();
+            StripMessage = slice.Problem;
+            RaiseStrip();
+        }
+    }
+
+    /// <summary>What was measured around one slow frame.</summary>
+    public static StutterRow Row(Spike s, IReadOnlyList<TelemetrySample> telemetry)
+    {
+        // readings come about once a second, so the nearest one within two seconds speaks for the moment
+        TelemetrySample? Near(Func<TelemetrySample, double?> get) =>
+            telemetry.Where(x => Math.Abs(x.T - s.T) <= 2 && get(x) is not null).MinBy(x => Math.Abs(x.T - s.T));
+        double? gpu = Near(x => x.GpuUtilPct)?.GpuUtilPct, cpu = Near(x => x.CpuPct)?.CpuPct;
+        string at = Words.Clock(s.T), frame = Words.StutterDetail(s.Cause);
+        string use = (gpu, cpu) switch
+        {
+            (double g, double c) => $"At {at} the graphics card was {Words.Num(g)}% busy and the processor {Words.Num(c)}%.",
+            (double g, null) => $"At {at} the graphics card was {Words.Num(g)}% busy. Processor use was not read.",
+            (null, double c) => $"At {at} the processor was {Words.Num(c)}% busy. Graphics card use was not read.",
+            _ => $"Graphics card and processor use were not read at {at}.",
+        };
+        string Percent(double? v) => v is double p ? Words.Num(p) + "%" : PcReadings.NotRead;
+        return new StutterRow(s.T, s.Ms, at, $"{Words.Num(s.Ms)} ms", Percent(gpu), Percent(cpu),
+                              $"{use} Frame timing: {char.ToLowerInvariant(frame[0])}{frame[1..]}.");
+    }
+
+    private ChartData BuildFrameChart(Analysed d)
+    {
         var a = d.Analysis;
-        double from = a.FromSec + _zoom.Start, to = from + Math.Max(1, _zoom.Shown);
+        double from = _range.From, to = _range.To;
         var (typical, worst, max) = Buckets(a.Frames, from, to, 600);
         double p999 = a.Percentiles.FirstOrDefault(p => p.WorstPercent == 0.1).Fps is double fps and > 0 ? 1000 / fps : max;
         return new ChartData
         {
             XFrom = from, XTo = to, YMax = Math.Ceiling(Math.Max(20, Math.Min(Math.Max(max, 1), Math.Max(p999 * 2.5, 120))) / 10) * 10,
             Series = new[] { new ChartSeries("Slowest", worst, "Warn", 1.2), new ChartSeries("Typical", typical, "Accent", 2) },
-            Shades = a.Excluded.Ranges.Where(r => r.To > from && r.From < to).Select(r => new ChartShade(r.From, r.To, Words.ExcludedReason(r.Reason))).ToList(),
-            ValueFormat = "0.0", ValueSuffix = " ms",
+            Shades = Shades(d), Stutters = a.Hitches.All.Select(s => (s.T, s.Ms)).ToList(),
+            ValueFormat = "0.0", ValueSuffix = " ms", AxisSuffix = " ms",
         };
     }
 
@@ -349,6 +437,128 @@ public sealed class ReportViewModel : Observable
         return (typical, worst, top);
     }
 
+    // ---- game settings at the time ------------------------------------------------------------------------------
+    public IReadOnlyList<SettingSection> SettingSections { get; private set; } = Array.Empty<SettingSection>();
+    public bool HasSettings => SettingSections.Count > 0;
+    public bool NoSettings => Has && !HasSettings;
+    public bool HasAsWritten => SettingSections.Any(s => s.Lines.Any(l => l.AsWritten));
+    /// <summary>Where they came from, or the one sentence saying none were found.</summary>
+    public string SettingsNote { get; private set; } = "";
+    /// <summary>The game "Find my settings" would look for; null when GameBench doesn't know the game.</summary>
+    public GameRecord? FindGame => Meta is { GameId.Length: > 0 } m ? _s.Games.FirstOrDefault(g => g.Id == m.GameId) : null;
+    public bool CanFind => FindGame is not null;
+    /// <summary>Why "Find my settings" isn't offered; empty when it is.</summary>
+    public string FindUnavailable => CanFind || Meta is null ? ""
+        : Meta.GameId.Length == 0 ? "GameBench can't look for the settings file, because it doesn't know which game this is."
+        : "GameBench can't look for the settings file, because this game isn't in its list of installed games.";
+    /// <summary>The heading when there are none to show.</summary>
+    public string NoSettingsTitle { get; private set; } = "";
+
+    public IReadOnlyList<ChangedSetting> Changed { get; private set; } = Array.Empty<ChangedSetting>();
+    public bool HasChanged => Changed.Count > 0;
+    /// <summary>When the recording compared with was made.</summary>
+    public string ChangedWhen { get; private set; } = "";
+    /// <summary>Said instead of a list: there is nothing before this one, or nothing looks different.</summary>
+    public string ChangedNote { get; private set; } = "";
+    public Task ChangesPending { get; private set; } = Task.CompletedTask;
+    private int _changesVersion;
+
+    /// <summary>Reads the recording's settings again.</summary>
+    public void RefreshSettings()
+    {
+        if (Meta is null) return;
+        BuildSettings(Meta);
+        if (Data is { } d) CompareWithPrevious(d);
+        RaiseAll();
+    }
+
+    private void BuildSettings(RecordingMeta m)
+    {
+        var captured = CapturedSettings.Read(Path.Combine(_s.Store.Root, m.Id), m.Process);
+        var snapshot = captured?.Primary;
+        var game = _s.Games.FirstOrDefault(g => g.Id == m.GameId);
+        var (items, differing) = SettingsDigest.Merge(snapshot, game is null ? null : _s.ProfileFor(game));
+        IReadOnlyList<SettingLine> lines = Array.Empty<SettingLine>();
+        NoSettingsTitle = snapshot is { Files.Count: > 0 } ? "GameBench couldn't read this game's settings" : "GameBench did not find this game's settings";
+        if (items.Count > 0)
+        {
+            lines = items.Select(i => new SettingLine(i.Group, i.Name, i.Value, i.AsWritten)).ToList();
+            var files = snapshot!.Files.Where(f => f.Status == SettingsFileStatus.Read && f.Entries.Count > 0).ToList();
+            var names = string.Join(", ", files.Take(3).Select(f => f.Label)) + (files.Count > 3 ? $" and {files.Count - 3} more" : "");
+            var saved = files.Max(f => f.ModifiedUtc) is { } t ? $", saved by the game {t.ToLocalTime().ToString("d MMM yyyy 'at' HH:mm", CultureInfo.InvariantCulture)}" : "";
+            var how = SettingsHistory.How(snapshot.Method) is { } h ? $" Found using {h}." : "";
+            var other = differing.Count == 0 ? "" : $" {string.Join(" and ", differing.Select(d => d.File))} held different values; the main file's are shown.";
+            SettingsNote = $"Read from {names}{saved}.{how}{other}";
+        }
+        else if ((captured?.Digest ?? m.Settings) is { Labels.Count: > 0 } old)
+        {
+            const string raw = " (raw)";
+            lines = old.Labels.Select(kv => kv.Value.EndsWith(raw, StringComparison.Ordinal)
+                    ? new SettingLine(SettingMeanings.Classify(kv.Key), kv.Key, kv.Value[..^raw.Length], true)
+                    : new SettingLine(SettingMeanings.Classify(kv.Key), kv.Key, kv.Value, false))
+                .OrderBy(x => x.Group).ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            SettingsNote = old.SourceFile is { } file ? $"Saved with this recording from {file}." : "Saved with this recording.";
+        }
+        else
+        {
+            SettingsNote = snapshot is { Files.Count: > 0 } ? "It found the file, but not in a form it can read. You can write what you used in Notes and trim."
+                : game is null ? "You can write what you used in Notes and trim."
+                : "Change one setting in the game while GameBench looks for the file. Or write what you used in Notes and trim.";
+        }
+        SettingSections = SettingLines.Sections(lines);
+    }
+
+    /// <summary>What changed since the last recording of this game. Reads other recordings, so it runs off the UI thread.</summary>
+    private void CompareWithPrevious(Analysed d)
+    {
+        int version = ++_changesVersion;
+        var store = _s.Store;
+        ChangesPending = Run();
+
+        async Task Run()
+        {
+            ChangeReport? report = null;
+            try
+            {
+                report = await Task.Run(() =>
+                {
+                    if (SettingsHistory.Previous(store, d.Meta) is not { } previous) return null;
+                    var cap = d.Analysis.Limiter.Verdict == LimiterKind.Cap ? d.Analysis.Limiter.CapFps : null;
+                    return SettingsHistory.Compare(store, previous, SettingsHistory.SystemFromDisk(store, previous),
+                        d.Meta, SettingsHistory.SystemFor(d.Meta, d.Analysis.PresentModes.FirstOrDefault().Mode, cap));
+                });
+            }
+            catch (Exception ex) { _s.Log("Could not compare with the previous recording: " + ex.Message); }
+            if (version != _changesVersion) return;
+            if (report is null) { Changed = Array.Empty<ChangedSetting>(); ChangedWhen = ""; ChangedNote = "There is no earlier recording of this game to compare with."; }
+            else
+            {
+                var c = report.Comparison;
+                Changed = c.Changes.Select(x => new ChangedSetting(x.Name, x.Before ?? "not there", x.After ?? "not there"))
+                    .Concat(c.SystemChanges.Select(x => new ChangedSetting(x.Name, x.Before, x.After))).ToList();
+                ChangedWhen = Words.When(report.Previous.CreatedUtc.ToLocalTime(), DateTime.Now);
+                ChangedNote = Changed.Count == 0 ? c.Headline : "";
+            }
+            foreach (var n in new[] { nameof(Changed), nameof(HasChanged), nameof(ChangedWhen), nameof(ChangedNote) }) Raise(n);
+        }
+    }
+
+    // ---- what was left out -------------------------------------------------------------------------------------------
+    public IReadOnlyList<LeftOutRow> LeftOut { get; private set; } = Array.Empty<LeftOutRow>();
+    public string LeftOutNote { get; private set; } = "";
+
+    private void BuildLeftOut(Analysed d)
+    {
+        var a = d.Analysis; var m = d.Meta;
+        var rows = new List<LeftOutRow>();
+        if (m.RangeFrom > 0) rows.Add(new("Start, trimmed by you", Words.Duration(m.RangeFrom)));
+        if (m.RangeTo > 0 && m.RangeTo < a.TotalSec - 1) rows.Add(new("End, trimmed by you", Words.Duration(a.TotalSec - m.RangeTo)));
+        rows.AddRange(a.Excluded.Ranges.Select(r => new LeftOutRow($"{Words.ExcludedReason(r.Reason)}, {Words.Clock(r.From)} to {Words.Clock(r.To)}", Words.Duration(r.To - r.From))));
+        LeftOut = rows;
+        LeftOutNote = a.Excluded.Note is not null ? "Some stretches look like loading, but they cover too much to leave out automatically. Trim the recording by hand."
+            : rows.Count == 0 ? "Nothing was left out." : "";
+    }
+
     // ---- trim -------------------------------------------------------------------------------------------------------
     private readonly TrimRange _trim = new();
     public double Total => _trim.Total;
@@ -356,11 +566,10 @@ public sealed class ReportViewModel : Observable
     public double To { get => _trim.To; set { if (_loadingFields) return; var old = _trim.To; _trim.SetTo(value); if (_trim.To != old) TrimChanged(); else Raise(); } }
     public string FromText => Words.Clock(From);
     public string ToText => Words.Clock(To);
-    public string TrimText => _trim.IsWhole ? "Whole recording" : $"{FromText} to {ToText} of {Words.Clock(Total)}";
 
     private void TrimChanged()
     {
-        foreach (var n in new[] { nameof(From), nameof(To), nameof(FromText), nameof(ToText), nameof(TrimText) }) Raise(n);
+        foreach (var n in new[] { nameof(From), nameof(To), nameof(FromText), nameof(ToText) }) Raise(n);
         _debounce?.Cancel();
         var debounce = _debounce = new CancellationTokenSource();
         var meta = Meta;
@@ -399,6 +608,7 @@ public sealed class ReportViewModel : Observable
             try
             {
                 _library.Save(m);
+                ForgetMoment();
                 _ = Open(m);
                 _ = _library.ReloadAsync();
             }

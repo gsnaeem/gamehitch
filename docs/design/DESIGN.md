@@ -39,7 +39,7 @@ Dark and light themes are designed independently (not inverted). All text tokens
 
 ## Type scale
 
-Use `Segoe UI Variable Text` (UI) and `Segoe UI Variable Display` (headings), falling back to `Segoe UI` (native on Windows 11). If an open-licensed bundle is ever preferred, use **Inter Variable** (SIL OFL). Use `Cascadia Mono` or `Consolas` only for hotkey caps, paths, logs, and raw CSV rows. Always apply `tabular-nums` to metrics, timers, deltas, and table numbers.
+Use `Segoe UI Variable Text` (UI) and `Segoe UI Variable Display` (headings), falling back to `Segoe UI` (native on Windows 11). If an open-licensed bundle is ever preferred, use **Inter Variable** (SIL OFL). Use `Cascadia Mono` or `Consolas` only for hotkey caps, paths and logs. Always apply `tabular-nums` to metrics, timers, deltas, and table numbers.
 
 |Role|Size / Weight / LH|
 |---|---|
@@ -57,7 +57,10 @@ Use `Segoe UI Variable Text` (UI) and `Segoe UI Variable Display` (headings), fa
 - **Spacing (4px base):** `4, 8, 12, 16, 20, 24, 32, 44px`.
 - **Radii:** `4px` segments/badges, `6px` buttons/inputs/nav, `8px` keycaps/cards, `12px` modals/latest-result bar, `999px` pills and overlay.
 - **Shell:** `208px` left rail (`184px` below `1020px`; the window cannot be narrower than `900px`), fluid main pane with content capped at `1080px`. Centred content at `2560x1440`, zero horizontal scroll from `900x600` and at `150%` scaling.
-- **Report fold (`1280x800`):** Header, verdict, hairline strip (avg, 1% low, stutters, CPU vs. GPU bar), FPS-over-time chart, "Your PC during the recording", "Try next", and collapsed "Details" button fit in one viewport.
+- **Report:** a header on every tab (game and time, verdict, average, 1% low, stutters, what held it back with its confidence,
+  pace ruler; actions Compare, Copy for AI and More) over five tabs: Overview, Smoothness, Hardware, Game settings, Notes
+  and trim. At `1280x800` Overview fits without scrolling. Below `760px` of tab width, side panels move under the main
+  column. Charts grow with the window height.
 
 ## Motion
 
@@ -74,17 +77,21 @@ Very little, on purpose: the progress bar while starting and saving is the only 
 - **Game tile:** neutral rounded square initial (replaced by game icon in production).
 - **Toggle switch:** `40x22px`; high-contrast thumb (`#101215` dark, `#FFFFFF` light) on `--accent`.
 - **Segmented control:** filters, themes, chart alignment, overlay previews.
-- **Disclosure (`Details`, `Troubleshooting`):** full-width hairline toggle with chevron.
+- **Disclosure (`Troubleshooting`):** full-width hairline toggle with chevron.
 - **Overlay pill:** compact `Recording`, `Saved`, `Couldn't record` capsule, always dark, `42px` high, `24px` from the chosen corner; never an FPS counter.
 - **Dialogs and toast:** questions are asked inside the window over a scrim. "Copy for AI" copies straight away and confirms
-  with a toast. "Share as image" previews a 1200x630 PNG with Save and Copy (game name, numbers, verdict, PC parts only).
+  with a toast. "Save as image" opens the Windows save dialog and writes a 1200x630 PNG (game name, numbers, verdict, PC parts only).
 - **Stutter marks:** diamonds in their own lane above the plot, at the time they happened; marks closer than `16px`
   merge into one larger diamond. Faint full-height lines are drawn only when there are 12 marks or fewer.
 - **Left out stretches:** hatched, labelled with the reason, and the lines break there.
-- **PC readings:** graphics card use, processor use, video memory and memory, average large and highest small, over the
-  same part of the recording as the FPS. Neutral ink, also in Compare: higher use is neither good nor bad. A reading that
-  wasn't taken is hidden, never shown as 0; with none at all the section is hidden. In Details, graphics card (amber,
-  solid) and processor (blue, dashed) use share one 0 to 100 axis.
+- **PC readings:** graphics card use, processor use, video memory and memory, averages over the same part of the recording
+  as the FPS. Neutral ink: higher use is neither good nor bad. A reading that wasn't taken says "Not read", never 0. On the
+  Hardware tab, graphics card (amber, solid) and processor (blue, dashed) use share one 0 to 100 axis.
+- **Pace ruler:** 1% low to average on one FPS scale, with a dashed line at the screen's refresh rate.
+- **Frame strip:** one block per frame, as wide as its time on screen; the stutter block is taller and labelled.
+- **Zoom and trim:** one time range is shared by Overview, Smoothness and Hardware (drag, or Shift+arrows then Enter,
+  `+`/`-`; "Show all" resets) and never changes a number. Trim changes numbers everywhere and shows a marker beside the
+  tabs.
 
 ## Copy rules
 
@@ -99,7 +106,7 @@ Very little, on purpose: the progress bar while starting and saving is the only 
   merged dictionary at runtime, follows the Windows setting when asked, and colours the title bar. Styles
   (`Themes/Controls.xaml`) use `DynamicResource` only for colours.
 - No blur, drop shadow or opacity masks on scrolling content.
-- Charts are two small controls drawn in `OnRender` (`Controls/TimeChart.cs`, `Controls/SmallVisuals.cs`); there is no
+- Charts are small controls drawn in `OnRender` (`Controls/TimeChart.cs`, `Controls/SmallVisuals.cs`, `Controls/PaceRuler.cs`, `Controls/FrameStrip.cs`); there is no
   charting package. They redraw on theme change, are not redrawn while the window is hidden, and `TimeChart` reads
   values on hover or with the arrow keys.
 - Notice: borderless topmost window with `WS_EX_TRANSPARENT | TOOLWINDOW | LAYERED | NOACTIVATE`, placed in physical
