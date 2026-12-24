@@ -15,10 +15,20 @@ public static class Elevation
     public static bool AddCurrentUserToPerformanceLogUsers()
     {
         var user = WindowsIdentity.GetCurrent().Name;
-        var psi = new ProcessStartInfo("net.exe", $"localgroup \"Performance Log Users\" \"{user}\" /add")
-        { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden };
-        try { using var p = Process.Start(psi); p?.WaitForExit(); return p?.ExitCode is 0 or 2; }   // 2 = already a member
+        try
+        {
+            var psi = new ProcessStartInfo("net.exe", $"localgroup \"{PerformanceLogUsersName()}\" \"{user}\" /add")
+            { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden };
+            using var p = Process.Start(psi); p?.WaitForExit(); return p?.ExitCode is 0 or 2;   // 2 = already a member
+        }
         catch { return false; }
+    }
+
+    /// <summary>The group's name in this Windows' language (it is translated), looked up by its well-known SID.</summary>
+    public static string PerformanceLogUsersName()
+    {
+        var account = new SecurityIdentifier("S-1-5-32-559").Translate(typeof(NTAccount)).Value;
+        return account[(account.LastIndexOf('\\') + 1)..];
     }
 }
 
