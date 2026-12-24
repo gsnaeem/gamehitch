@@ -51,7 +51,7 @@ internal sealed class AppHost
             if (_services.Recorder.State == RecorderState.Recording) _ = _services.Recorder.StopAsync();
         };
 
-        _tray = new TrayIcon(() => TrayMenu.Build(_shell, Show, p => { _shell.Go(p); Show(); }, ShowLatest, () => _ = AskQuitAsync()), Show);
+        _tray = new TrayIcon(() => TrayMenu.Build(_shell, Show, ShowLatest, () => _ = AskQuitAsync()), Show);
         _shell.Home.StateChanged += UpdateTray;
         UpdateTray();
         _instance.Listen(() => _app.Dispatcher.BeginInvoke(Show));

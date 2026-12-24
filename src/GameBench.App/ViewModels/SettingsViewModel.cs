@@ -1,8 +1,8 @@
 using System.Diagnostics;
 using System.IO;
+using System.Text;
 using System.Windows;
 using System.Windows.Input;
-using GameBench.Core;
 using GameBench.Platform;
 using GameBench.Platform.Recording;
 
@@ -17,23 +17,17 @@ public sealed class SettingsViewModel : Observable
     {
         _s = s; _home = home;
         _startWithWindows = s.Startup.Enabled;
-        PreviewSoundCommand = new RelayCommand(PreviewSoundAsync);
         OpenDataCommand = new RelayCommand(() => Open(AppPaths.Recordings));
-        OpenLogCommand = new RelayCommand(() => Process.Start("explorer.exe", $"/select,\"{AppServices.SessionLogPath}\""));
-        CopyLogCommand = new RelayCommand(() => { Clipboard.SetText(_s.LogText); Toast?.Invoke("Log copied"); });
+        CheckCommand = new RelayCommand(CheckAsync, () => !Checking);
+        CopyReportCommand = new RelayCommand(CopyReport);
+        home.StateChanged += () => { Raise(nameof(PermissionText)); Raise(nameof(NeedsPermission)); Raise(nameof(CanPrepare)); Raise(nameof(CanStopAsking)); };
         CopyAgentSetupCommand = new RelayCommand(CopyAgentSetup);
-        TestCommand = new RelayCommand(TestAsync, () => _s.Recorder.State == RecorderState.Ready);
-        DiagnoseCommand = new RelayCommand(DiagnoseAsync, () => _s.Recorder.State == RecorderState.Ready);
-        FindCommand = new RelayCommand(() => { if (Game is { } g) FindRequested?.Invoke(g); });
-        s.GamesChanged += () => { Raise(nameof(Games)); Raise(nameof(Game)); Raise(nameof(HasGames)); };
-        home.StateChanged += () => { Raise(nameof(PermissionText)); Raise(nameof(CanPrepare)); Raise(nameof(CanStopAsking)); Raise(nameof(LogText)); };
     }
 
     public event Action<string>? Toast;
     public event Action<string>? ThemeChosen;
-    public event Action<GameRecord>? FindRequested;
 
-    // ---- game settings files ----------------------------------------------------------------------------------------
+    // ---- the public list of settings locations ----------------------------------------------------------------------------------------
     public bool LookUpSettings
     {
         get => _s.Settings.LookUpSettingsLocations;
@@ -47,16 +41,10 @@ public sealed class SettingsViewModel : Observable
     /// <summary>The last download or deletion started by the switch.</summary>
     public Task Pending { get; private set; } = Task.CompletedTask;
     public string Attribution => GameBench.Platform.SettingsCapture.LudusaviCatalogue.Attribution;
-    public IReadOnlyList<GameRecord> Games => _s.Games.OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
-    public bool HasGames => _s.Games.Count > 0;
-    private GameRecord? _game;
-    public GameRecord? Game { get => _s.Games.FirstOrDefault(g => g.Id == _game?.Id) ?? Games.FirstOrDefault(); set { if (value is not null) Set(ref _game, value); } }
-    public ICommand FindCommand { get; }
 
-    public ICommand PreviewSoundCommand { get; }
     public ICommand OpenDataCommand { get; }
-    public ICommand OpenLogCommand { get; }
-    public ICommand CopyLogCommand { get; }
+    public ICommand CheckCommand { get; }
+    public ICommand CopyReportCommand { get; }
     public ICommand CopyAgentSetupCommand { get; }
 
     // ---- AI agents ------------------------------------------------------------------------------------------------------
@@ -74,8 +62,6 @@ public sealed class SettingsViewModel : Observable
         }
         catch (Exception ex) { _s.Log("Copying the setup failed: " + ex.Message); Toast?.Invoke("Windows didn't allow copying. Try again."); }
     }
-    public ICommand TestCommand { get; }
-    public ICommand DiagnoseCommand { get; }
     public ICommand PrepareCommand => _home.PrepareCommand;
     public ICommand StopAskingCommand => _home.StopAskingCommand;
 
@@ -148,23 +134,18 @@ public sealed class SettingsViewModel : Observable
 
     public bool NoticeEnabled { get => _s.Settings.NoticeEnabled; set => Save(() => _s.Settings.NoticeEnabled = value, nameof(NoticeEnabled)); }
     private NoticeCorner Corner => Placement.Corner(_s.Settings.NoticeCorner);
-    private void SetCorner(NoticeCorner c, bool on) { if (on) Save(() => _s.Settings.NoticeCorner = c.ToString(), nameof(TopLeft), nameof(TopRight), nameof(BottomLeft), nameof(BottomRight)); }
-    public bool TopLeft { get => Corner == NoticeCorner.TopLeft; set => SetCorner(NoticeCorner.TopLeft, value); }
-    public bool TopRight { get => Corner == NoticeCorner.TopRight; set => SetCorner(NoticeCorner.TopRight, value); }
-    public bool BottomLeft { get => Corner == NoticeCorner.BottomLeft; set => SetCorner(NoticeCorner.BottomLeft, value); }
-    public bool BottomRight { get => Corner == NoticeCorner.BottomRight; set => SetCorner(NoticeCorner.BottomRight, value); }
+    /// <summary>The notice corner as the drop-down's position, in the order of <see cref="NoticeCorner"/>.</summary>
+    public int CornerIndex
+    {
+        get => (int)Corner;
+        set { if (value != CornerIndex && Enum.IsDefined((NoticeCorner)value)) Save(() => _s.Settings.NoticeCorner = ((NoticeCorner)value).ToString(), nameof(CornerIndex)); }
+    }
 
     public bool SoundsEnabled { get => _s.Settings.SoundsEnabled; set => Save(() => _s.Settings.SoundsEnabled = value, nameof(SoundsEnabled)); }
     public int Volume { get => _s.Settings.SoundVolume; set => Save(() => _s.Settings.SoundVolume = Math.Clamp(value, 0, 100), nameof(Volume)); }
 
-    private async Task PreviewSoundAsync()
-    {
-        foreach (var cue in new[] { Cue.Started, Cue.Stopped, Cue.Saved, Cue.Error })
-        {
-            _s.Sounds.Play(cue, Volume);
-            await Task.Delay(850);
-        }
-    }
+    /// <summary>Lets the player hear the volume they have just chosen.</summary>
+    public void PlayVolumeTone() { if (SoundsEnabled) _s.Sounds.Play(Cue.Started, Volume); }
 
     private void SetTheme(string theme, bool on)
     {
@@ -185,43 +166,129 @@ public sealed class SettingsViewModel : Observable
         PermissionState.AntiCheatFirst => "A game with anti-cheat opened first. Close it and restart GameBench.",
         _ => "Windows asks for permission once each time GameBench starts.",
     };
+    public bool NeedsPermission => _home.Permission != PermissionState.CanRecord;
     public bool CanPrepare => _home.Permission is PermissionState.NeedsPrompt or PermissionState.Declined or PermissionState.HelperStopped or PermissionState.PendingSignOut;
     public bool CanStopAsking => _home.Permission is PermissionState.NeedsPrompt or PermissionState.Declined && !_s.Outside.Direct();
     public bool AskOnStartup { get => _s.Settings.ArmOnStartup; set => Save(() => _s.Settings.ArmOnStartup = value, nameof(AskOnStartup)); }
 
-    // ---- troubleshooting -----------------------------------------------------------------------------------------------
+    // ---- advanced ------------------------------------------------------------------------------------------------------
     public IReadOnlyList<int> Lengths { get; } = new[] { 15, 30, 60, 120, 240, 360 };
     public int MaxMinutes { get => _s.Settings.MaxRecordMinutes; set => Save(() => _s.Settings.MaxRecordMinutes = Math.Clamp(value, 1, 360), nameof(MaxMinutes)); }
-    private bool _troubleOpen;
-    public bool TroubleOpen { get => _troubleOpen; set { Set(ref _troubleOpen, value); Raise(nameof(LogText)); } }
-    public string LogText => TroubleOpen ? string.Join(Environment.NewLine, _s.LogText.Split(Environment.NewLine).TakeLast(14).Select(Plain.Sanitize)) : "";
+    private bool _advancedOpen;
+    public bool AdvancedOpen { get => _advancedOpen; set => Set(ref _advancedOpen, value); }
 
-    private string _result = "";
-    public string Result { get => _result; internal set { Set(ref _result, value); Raise(nameof(HasResult)); } }
+    // ---- check what's wrong --------------------------------------------------------------------------------------------
+    /// <summary>Puts the report on the clipboard; replaced by tests.</summary>
+    internal Action<string> CopyText { get; set; } = Clipboard.SetText;
+
+    private bool _checking;
+    public bool Checking { get => _checking; private set { Set(ref _checking, value); CommandManager.InvalidateRequerySuggested(); } }
+    public string Result { get; private set; } = "";
     public bool HasResult => Result.Length > 0;
+    /// <summary>The result asks the player to do something (shown with a warning sign rather than a tick).</summary>
+    public bool ResultNeedsAttention { get; private set; }
+    /// <summary>What Copy puts on the clipboard. No account name and no personal paths.</summary>
+    public string Report { get; private set; } = "";
+    public bool HasReport => Report.Length > 0;
 
-    private async Task TestAsync()
+    internal void Show(string result, bool attention, string report = "")
     {
-        Result = "Testing for 6 seconds…";
-        try
-        {
-            var r = await _s.Recorder.SelfTestAsync();
-            _s.Log(r);
-            Result = r.StartsWith("OK", StringComparison.Ordinal) ? "Recording works. GameBench saw frames from apps on your screen."
-                : "The test saw no frames. Move a window or play a video while you test, or use Check what's wrong.";
-        }
-        catch (Exception ex) { _s.Log("Test failed: " + ex.Message); Result = "The test failed. " + Plain.Error(ex.Message); }
+        Result = result; ResultNeedsAttention = attention; Report = report;
+        foreach (var n in new[] { nameof(Result), nameof(HasResult), nameof(ResultNeedsAttention), nameof(Report), nameof(HasReport) }) Raise(n);
     }
 
-    private async Task DiagnoseAsync()
+    /// <summary>A recording is being started, made or saved: nothing may run beside it.</summary>
+    private bool Busy => _s.Recorder.State is RecorderState.Starting or RecorderState.Recording or RecorderState.Saving
+                         || _home.IsStarting && _s.Recorder.State != RecorderState.Arming;
+
+    /// <summary>One button: a short test recording, then everything worth knowing in one report.</summary>
+    private async Task CheckAsync()
     {
-        Result = "Checking. This takes about 15 seconds…";
+        if (Checking) return;
+        if (Busy)
+        {
+            Show("Finish your recording first, then check. The check makes a short test recording of its own, so it can't run during yours.", attention: true);
+            return;
+        }
+        Checking = true;
+        Show("Checking. This can take up to a minute. Start your next recording after it finishes.", attention: false);
         try
         {
-            var report = await _s.Recorder.DiagnoseAsync();
-            Clipboard.SetText(report);
-            Result = "A technical report was copied and added to the log. Paste it when you ask for help.";
+            // allowed to record without asking, so getting ready shows no Windows prompt
+            if (_s.Recorder.State == RecorderState.NotArmed && _s.Outside.Direct()) await _home.PrepareAsync();
+
+            string test, outcome, extra = "";
+            bool works = false;
+            if (_s.Recorder.State != RecorderState.Ready)
+            {
+                test = $"Not run: the recorder was not ready (state {_s.Recorder.State}).";
+                outcome = WhyNotReady();
+            }
+            else
+            {
+                try
+                {
+                    test = await _s.Recorder.SelfTestAsync();
+                    works = test.StartsWith("OK", StringComparison.Ordinal);
+                    outcome = works ? "Recording works. GameBench saw frames from apps on your screen."
+                        : "The test saw no frames. Move a window or play a video, then check again.";
+                }
+                catch (Exception ex)
+                {
+                    test = "The test failed: " + ex.Message;
+                    outcome = "The test recording failed. " + Plain.Error(ex.Message);
+                }
+                _s.Log(test);
+            }
+            var log = string.Join(Environment.NewLine, _s.LogText.Split(Environment.NewLine).TakeLast(120));
+
+            // the slower look at why, only after a failed test and never beside a recording
+            if (!works && _s.Recorder.State == RecorderState.Ready && !Busy)
+            {
+                try { extra = await _s.Recorder.DiagnoseAsync(); }
+                catch (Exception ex) { extra = "Not run: " + ex.Message; }
+            }
+
+            if (_home.HasHotkeyError) outcome += " Your hotkey is taken or can't be used, so pick another one above.";
+            outcome += works && !_home.HasHotkeyError ? " If something else is wrong, copy the report and paste it where you ask for help."
+                                                      : " To get help, copy the report and paste it where you ask.";
+            Show(outcome, attention: !works || _home.HasHotkeyError, Redact.Personal(BuildReport(test, extra, log)));
         }
-        catch (Exception ex) { _s.Log("Check failed: " + ex.Message); Result = "The check failed. " + Plain.Error(ex.Message); }
+        catch (Exception ex)
+        {
+            _s.Log("Check failed: " + ex.Message);
+            Show("The check failed. " + Plain.Error(ex.Message), attention: true, Redact.Personal(_s.LogText));
+        }
+        finally { Checking = false; }
+    }
+
+    private string WhyNotReady() => _home.Permission switch
+    {
+        PermissionState.PendingSignOut => "No test recording yet. Sign out of Windows and back in to finish setting up, then check again.",
+        PermissionState.AntiCheatFirst => "No test recording: a game with anti-cheat opened before GameBench was ready. Close the game, restart GameBench, then check again.",
+        _ when _s.Recorder.State == RecorderState.Arming => "No test recording yet. Say Yes to the Windows prompt, then check again.",
+        _ => "No test recording: GameBench doesn't have permission to record. Use Allow now on this page, then check again.",
+    };
+
+    private string BuildReport(string test, string extra, string log)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("GameBench report");
+        sb.AppendLine($"GameBench {typeof(SettingsViewModel).Assembly.GetName().Version?.ToString(3)}, {Environment.OSVersion.VersionString}");
+        if (_s.Hardware is { } h)
+            sb.AppendLine($"{h.Gpu.Name} (driver {h.Gpu.Driver}), {h.Cpu}, {h.RamGb:0.#} GB memory, {h.Display.Width}x{h.Display.Height} at {h.Display.CurrentHz} Hz");
+        sb.AppendLine($"Permission: {_home.Permission}. Recorder: {_s.Recorder.State}. Reads frames directly: {_s.Outside.Direct()}.");
+        sb.AppendLine($"Hotkey: {_home.HotkeyText}{(_home.HasHotkeyError ? " (taken or not usable)" : "")}");
+        sb.AppendLine($"Notice {(NoticeEnabled ? "on" : "off")}, sounds {(SoundsEnabled ? $"{Volume}%" : "off")}, longest recording {MaxMinutes} min.");
+        sb.AppendLine().AppendLine("== Test recording").AppendLine(test);
+        if (extra.Length > 0) sb.AppendLine().AppendLine("== Extra checks").AppendLine(extra.Trim());
+        sb.AppendLine().AppendLine("== Recent log").AppendLine(log);
+        return sb.ToString();
+    }
+
+    private void CopyReport()
+    {
+        try { CopyText(Report); Toast?.Invoke("Report copied"); }
+        catch (Exception ex) { _s.Log("Copying the report failed: " + ex.Message); Toast?.Invoke("Windows didn't let GameBench copy it. Try again."); }
     }
 }
