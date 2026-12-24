@@ -7,18 +7,30 @@ using System.Windows.Media;
 namespace GameBench.App;
 
 /// <summary>A small line chart drawn in the theme's colours: grid, reference line, shaded left-out stretches and stutter marks.
-/// Hover or use the arrow keys to read values.</summary>
+/// Hover or use the arrow keys to read values. With <see cref="ZoomCommand"/> set, dragging zooms; the keyboard way is Shift with the
+/// arrows then Enter, or plus and minus, and 0 shows everything.</summary>
 public sealed class TimeChart : FrameworkElement
 {
     public static readonly DependencyProperty DataProperty = DependencyProperty.Register(nameof(Data), typeof(ChartData), typeof(TimeChart),
-        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender, (d, _) => ((TimeChart)d)._cursor = null));
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender, (d, _) => ((TimeChart)d).OnData()));
+    /// <summary>Asked to show a stretch of time: the parameter is a (From, To) pair in seconds.</summary>
+    public static readonly DependencyProperty ZoomCommandProperty = DependencyProperty.Register(nameof(ZoomCommand), typeof(ICommand), typeof(TimeChart));
+    /// <summary>A stutter diamond was chosen: the parameter is its time.</summary>
+    public static readonly DependencyProperty StutterCommandProperty = DependencyProperty.Register(nameof(StutterCommand), typeof(ICommand), typeof(TimeChart));
+    /// <summary>A moment that is not a stutter was chosen: the parameter is its time.</summary>
+    public static readonly DependencyProperty PointCommandProperty = DependencyProperty.Register(nameof(PointCommand), typeof(ICommand), typeof(TimeChart));
 
     public ChartData? Data { get => (ChartData?)GetValue(DataProperty); set => SetValue(DataProperty, value); }
+    public ICommand? ZoomCommand { get => (ICommand?)GetValue(ZoomCommandProperty); set => SetValue(ZoomCommandProperty, value); }
+    public ICommand? StutterCommand { get => (ICommand?)GetValue(StutterCommandProperty); set => SetValue(StutterCommandProperty, value); }
+    public ICommand? PointCommand { get => (ICommand?)GetValue(PointCommandProperty); set => SetValue(PointCommandProperty, value); }
     /// <summary>Hide axes and tooltip (the small live trace keeps only grid and line).</summary>
     public bool Quiet { get; set; }
 
     private const double Left = 40, Right = 10, Bottom = 22, LaneHeight = 18;
     private double? _cursor;                 // time under the mouse or keyboard cursor
+    private double? _anchor;                 // the other end of a stretch being selected
+    private double? _pressX;                 // where the mouse button went down
     private readonly Typeface _face = new(new FontFamily("Segoe UI Variable Text, Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
     private readonly Action _redraw;
 
@@ -39,7 +51,14 @@ public sealed class TimeChart : FrameworkElement
     private double Top => Data is { Stutters.Count: > 0 } ? LaneHeight + 4 : 8;
     private Rect Plot => new(Quiet ? 34 : Left, Top, Math.Max(1, ActualWidth - (Quiet ? 34 : Left) - Right), Math.Max(1, ActualHeight - Top - (Quiet ? 6 : Bottom)));
     private double X(double t, Rect p) => p.Left + (t - Data!.XFrom) / Math.Max(1e-9, Data.XTo - Data.XFrom) * p.Width;
-    private double Y(double v, Rect p) => p.Bottom - Math.Clamp(v / Data!.YMax, 0, 1) * p.Height;
+    private double Y(double v, Rect p) => p.Bottom - Math.Clamp((v - Data!.YMin) / Math.Max(1e-9, Data.YMax - Data.YMin), 0, 1) * p.Height;
+    private List<StutterMark> Marks(Rect p) => StutterMarks.Cluster(Data!.Stutters.Where(s => s.Time >= Data.XFrom && s.Time <= Data.XTo), t => X(t, p), 16);
+
+    private void OnData()
+    {
+        _anchor = null; _pressX = null;
+        if (Data is not { } d || _cursor < d.XFrom || _cursor > d.XTo || !IsKeyboardFocused) _cursor = null;
+    }
 
     public static double NiceStep(double max)
     {
@@ -56,13 +75,14 @@ public sealed class TimeChart : FrameworkElement
         var grid = new Pen(B("Grid"), 1);
         var label = B("Text3");
 
-        double step = NiceStep(d.YMax);
-        for (double v = 0; v <= d.YMax * 1.001; v += step)
+        double step = NiceStep(d.YMax - d.YMin);
+        if (p.Height < 56) step = d.YMax - d.YMin;
+        for (double v = d.YMin; v <= d.YMax + step * 0.001; v += step)
         {
-            if (d.Reference is double r0 && Math.Abs(v - r0) < d.YMax * 0.11) continue;
+            if (d.Reference is double r0 && Math.Abs(v - r0) < (d.YMax - d.YMin) * 0.11) continue;
             double y = Math.Round(Y(v, p)) + 0.5;
             dc.DrawLine(grid, new Point(p.Left, y), new Point(p.Right, y));
-            var t = Text(v.ToString("0.#", CultureInfo.InvariantCulture), 11, label);
+            var t = Text(v.ToString("0.#", CultureInfo.InvariantCulture) + d.AxisSuffix, 11, label);
             dc.DrawText(t, new Point(p.Left - t.Width - 8, y - t.Height / 2));
         }
 
@@ -88,7 +108,7 @@ public sealed class TimeChart : FrameworkElement
             }
         }
 
-        var marks = StutterMarks.Cluster(d.Stutters.Where(s => s.Time >= d.XFrom && s.Time <= d.XTo), t => X(t, p), 16);
+        var marks = Marks(p);
         var faint = B("Warn").Clone(); faint.Opacity = 0.28;
         // with many marks, full height lines would bury the trace: the lane alone shows when
         if (marks.Count <= 12) foreach (var m in marks) dc.DrawLine(new Pen(faint, 1), new Point(m.X, LaneHeight - 4), new Point(m.X, p.Bottom));
@@ -96,6 +116,7 @@ public sealed class TimeChart : FrameworkElement
         dc.PushClip(new RectangleGeometry(new Rect(p.Left, p.Top - 2, p.Width, p.Height + 4)));
         foreach (var s in d.Series)
         {
+            if (s.Floor is not null) { DrawBand(dc, s, p); continue; }
             var pen = new Pen(B(s.BrushKey), s.Thickness) { LineJoin = PenLineJoin.Round, StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
             if (s.Dashed) pen.DashStyle = new DashStyle(new double[] { 3, 2.5 }, 0);
             var geometry = new StreamGeometry();
@@ -129,7 +150,39 @@ public sealed class TimeChart : FrameworkElement
             dc.DrawGeometry(warn, outline, diamond);
         }
 
+        if (_anchor is double a && _cursor is double b && a != b)
+        {
+            var fill = B("Accent").Clone(); fill.Opacity = 0.18;
+            double left = Math.Clamp(X(Math.Min(a, b), p), p.Left, p.Right), right = Math.Clamp(X(Math.Max(a, b), p), p.Left, p.Right);
+            dc.DrawRectangle(fill, new Pen(B("Accent"), 1), new Rect(left, p.Top, right - left, p.Height));
+        }
         if (!Quiet && _cursor is double c && c >= d.XFrom && c <= d.XTo) DrawReadout(dc, d, p, c, marks);
+    }
+
+    /// <summary>The area between a series and its floor, one polygon per unbroken run.</summary>
+    private void DrawBand(DrawingContext dc, ChartSeries s, Rect p)
+    {
+        var floor = s.Floor!;
+        var fill = B(s.BrushKey).Clone(); fill.Opacity = 0.24;
+        var geometry = new StreamGeometry();
+        using (var g = geometry.Open())
+        {
+            int start = -1, n = Math.Min(s.Points.Count, floor.Count);
+            for (int i = 0; i <= n; i++)
+            {
+                bool ok = i < n && !double.IsNaN(s.Points[i].Y) && !double.IsNaN(floor[i].Y);
+                if (ok) { if (start < 0) start = i; continue; }
+                if (start >= 0 && i - start > 1)
+                {
+                    g.BeginFigure(new Point(X(floor[start].X, p), Y(floor[start].Y, p)), true, true);
+                    for (int k = start + 1; k < i; k++) g.LineTo(new Point(X(floor[k].X, p), Y(floor[k].Y, p)), false, false);
+                    for (int k = i - 1; k >= start; k--) g.LineTo(new Point(X(s.Points[k].X, p), Y(s.Points[k].Y, p)), false, false);
+                }
+                start = -1;
+            }
+        }
+        geometry.Freeze();
+        dc.DrawGeometry(fill, null, geometry);
     }
 
     private void DrawShades(DrawingContext dc, ChartData d, Rect p)
@@ -194,25 +247,90 @@ public sealed class TimeChart : FrameworkElement
 
     private void MoveCursor(double? time) { if (_cursor != time) { _cursor = time; InvalidateVisual(); } }
 
+    private double TimeAt(double x, Rect p) => Data!.XFrom + Math.Clamp((x - p.Left) / p.Width, 0, 1) * (Data.XTo - Data.XFrom);
+
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
-        if (Data is not { } d || Quiet) return;
+        if (Data is null || Quiet) return;
         var p = Plot; double x = e.GetPosition(this).X;
-        MoveCursor(x < p.Left || x > p.Right ? null : d.XFrom + (x - p.Left) / p.Width * (d.XTo - d.XFrom));
+        if (_pressX is double from && ZoomCommand is not null && Math.Abs(x - from) > 6)
+        {
+            _anchor = TimeAt(from, p); _cursor = TimeAt(x, p);
+            InvalidateVisual();
+        }
+        else MoveCursor(x < p.Left || x > p.Right ? null : TimeAt(x, p));
     }
 
-    protected override void OnMouseLeave(MouseEventArgs e) { base.OnMouseLeave(e); if (!IsKeyboardFocused) MoveCursor(null); }
+    protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonDown(e);
+        if (Data is null || Quiet || ZoomCommand is null) return;
+        Focus();
+        _pressX = e.GetPosition(this).X;
+        CaptureMouse();
+        e.Handled = true;
+    }
+
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonUp(e);
+        if (Data is null || _pressX is not double from) return;
+        _pressX = null;
+        ReleaseMouseCapture();
+        var p = Plot; double x = e.GetPosition(this).X;
+        if (Math.Abs(x - from) > 6) Zoom(TimeAt(from, p), TimeAt(x, p));
+        else if (x >= p.Left - 8 && x <= p.Right + 8) Choose(x, TimeAt(x, p));
+        e.Handled = true;
+    }
+
+    protected override void OnLostMouseCapture(MouseEventArgs e) { base.OnLostMouseCapture(e); if (_pressX is not null) { _pressX = null; _anchor = null; InvalidateVisual(); } }
+
+    private void Zoom(double a, double b) { _anchor = null; ZoomCommand?.Execute((Math.Min(a, b), Math.Max(a, b))); InvalidateVisual(); }
+
+    /// <summary>The stutter diamond near this position, or else the moment itself.</summary>
+    private void Choose(double x, double time)
+    {
+        var mark = Marks(Plot).OrderBy(m => Math.Abs(m.X - x)).FirstOrDefault();
+        if (mark is not null && Math.Abs(mark.X - x) <= 8 && StutterCommand is not null) StutterCommand.Execute(mark.Time);
+        else PointCommand?.Execute(time);
+    }
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (Data is not { } d || Quiet || e.Key is not (Key.Left or Key.Right or Key.Escape)) return;
-        double step = (d.XTo - d.XFrom) / 60;
-        MoveCursor(e.Key == Key.Escape ? null : Math.Clamp((_cursor ?? d.XFrom - (e.Key == Key.Right ? step : -step)) + (e.Key == Key.Right ? step : -step), d.XFrom, d.XTo));
+        if (Data is not { } d || Quiet || Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) return;
+        double span = d.XTo - d.XFrom, step = span / 60;
+        bool zooms = ZoomCommand is not null;
+        switch (e.Key)
+        {
+            case Key.Left or Key.Right:
+                double move = e.Key == Key.Right ? step : -step;
+                double at = _cursor ?? (e.Key == Key.Right ? d.XFrom - step : d.XTo + step);
+                if (zooms && Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) _anchor ??= Math.Clamp(at, d.XFrom, d.XTo); else _anchor = null;
+                _cursor = Math.Clamp(at + move, d.XFrom, d.XTo);
+                InvalidateVisual();
+                break;
+            case Key.Escape: _anchor = null; MoveCursor(null); InvalidateVisual(); break;
+            case Key.Enter when zooms:
+                if (_anchor is double a && _cursor is double b && a != b) Zoom(a, b);
+                else if (_cursor is double c) Choose(X(c, Plot), c);
+                break;
+            case Key.Add or Key.OemPlus or Key.Subtract or Key.OemMinus when zooms:
+                double middle = _cursor ?? d.XFrom + span / 2, half = span * (e.Key is Key.Add or Key.OemPlus ? 0.25 : 1);
+                Zoom(middle - half, middle + half);
+                break;
+            case Key.D0 or Key.NumPad0 when zooms: Zoom(0, double.MaxValue); break;
+            case Key.PageUp or Key.PageDown when d.Stutters.Count > 0:
+                double from = _cursor ?? (e.Key == Key.PageDown ? d.XFrom : d.XTo);
+                var times = d.Stutters.Select(s => s.Time).Where(t => t >= d.XFrom && t <= d.XTo && (e.Key == Key.PageDown ? t > from + 1e-6 : t < from - 1e-6)).ToList();
+                if (times.Count > 0) MoveCursor(e.Key == Key.PageDown ? times.Min() : times.Max());
+                break;
+            default: return;
+        }
         e.Handled = true;
     }
 
-    protected override void OnLostKeyboardFocus(KeyboardFocusChangedEventArgs e) { base.OnLostKeyboardFocus(e); MoveCursor(null); }
+    protected override void OnLostKeyboardFocus(KeyboardFocusChangedEventArgs e) { base.OnLostKeyboardFocus(e); _anchor = null; MoveCursor(null); }
     protected override AutomationPeer OnCreateAutomationPeer() => new FrameworkElementAutomationPeer(this);
 }
