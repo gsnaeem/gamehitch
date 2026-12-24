@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using GameBench.Platform.Recording;
+using GameBench.Platform.SettingsCapture;
 using GameBench.Platform.Sys;
 using GameBench.Platform.Telemetry;
 
@@ -30,11 +31,19 @@ internal static class Screenshot
     private sealed class Silent : ISounds { public void Play(Cue cue, int volume) { } }
     private sealed class NoStartup : IStartup { public bool Enabled { get; private set; } = true; public void Set(bool on) => Enabled = on; }
 
+    private sealed class Offline : System.Net.Http.HttpMessageHandler
+    {
+        protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request, CancellationToken cancel) =>
+            throw new System.Net.Http.HttpRequestException("No network in screenshots.");
+    }
+
     private static readonly string[] All =
     {
         "firstrun", "firstrun-done", "home-ready", "home-recording", "home-starting", "home-saving", "home-problem-permission",
         "home-problem-declined", "home-problem-signout", "home-problem-helper", "home-problem-anticheat", "home-problem-hotkey",
-        "home-empty", "recordings", "recordings-search", "recordings-empty", "report", "report-details", "compare", "settings",
+        "home-empty", "recordings", "recordings-search", "recordings-empty", "report", "report-details", "report-nosettings", "report-allsettings",
+        "compare", "compare-all", "compare-nochange", "compare-legacy", "settings", "settings-off",
+        "find-start", "find-forget", "find-change", "find-working", "find-results", "find-none", "find-file", "find-problem", "find-done", "find-recording",
         "settings-trouble", "dialog-delete", "dialog-quit", "dialog-tray", "share", "tray", "overlay-recording", "overlay-saved", "overlay-error",
     };
 
@@ -60,6 +69,9 @@ internal static class Screenshot
                                                   new DisplayInfo(2560, 1440, 165, 165, "demo")),
                 Direct = () => true, PendingSignOut = () => false,
                 Capture = _ => _ => throw new InvalidOperationException("No capture in screenshots."),
+                // settings: nothing of this PC's is read, downloaded or picked
+                SettingsData = data, Folders = new UserFolders(null, null, null, null, null, null), PickFile = () => null,
+                CatalogueHandler = new Offline(), RunningPrograms = () => Array.Empty<string>(),
             };
             var services = new AppServices(outside);
             await services.HardwareAsync;
@@ -131,13 +143,27 @@ internal static class Screenshot
             case "home-problem-anticheat": home.PreviewPermission = PermissionState.AntiCheatFirst; home.RunningAntiCheatGame = () => "Battlefield 6"; break;
             case "recordings" or "recordings-empty": shell.Go(Page.Recordings); break;
             case "recordings-search": shell.Library.Search = "driver"; shell.Go(Page.Recordings); break;
-            case "report" or "report-details" or "share":
-                shell.OpenReport(Row("Battlefield 6").Meta);
+            case "report" or "report-details" or "report-allsettings" or "report-nosettings" or "share":
+                shell.OpenReport(Row(screen == "report-nosettings" ? "PlanetSide 2" : "Battlefield 6").Meta);
                 await shell.Report.Pending;
-                if (screen == "report-details") shell.Report.DetailsOpen = true;
+                if (screen.StartsWith("report-")) shell.Report.DetailsOpen = true;
+                if (screen == "report-allsettings") shell.Report.ShowAllSettingsCommand.Execute(null);
                 break;
-            case "compare": shell.Go(Page.Compare); shell.Compare.Open(Row("Battlefield 6").Meta.Id); await shell.Compare.Pending; break;
-            case "settings": shell.Go(Page.Settings); break;
+            case "compare" or "compare-all" or "compare-nochange" or "compare-legacy":
+                shell.Go(Page.Compare);
+                shell.Compare.Open(Row(screen == "compare-nochange" ? "Cyberpunk 2077" : screen == "compare-legacy" ? "Rocket League" : "Battlefield 6").Meta.Id);
+                await shell.Compare.Pending;
+                if (screen == "compare-all") shell.Compare.ShowAllCommand.Execute(null);
+                break;
+            case "settings" or "settings-off":
+                services.Settings.LookUpSettingsLocations = screen == "settings";
+                shell.Go(Page.Settings);
+                break;
+            case var _ when screen.StartsWith("find-"):
+                shell.OpenReport(Row("PlanetSide 2").Meta);
+                await shell.Report.Pending;
+                PreviewFind(shell.Find, screen);
+                break;
             case "settings-trouble": shell.Go(Page.Settings); services.Log("Ready. Recording can start."); shell.Settings.TroubleOpen = true; shell.Settings.Result = "Recording works. GameBench saw frames from apps on your screen."; break;
             case "dialog-delete": shell.Go(Page.Recordings); _ = shell.DeleteAsync(Row("PlanetSide 2")); break;
             case "dialog-quit": home.PreviewState = RecorderState.Recording; _ = shell.Ask(Dialogs.QuitWhileRecording()); break;
@@ -159,10 +185,38 @@ internal static class Screenshot
                 var card = ShareCard.For(shell.Report, services.Hardware);
                 return await Capture(card, ShareCard.Width, ShareCard.Height, scale);
             }
-            var view = new ShellView { DataContext = shell, Width = width, Height = screen == "report-details" ? Math.Max(height, 2300) : height };
+            // pages that scroll are drawn whole, so everything on them can be looked at
+            int tall = screen.StartsWith("report-") ? 2600 : screen.StartsWith("compare") ? (screen == "compare-all" ? 2300 : 1900) : screen.StartsWith("settings") ? 1500 : 0;
+            var view = new ShellView { DataContext = shell, Width = width, Height = Math.Max(height, tall) };
             return await Capture(view, width, (int)view.Height, scale);
         }
         finally { try { File.Delete(cacheFile); } catch { } }
+    }
+
+    private static void PreviewFind(FindViewModel find, string screen)
+    {
+        var game = DemoData.Games.First(g => g.Name == "PlanetSide 2");
+        var lines = new[] { "Shadow Quality: 2", "Texture Quality: 3", "Fullscreen Mode: 1", "Frame Rate Limit: 144", "VSync: 0", "and 14 more" };
+        CandidateRow Row(string file, string detail) => new(file, detail, @"C:\Games\PlanetSide 2\" + file, lines, new ChosenFile("{GameFolder}/" + file, default));
+        switch (screen)
+        {
+            case "find-start": find.Preview(game, FindStep.Choose); break;
+            case "find-forget": find.Preview(game, FindStep.Choose, hasChoice: true); break;
+            case "find-change": find.Preview(game, FindStep.ChangeIt); break;
+            case "find-working": find.Preview(game, FindStep.Working, "Looking for what changed. This can take 20 seconds."); break;
+            case "find-results":
+                find.Preview(game, FindStep.Results, candidates: new[]
+                {
+                    Row("UserOptions.ini", "3 settings in it changed."), Row("InputProfile.ini", "This file changed. It holds 4 graphics settings."),
+                    Row("Launcher.ini", "The game saved this file, but no graphics setting in it changed."),
+                });
+                break;
+            case "find-none": find.Preview(game, FindStep.Message, "No settings file changed. Check that you changed a graphics setting and closed the game, or pick the file yourself."); break;
+            case "find-file": find.Preview(game, FindStep.Confirm, SettingsCapturer.Explain(default), path: @"C:\Games\PlanetSide 2\UserOptions.ini", lines: lines); break;
+            case "find-problem": find.Preview(game, FindStep.Message, "That file is binary, so GameBench can't read settings from it."); break;
+            case "find-done": find.Preview(game, FindStep.Message, "Done. GameBench will use this file from your next recording.", finished: true); break;
+            case "find-recording": find.Preview(game, FindStep.Message, "You're recording. GameBench doesn't look through files then. Finish the recording and try again."); break;
+        }
     }
 
     private static void SetEmpty(LibraryViewModel library) => library.ShowEmpty();

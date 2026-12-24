@@ -106,6 +106,27 @@
                     </DockPanel>
                 </Border>
                 <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="0,14">
+                    <StackPanel>
+                        <DockPanel>
+                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding LookUpSettings}" AutomationProperties.Name="Look up where games keep their settings" VerticalAlignment="Top"/>
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                                <TextBlock Text="Look up where games keep their settings" Style="{StaticResource Strong}" TextWrapping="Wrap"/>
+                                <TextBlock Text="Downloads a public list from GitHub about once a week. Nothing about you or your games is sent. Turning this off deletes the downloaded copy." Style="{StaticResource Muted}" FontSize="13" Margin="0,2,0,0"/>
+                                <TextBlock local:LinkedText.Text="{Binding Attribution, Mode=OneWay}" Style="{StaticResource Subtle}" FontSize="11.5" Margin="0,8,0,0"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <StackPanel Margin="0,14,0,0">
+                            <TextBlock Text="Find a game's settings" Style="{StaticResource Strong}"/>
+                            <TextBlock Text="For when a recording shows none, or the wrong ones." Style="{StaticResource Muted}" FontSize="13" Margin="0,2,0,8"/>
+                            <WrapPanel Visibility="{Binding HasGames, Converter={StaticResource BoolToVis}}">
+                                <ComboBox Width="260" ItemsSource="{Binding Games}" SelectedItem="{Binding Game}" DisplayMemberPath="Name" AutomationProperties.Name="Game" Margin="0,0,8,0"/>
+                                <Button Content="Find my settings" Command="{Binding FindCommand}"/>
+                            </WrapPanel>
+                            <TextBlock Text="No games found yet." Style="{StaticResource Subtle}" Visibility="{Binding HasGames, Converter={StaticResource InvBoolToVis}}"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+                <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="0,14">
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Content="Open folder" Command="{Binding OpenDataCommand}" VerticalAlignment="Center"/>
                         <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">

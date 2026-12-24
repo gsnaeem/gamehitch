@@ -10,15 +10,20 @@ public static class ReportBuilder
 
     public static string Markdown(RecordingSummary s)
     {
-        // over the limit: list fewer settings first, so the next tests survive
-        for (int settings = s.Settings?.Count ?? 0; ; settings = settings * 3 / 4)
+        // over the limit: list fewer settings first, then fewer changes, so the next tests survive
+        int changes = Math.Min(MaxChangesShown, s.ChangedSincePrevious?.Settings.Count ?? 0);
+        for (int settings = s.Settings?.Count ?? 0; ;)
         {
-            var text = Compose(s, settings);
-            if (Encoding.UTF8.GetByteCount(text) <= MaxBytes || settings == 0) return Fit(text);
+            var text = Compose(s, settings, changes);
+            if (Encoding.UTF8.GetByteCount(text) <= MaxBytes || settings == 0 && changes <= 3) return Fit(text);
+            if (settings > 0) settings = settings * 3 / 4;
+            else changes = Math.Max(3, changes * 3 / 4);
         }
     }
 
-    private static string Compose(RecordingSummary s, int settingsShown)
+    private const int MaxChangesShown = 12;
+
+    private static string Compose(RecordingSummary s, int settingsShown, int changesShown)
     {
         var b = new StringBuilder();
         void Line(string text = "") => b.Append(text).Append('\n');
@@ -63,6 +68,19 @@ public static class ReportBuilder
         foreach (var x in s.Excluded.Take(4)) Line($"- Excluded {Clock(x.From)}–{Clock(x.To)}: {x.Reason}");
         if (s.Excluded.Count > 4) Line($"- …and {s.Excluded.Count - 4} more excluded ranges (see summary.json)");
         Line();
+        if (s.ChangedSincePrevious is { } since)
+        {
+            Line("## Changed since the previous recording of this game");
+            Line($"Previous recording: {since.PreviousStartedUtc[..10]} {since.PreviousStartedUtc[11..16]} UTC. {since.Outcome}");
+            foreach (var x in since.Settings.Take(changesShown))
+                Line($"- {x.Name}: {x.Before ?? "not there"} -> {x.After ?? "not there"}" + (x.AsWritten ? " (as written in the game's file)" : ""));
+            int more = since.More + Math.Max(0, since.Settings.Count - changesShown);
+            if (more > 0) Line($"- …and {more} more settings (see summary.json)");
+            foreach (var x in since.System) Line($"- {x.Name}: {x.Before} -> {x.After}");
+            foreach (var note in since.Notices.Take(3)) Line($"- Note: {note}");
+            if (since.Found is not null) Line($"Settings found using {since.Found}.");
+            Line();
+        }
         Line("## Hitches");
         var h = s.Hitches;
         if (h.Count == 0) Line("None found.");

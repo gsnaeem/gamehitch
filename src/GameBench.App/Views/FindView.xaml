@@ -1,0 +1,82 @@
+<UserControl x:Class="GameBench.App.FindView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:GameBench.App">
+    <Border MaxWidth="560" Margin="24" VerticalAlignment="Center" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderStrong}" BorderThickness="1" CornerRadius="12"
+            DataContext="{Binding Find}" KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Cycle" AutomationProperties.Name="{Binding Title}">
+        <DockPanel Width="512">
+            <WrapPanel x:Name="Buttons" DockPanel.Dock="Bottom" HorizontalAlignment="Right" Margin="22,12,22,20">
+                <Button Style="{StaticResource Ghost}" Content="Forget my choice" Command="{Binding ForgetCommand}" Margin="0,0,8,0" Visibility="{Binding CanForget, Converter={StaticResource BoolToVis}}"/>
+                <Button Style="{StaticResource Ghost}" Content="Back" Command="{Binding BackCommand}" Margin="0,0,8,0" Visibility="{Binding CanGoBack, Converter={StaticResource BoolToVis}}"/>
+                <Button Style="{StaticResource Ghost}" Content="{Binding CloseText}" Command="{Binding CloseCommand}"/>
+                <Button Style="{StaticResource Primary}" Content="I've done it" Command="{Binding DoneCommand}" Margin="8,0,0,0" Visibility="{Binding IsChangeIt, Converter={StaticResource BoolToVis}}"/>
+                <Button Style="{StaticResource Primary}" Content="Use this file" Command="{Binding ConfirmCommand}" Margin="8,0,0,0" Visibility="{Binding IsConfirm, Converter={StaticResource BoolToVis}}"/>
+            </WrapPanel>
+            <TextBlock DockPanel.Dock="Top" Text="{Binding Title}" Style="{StaticResource PageTitle}" FontSize="18" Margin="22,20,22,0"/>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" MaxHeight="420">
+                <StackPanel Margin="22,10,22,0">
+                    <StackPanel Visibility="{Binding IsChoose, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="Pick how to find the file where this game keeps its graphics settings. GameBench only reads it." Style="{StaticResource Muted}" Margin="0,0,0,14"/>
+                        <Button Style="{StaticResource PanelButton}" Command="{Binding StartCommand}" HorizontalContentAlignment="Stretch" AutomationProperties.Name="Find it for me" Margin="0,0,0,8" Padding="14,10" Height="Auto">
+                            <StackPanel>
+                                <TextBlock Text="Find it for me" Style="{StaticResource Strong}"/>
+                                <TextBlock Text="You change one graphics setting in the game, and GameBench looks for the file that changed." Style="{StaticResource Muted}" FontSize="12.5"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource PanelButton}" Command="{Binding PickCommand}" HorizontalContentAlignment="Stretch" AutomationProperties.Name="Pick the file myself" Padding="14,10" Height="Auto">
+                            <StackPanel>
+                                <TextBlock Text="Pick the file myself" Style="{StaticResource Strong}"/>
+                                <TextBlock Text="Choose it in a file window. GameBench checks it and shows what it would keep." Style="{StaticResource Muted}" FontSize="12.5"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+
+                    <StackPanel Visibility="{Binding IsChangeIt, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="Now do this:" Style="{StaticResource Strong}" Margin="0,0,0,6"/>
+                        <TextBlock Text="1. Open the game and change one graphics setting, for example shadows." Style="{StaticResource Body}"/>
+                        <TextBlock Text="2. Close the game completely. Many games only save when they close." Style="{StaticResource Body}"/>
+                        <TextBlock Text="3. Come back here and press I've done it." Style="{StaticResource Body}"/>
+                    </StackPanel>
+
+                    <StackPanel Visibility="{Binding IsWorking, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="{Binding Message}" Style="{StaticResource Body}" Margin="0,0,0,10" AutomationProperties.LiveSetting="Polite"/>
+                        <ProgressBar IsIndeterminate="{Binding IsWorking, Mode=OneWay}" Height="4" BorderThickness="0" Foreground="{DynamicResource Accent}" Background="{DynamicResource Surface2}" AutomationProperties.Name="Looking"/>
+                    </StackPanel>
+
+                    <StackPanel Visibility="{Binding IsResults, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="These files changed. Choose the one with your graphics settings. The best guess is first." Style="{StaticResource Muted}" Margin="0,0,0,10"/>
+                        <ItemsControl ItemsSource="{Binding Candidates}" IsTabStop="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource Hairline}" Padding="0,10">
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" VerticalAlignment="Top" Margin="12,0,0,0" Content="Use this one" AutomationProperties.Name="{Binding AccessibleName}"
+                                                    Command="{Binding DataContext.Find.UseCommand, RelativeSource={RelativeSource AncestorType=local:FindView}}" CommandParameter="{Binding}"/>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding File}" Style="{StaticResource Strong}"/>
+                                                <TextBlock Text="{Binding Detail}" Style="{StaticResource Muted}" FontSize="12.5"/>
+                                                <TextBlock Text="{Binding Path}" Style="{StaticResource Subtle}" FontSize="11.5" FontFamily="{StaticResource MonoFont}"/>
+                                                <TextBlock Text="{Binding PreviewText}" Style="{StaticResource Subtle}" FontSize="12" Margin="0,4,0,0"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
+                    <StackPanel Visibility="{Binding IsConfirm, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="{Binding Message}" Style="{StaticResource Body}"/>
+                        <TextBlock Text="{Binding ConfirmPath}" Style="{StaticResource Subtle}" FontSize="11.5" FontFamily="{StaticResource MonoFont}" Margin="0,4,0,10"/>
+                        <TextBlock Text="What GameBench would keep" Style="{StaticResource Strong}" Margin="0,0,0,4"/>
+                        <ItemsControl ItemsSource="{Binding ConfirmPreview}" IsTabStop="False">
+                            <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" Style="{StaticResource Muted}" FontSize="12.5"/></DataTemplate></ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
+                    <TextBlock Text="{Binding Message}" Style="{StaticResource Body}" AutomationProperties.LiveSetting="Assertive" Visibility="{Binding IsMessage, Converter={StaticResource BoolToVis}}"/>
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </Border>
+</UserControl>

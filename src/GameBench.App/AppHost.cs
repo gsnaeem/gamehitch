@@ -61,6 +61,7 @@ internal sealed class AppHost
         if (!_background) _window.Show();
         TrackVisibility();
 
+        _ = KeepListFreshAsync();                                             // only now that the window or tray is there
         var scan = _services.RescanAsync();
         _ = LoadAsync(scan);
         _ = _services.HardwareAsync.ContinueWith(_ => Ui.Post(_shell.HardwareArrived), TaskScheduler.Default);
@@ -68,6 +69,19 @@ internal sealed class AppHost
         // the Windows prompt, if any, happens now with the window on screen: never in the middle of a game, never from the tray
         if (PermissionRules.ShouldPrepareOnLaunch(_services.Outside.Direct(), _background, !firstRun, _services.Settings.ArmOnStartup, Native.FullScreenAppRunning()))
             await _shell.Home.PrepareAsync();
+    }
+
+    /// <summary>The list of settings locations, looked at now and then while nothing is being recorded.</summary>
+    private async Task KeepListFreshAsync()
+    {
+        var wait = TimeSpan.FromSeconds(20);
+        while (!_quitting)
+        {
+            await Task.Delay(wait);
+            wait = TimeSpan.FromHours(1);
+            // not before the first-run screen, which says what is downloaded, has been passed
+            if (!_quitting && _services.Settings.FirstRunDone && !_services.Measuring) await _services.RefreshCatalogueAsync();
+        }
     }
 
     private async Task LoadAsync(Task scan)

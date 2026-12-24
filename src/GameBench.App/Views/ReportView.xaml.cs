@@ -48,8 +48,9 @@ public partial class ReportView : UserControl
         if (Shell is not { Report.Data: { } data } shell) return;
         try
         {
-            var hardware = await shell.Services.HardwareAsync;
-            Clipboard.SetText(Sharing.ForAi(data, hardware));
+            var services = shell.Services;
+            var id = data.Meta.Id;
+            Clipboard.SetText(await Task.Run(() => Sharing.ForAi(services.Store, id, services.Log)));
             shell.ShowToast("Copied. Paste it into your chat assistant.");
         }
         catch (Exception ex)
