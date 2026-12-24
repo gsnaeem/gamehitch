@@ -24,9 +24,14 @@ public class UiViewModelTests : IDisposable
     private sealed class Pill : INotice
     {
         public readonly List<(NoticeKind Kind, RecorderState? State)> Shown = new();
+        public readonly List<(NoticeKind Kind, string Detail, RecorderState? State)> Persistent = new();
+        public readonly List<(NoticeKind Kind, string Detail)> Updated = new();
+        public int Closes;
         public Func<RecorderState>? State;
         public Task ShowAsync(NoticeKind kind, string detail, NoticeCorner corner) { Shown.Add((kind, State?.Invoke())); return Task.CompletedTask; }
-        public void Close() { }
+        public void ShowPersistent(NoticeKind kind, string detail, NoticeCorner corner) => Persistent.Add((kind, detail, State?.Invoke()));
+        public void Update(NoticeKind kind, string detail) => Updated.Add((kind, detail));
+        public void Close() => Closes++;
     }
 
     private readonly Keys _keys = new();
@@ -202,5 +207,133 @@ public class UiViewModelTests : IDisposable
         var group = Assert.Single(shell.Library.Groups, g => g.Name == game);
         Assert.Equal(group.Rows.Select(r => r.Facts!.Avg).Reverse(), group.Trend);
         Assert.DoesNotContain(500, group.Trend);
+    }
+
+    [Fact]
+    public void SettingsNoticeModePersistsAndLegacyJsonDefaultsToBriefly()
+    {
+        var legacy = System.Text.Json.JsonSerializer.Deserialize<GameBench.Platform.Engine.AppSettings>("{\"NoticeEnabled\":true}");
+        Assert.NotNull(legacy);
+        Assert.True(legacy.NoticeEnabled);
+        Assert.False(legacy.KeepNoticeWhileRecording);
+
+        var services = Services();
+        services.Settings.NoticeEnabled = true;
+        services.Settings.KeepNoticeWhileRecording = false;
+        var settings = new ShellViewModel(services, new NoNotice(), new FactsCache(_cache)).Settings;
+        try
+        {
+            Assert.False(settings.NoticeOff);
+            Assert.True(settings.NoticeBrief);
+            Assert.False(settings.NoticeWhileRecording);
+            Assert.Equal("Says Recording or Saved for a moment", settings.NoticeHint);
+
+            settings.NoticeWhileRecording = true;
+            Assert.True(services.Settings.NoticeEnabled);
+            Assert.True(services.Settings.KeepNoticeWhileRecording);
+            Assert.True(settings.NoticeWhileRecording);
+            Assert.Equal("Stays on screen (click-through) until you stop. May slightly affect frame pacing on some games.", settings.NoticeHint);
+
+            settings.NoticeOff = true;
+            Assert.False(services.Settings.NoticeEnabled);
+            Assert.True(settings.NoticeOff);
+            Assert.False(settings.NoticeWhileRecording);
+            Assert.Equal("Says Recording or Saved for a moment", settings.NoticeHint);
+
+            settings.NoticeBrief = true;
+            Assert.True(services.Settings.NoticeEnabled);
+            Assert.False(services.Settings.KeepNoticeWhileRecording);
+            Assert.True(settings.NoticeBrief);
+        }
+        finally
+        {
+            services.Settings.NoticeEnabled = true;
+            services.Settings.KeepNoticeWhileRecording = false;
+            services.Settings.Save();
+        }
+    }
+
+    [Fact]
+    public async Task PersistentNoticeShowsWithoutBlockingUpdatesAndClosesOnStop()
+    {
+        string? csvPath = null;
+        var services = Services(capture: _ => Task.FromResult<ICaptureHost>(new ScriptHost { Standby = true, Write = csv => { csvPath = csv; File.WriteAllText(csv, Synth.Header + "\n"); } }));
+        services.Recorder.Saved += m => _ids.Add(m.Id);
+        services.Recorder.NoFramesAfter = TimeSpan.FromMilliseconds(30);
+        services.Recorder.PollEvery = TimeSpan.FromMilliseconds(10);
+        services.Settings.NoticeEnabled = true;
+        services.Settings.KeepNoticeWhileRecording = true;
+        var pill = new Pill { State = () => services.Recorder.State };
+        var home = new ShellViewModel(services, pill, new FactsCache(_cache)).Home;
+        await home.PrepareAsync();
+
+        await home.ToggleAsync();
+        Assert.Empty(pill.Shown);
+        var shown = Assert.Single(pill.Persistent);
+        Assert.Equal(NoticeKind.Recording, shown.Kind);
+        Assert.EndsWith("to stop", shown.Detail);
+        Assert.Equal(RecorderState.Ready, shown.State);
+        Assert.Equal(RecorderState.Recording, services.Recorder.State);
+
+        await Wait.Until(() => home.HasFrameWarning);
+        Assert.Contains(pill.Updated, u => u.Kind == NoticeKind.NoFrames);
+
+        home.OnLive(new LiveStats("bf6.exe", 120, 120, 120, 1), 2);
+        Assert.Equal(NoticeKind.Recording, pill.Updated[^1].Kind);
+        Assert.EndsWith("to stop", pill.Updated[^1].Detail);
+
+        Synth.WriteCsv(csvPath!, new[] { new Synth.Segment(2, 6.0, 4.0) }, app: "bf6.exe", pid: 4242);
+        await home.ToggleAsync();
+        Assert.True(pill.Closes >= 1);
+        await Wait.Until(() => pill.Shown.Any(p => p.Kind == NoticeKind.Saved));
+    }
+
+    [Fact]
+    public async Task PersistentNoticeClosesOnUnexpectedFailureOrNotArmed()
+    {
+        var host = new ScriptHost { Standby = true };
+        var services = Services(capture: _ => Task.FromResult<ICaptureHost>(host));
+        services.Recorder.Saved += m => _ids.Add(m.Id);
+        services.Settings.NoticeEnabled = true;
+        services.Settings.KeepNoticeWhileRecording = true;
+        var pill = new Pill { State = () => services.Recorder.State };
+        var home = new ShellViewModel(services, pill, new FactsCache(_cache)).Home;
+        await home.PrepareAsync();
+        await home.ToggleAsync();
+        Assert.Single(pill.Persistent);
+
+        // Unexpected transition to NotArmed without Saved/Failed closes the persistent pill
+        home.OnState(RecorderState.NotArmed);
+        Assert.True(pill.Closes >= 1);
+        await home.ToggleAsync();
+
+        // With NoticeEnabled still true and StartAsync throwing, Failed pill replaces persistent pill
+        var failing = Services(capture: _ => Task.FromResult<ICaptureHost>(new ScriptHost { Standby = true, Write = _ => throw new InvalidOperationException("boom") }));
+        failing.Settings.NoticeEnabled = true;
+        failing.Settings.KeepNoticeWhileRecording = true;
+        var pill2 = new Pill { State = () => failing.Recorder.State };
+        var home2 = new ShellViewModel(failing, pill2, new FactsCache(_cache)).Home;
+        await home2.PrepareAsync();
+        await home2.ToggleAsync();
+        Assert.Single(pill2.Persistent);
+        Assert.Contains(pill2.Shown, p => p.Kind == NoticeKind.Failed);
+    }
+
+    [Fact]
+    public async Task BriefNoticeKeepsExistingShowAsyncBehavior()
+    {
+        var services = Services();
+        services.Recorder.Saved += m => _ids.Add(m.Id);
+        services.Settings.NoticeEnabled = true;
+        services.Settings.KeepNoticeWhileRecording = false;
+        var pill = new Pill { State = () => services.Recorder.State };
+        var home = new ShellViewModel(services, pill, new FactsCache(_cache)).Home;
+        await home.PrepareAsync();
+
+        await home.ToggleAsync();
+        Assert.Empty(pill.Persistent);
+        Assert.Equal((NoticeKind.Recording, (RecorderState?)RecorderState.Ready), pill.Shown[0]);
+
+        await home.ToggleAsync();
     }
 }
