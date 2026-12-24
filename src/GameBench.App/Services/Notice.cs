@@ -10,12 +10,18 @@ public interface INotice
 {
     /// <summary>Shows the pill for <see cref="Notice.Dwell"/> and closes it; completes once it is gone.</summary>
     Task ShowAsync(NoticeKind kind, string detail, NoticeCorner corner);
+    /// <summary>Shows the pill until <see cref="Close"/> or another show call replaces it.</summary>
+    void ShowPersistent(NoticeKind kind, string detail, NoticeCorner corner);
+    /// <summary>Updates the currently open pill in place without closing or reopening its window.</summary>
+    void Update(NoticeKind kind, string detail);
     void Close();
 }
 
 public sealed class NoNotice : INotice
 {
     public Task ShowAsync(NoticeKind kind, string detail, NoticeCorner corner) => Task.CompletedTask;
+    public void ShowPersistent(NoticeKind kind, string detail, NoticeCorner corner) { }
+    public void Update(NoticeKind kind, string detail) { }
     public void Close() { }
 }
 
@@ -31,9 +37,31 @@ public sealed class Notice : INotice
     private const uint SWP_NOACTIVATE = 0x10, SWP_SHOWWINDOW = 0x40;
 
     private Window? _window;
+    private NoticePill? _pill;
+    private NoticeCorner _corner;
+    private PixelRect _area;
+    private double _scale;
     private TaskCompletionSource? _gone;
 
     public Task ShowAsync(NoticeKind kind, string detail, NoticeCorner corner)
+    {
+        var (window, gone) = Open(kind, detail, corner);
+        var timer = new DispatcherTimer { Interval = Dwell };
+        timer.Tick += (_, _) => { timer.Stop(); if (ReferenceEquals(_window, window)) Close(); };
+        timer.Start();
+        return gone.Task;
+    }
+
+    public void ShowPersistent(NoticeKind kind, string detail, NoticeCorner corner) => Open(kind, detail, corner);
+
+    public void Update(NoticeKind kind, string detail)
+    {
+        if (_window is null || _pill is null) return;
+        _pill.Set(kind, detail);
+        Position();
+    }
+
+    private (Window Window, TaskCompletionSource Gone) Open(NoticeKind kind, string detail, NoticeCorner corner)
     {
         Close();
         var pill = new NoticePill();
@@ -52,23 +80,26 @@ public sealed class Notice : INotice
             Native.SetWindowLongPtr(handle, GWL_EXSTYLE, (IntPtr)(style | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_NOACTIVATE));
         };
         var gone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _window = window; _gone = gone;
+        _window = window; _gone = gone; _pill = pill; _corner = corner; _area = area; _scale = scale;
         window.Show();
-        // measured at the monitor's scale, then placed in physical pixels; the second call settles after a DPI change
-        pill.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        var at = Placement.Position(area, pill.DesiredSize.Width, pill.DesiredSize.Height, scale, corner);
-        var hwnd = new WindowInteropHelper(window).Handle;
-        for (int i = 0; i < 2; i++) Native.SetWindowPos(hwnd, -1, at.Left, at.Top, at.Width, at.Height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        Position();
+        return (window, gone);
+    }
 
-        var timer = new DispatcherTimer { Interval = Dwell };
-        timer.Tick += (_, _) => { timer.Stop(); if (ReferenceEquals(_window, window)) Close(); };
-        timer.Start();
-        return gone.Task;
+    private void Position()
+    {
+        if (_window is null || _pill is null) return;
+        // measured at the monitor's scale, then placed in physical pixels; the second call settles after a DPI change
+        _pill.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var at = Placement.Position(_area, _pill.DesiredSize.Width, _pill.DesiredSize.Height, _scale, _corner);
+        var hwnd = new WindowInteropHelper(_window).Handle;
+        for (int i = 0; i < 2; i++) Native.SetWindowPos(hwnd, -1, at.Left, at.Top, at.Width, at.Height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
     }
 
     public void Close()
     {
         var window = _window; _window = null;
+        _pill = null;
         window?.Close();
         _gone?.TrySetResult(); _gone = null;
     }

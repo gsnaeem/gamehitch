@@ -299,7 +299,30 @@ public sealed class SettingsViewModel : Observable
         foreach (var n in names) Raise(n);
     }
 
-    public bool NoticeEnabled { get => _s.Settings.NoticeEnabled; set => Save(() => _s.Settings.NoticeEnabled = value, nameof(NoticeEnabled)); }
+    private void SetNoticeMode(bool enabled, bool persistent, bool on)
+    {
+        if (!on || _s.Settings.NoticeEnabled == enabled && _s.Settings.KeepNoticeWhileRecording == persistent) return;
+        Save(() => { _s.Settings.NoticeEnabled = enabled; _s.Settings.KeepNoticeWhileRecording = persistent; },
+             nameof(NoticeEnabled), nameof(KeepNoticeWhileRecording), nameof(NoticeOff), nameof(NoticeBrief), nameof(NoticeWhileRecording), nameof(NoticeHint));
+    }
+    public bool NoticeEnabled
+    {
+        get => _s.Settings.NoticeEnabled;
+        set => Save(() => _s.Settings.NoticeEnabled = value,
+                    nameof(NoticeEnabled), nameof(NoticeOff), nameof(NoticeBrief), nameof(NoticeWhileRecording), nameof(NoticeHint));
+    }
+    public bool KeepNoticeWhileRecording
+    {
+        get => _s.Settings.KeepNoticeWhileRecording;
+        set => Save(() => _s.Settings.KeepNoticeWhileRecording = value,
+                    nameof(KeepNoticeWhileRecording), nameof(NoticeOff), nameof(NoticeBrief), nameof(NoticeWhileRecording), nameof(NoticeHint));
+    }
+    public bool NoticeOff { get => !_s.Settings.NoticeEnabled; set => SetNoticeMode(false, _s.Settings.KeepNoticeWhileRecording, value); }
+    public bool NoticeBrief { get => _s.Settings.NoticeEnabled && !_s.Settings.KeepNoticeWhileRecording; set => SetNoticeMode(true, false, value); }
+    public bool NoticeWhileRecording { get => _s.Settings.NoticeEnabled && _s.Settings.KeepNoticeWhileRecording; set => SetNoticeMode(true, true, value); }
+    public string NoticeHint => NoticeWhileRecording
+        ? "Stays on screen (click-through) until you stop. May slightly affect frame pacing on some games."
+        : "Says Recording or Saved for a moment";
     private NoticeCorner Corner => Placement.Corner(_s.Settings.NoticeCorner);
     /// <summary>The notice corner as the drop-down's position, in the order of <see cref="NoticeCorner"/>.</summary>
     public int CornerIndex
@@ -446,7 +469,8 @@ public sealed class SettingsViewModel : Observable
             sb.AppendLine($"{h.Gpu.Name} (driver {h.Gpu.Driver}), {h.Cpu}, {h.RamGb:0.#} GB memory, {h.Display.Width}x{h.Display.Height} at {h.Display.CurrentHz} Hz");
         sb.AppendLine($"Permission: {_home.Permission}. Recorder: {_s.Recorder.State}. Reads frames directly: {_s.Outside.Direct()}.");
         sb.AppendLine($"Hotkey: {_home.HotkeyText}{(_home.HasHotkeyError ? " (taken or not usable)" : "")}");
-        sb.AppendLine($"Notice {(NoticeEnabled ? "on" : "off")}, sounds {(SoundsEnabled ? $"{Volume}%" : "off")}, longest recording {MaxMinutes} min.");
+        var noticeState = !NoticeEnabled ? "off" : KeepNoticeWhileRecording ? "while recording" : "briefly";
+        sb.AppendLine($"Notice {noticeState}, sounds {(SoundsEnabled ? $"{Volume}%" : "off")}, longest recording {MaxMinutes} min.");
         sb.AppendLine().AppendLine("== Test recording").AppendLine(test);
         if (extra.Length > 0) sb.AppendLine().AppendLine("== Extra checks").AppendLine(extra.Trim());
         sb.AppendLine().AppendLine("== Recent log").AppendLine(log);

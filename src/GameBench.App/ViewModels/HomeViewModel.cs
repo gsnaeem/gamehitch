@@ -21,7 +21,7 @@ public sealed class HomeViewModel : Observable
     private readonly INotice _notice;
     private readonly LibraryViewModel _library;
     private const int LiveSeconds = 30;
-    private bool _starting, _declined, _helperStopped, _antiCheat, _pendingSignOut;
+    private bool _starting, _declined, _helperStopped, _antiCheat, _pendingSignOut, _persistentNotice;
     private readonly bool _direct;
     private RecorderState _previous;
 
@@ -251,8 +251,17 @@ public sealed class HomeViewModel : Observable
         await ShowNotice(NoticeKind.Failed, "Open GameBench");
     }
 
-    private Task ShowNotice(NoticeKind kind, string detail) =>
-        _s.Settings.NoticeEnabled ? _notice.ShowAsync(kind, detail, Placement.Corner(_s.Settings.NoticeCorner)) : Task.CompletedTask;
+    private string StopDetail => $"{Words.Hotkey(_s.Settings.Hotkey).Replace(" ", "")} to stop";
+
+    private Task ShowNotice(NoticeKind kind, string detail)
+    {
+        bool wasPersistent = _persistentNotice;
+        _persistentNotice = false;
+        if (_s.Settings.NoticeEnabled)
+            return _notice.ShowAsync(kind, detail, Placement.Corner(_s.Settings.NoticeCorner));
+        if (wasPersistent) _notice.Close();
+        return Task.CompletedTask;
+    }
 
     public async Task ToggleAsync()
     {
@@ -266,8 +275,14 @@ public sealed class HomeViewModel : Observable
                 {
                     LiveFpsHistory.Clear(); Live = null; _noFrames = false;
                     _s.Play(Cue.Started);
-                    // the notice is gone before the first frame is kept, so it can't change what is measured
-                    await ShowNotice(NoticeKind.Recording, $"{Words.Hotkey(_s.Settings.Hotkey).Replace(" ", "")} to stop");
+                    if (_s.Settings.NoticeEnabled && _s.Settings.KeepNoticeWhileRecording)
+                    {
+                        _persistentNotice = true;
+                        _notice.ShowPersistent(NoticeKind.Recording, StopDetail, Placement.Corner(_s.Settings.NoticeCorner));
+                    }
+                    else
+                        // the notice is gone before the first frame is kept, so it can't change what is measured
+                        await ShowNotice(NoticeKind.Recording, StopDetail);
                     await _s.Recorder.StartAsync(_s.Settings);
                     _s.Log($"Recording started ({HotkeyText} to stop).");
                 }
@@ -275,6 +290,7 @@ public sealed class HomeViewModel : Observable
             }
             else if (_s.Recorder.State == RecorderState.Recording)
             {
+                _persistentNotice = false;
                 _notice.Close();
                 _s.Play(Cue.Stopped);
                 _s.Log("Recording stopped, saving.");
@@ -289,15 +305,21 @@ public sealed class HomeViewModel : Observable
         if (State != RecorderState.Recording || Live is not null) return;
         _noFrames = true;
         _s.Play(Cue.Error);
-        _ = ShowNotice(NoticeKind.NoFrames, "GameBench isn't receiving frames");
+        if (_persistentNotice && _s.Settings.NoticeEnabled) _notice.Update(NoticeKind.NoFrames, "GameBench isn't receiving frames");
+        else _ = ShowNotice(NoticeKind.NoFrames, "GameBench isn't receiving frames");
         Refresh();
     }
 
-    private void OnState(RecorderState state)
+    internal void OnState(RecorderState state)
     {
         // back to "not ready" without us asking: the helper died
         if (state == RecorderState.NotArmed && _previous is RecorderState.Ready or RecorderState.Recording or RecorderState.Saving or RecorderState.Testing) _helperStopped = true;
         if (state is RecorderState.Ready) { _helperStopped = false; if (_s.Recorder.AlwaysOn) _antiCheat = false; }
+        if (_persistentNotice && !_starting && state is not (RecorderState.Starting or RecorderState.Recording or RecorderState.Saving))
+        {
+            _persistentNotice = false;
+            _notice.Close();
+        }
         _previous = state;
         Refresh();
         CommandManager.InvalidateRequerySuggested();
@@ -341,6 +363,11 @@ public sealed class HomeViewModel : Observable
     internal void OnLive(LiveStats live, double elapsed)
     {
         Live = live; _elapsed = elapsed;
+        if (_noFrames)
+        {
+            _noFrames = false;
+            if (_persistentNotice && _s.Settings.NoticeEnabled) _notice.Update(NoticeKind.Recording, StopDetail);
+        }
         LiveFpsHistory.Add(live.Fps);
         if (LiveFpsHistory.Count > LiveSeconds) LiveFpsHistory.RemoveAt(0);
         if (!Visible) return;

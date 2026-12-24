@@ -69,8 +69,14 @@
 
                 <Border Style="{StaticResource Row}">
                     <DockPanel>
-                        <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding NoticeEnabled}" AutomationProperties.Name="On-screen notice"/>
-                        <ComboBox DockPanel.Dock="Right" Width="140" Margin="0,0,14,0" VerticalAlignment="Center" IsEnabled="{Binding NoticeEnabled}"
+                        <Border DockPanel.Dock="Right" Style="{StaticResource SegWell}" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Style="{StaticResource Seg}" GroupName="notice" Content="Off" IsChecked="{Binding NoticeOff}"/>
+                                <RadioButton Style="{StaticResource Seg}" GroupName="notice" Content="Briefly" IsChecked="{Binding NoticeBrief}"/>
+                                <RadioButton Style="{StaticResource Seg}" GroupName="notice" Content="While recording" IsChecked="{Binding NoticeWhileRecording}"/>
+                            </StackPanel>
+                        </Border>
+                        <ComboBox DockPanel.Dock="Right" Width="132" Margin="0,0,12,0" VerticalAlignment="Center" IsEnabled="{Binding NoticeEnabled}"
                                   SelectedIndex="{Binding CornerIndex}" AutomationProperties.Name="Notice corner">
                             <ComboBox.Style>
                                 <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
@@ -84,7 +90,7 @@
                         </ComboBox>
                         <StackPanel Style="{StaticResource Words}">
                             <TextBlock Text="On-screen notice" Style="{StaticResource Strong}"/>
-                            <TextBlock Text="Says Recording or Saved for a moment" Style="{StaticResource Hint}"/>
+                            <TextBlock Text="{Binding NoticeHint}" Style="{StaticResource Hint}" TextWrapping="Wrap"/>
                         </StackPanel>
                     </DockPanel>
                 </Border>

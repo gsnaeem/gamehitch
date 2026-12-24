@@ -46,6 +46,8 @@ public sealed class AppSettings
     public string Theme { get; set; } = "system";
     /// <summary>The small "Recording" / "Saved" notice shown over the game.</summary>
     public bool NoticeEnabled { get; set; } = true;
+    /// <summary>Keep the click-through "Recording" notice on screen until recording stops.</summary>
+    public bool KeepNoticeWhileRecording { get; set; }
     /// <summary>"TopLeft", "TopRight", "BottomLeft" or "BottomRight".</summary>
     public string NoticeCorner { get; set; } = "TopRight";
     public bool SoundsEnabled { get; set; } = true;
