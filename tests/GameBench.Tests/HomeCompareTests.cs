@@ -9,6 +9,7 @@ using GameBench.Platform.Telemetry;
 
 namespace GameBench.Tests;
 
+[Collection("Shared settings file")]   // one at a time: they load and save the same file
 public class HomeCompareTests : IDisposable
 {
     private sealed class FakeKeys : IHotkey

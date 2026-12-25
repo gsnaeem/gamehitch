@@ -8,6 +8,7 @@ using GameBench.Platform.Telemetry;
 namespace GameBench.Tests;
 
 /// <summary>"Check what's wrong", the settings rows and the short menus. The capture is always a stand-in.</summary>
+[Collection("Shared settings file")]   // one at a time: they load and save the same file
 public class CheckUpTests : IDisposable
 {
     private sealed class Keys : IHotkey
