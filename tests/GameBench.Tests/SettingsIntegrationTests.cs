@@ -260,6 +260,7 @@ public class SettingsSummaryTests : TempDirTest
 }
 
 /// <summary>Compare, "Find my settings" and the switch, through the view models. Folders are temporary and nothing uses the network.</summary>
+[Collection("Shared settings file")]   // one at a time: they load and save the same file
 public class SettingsViewModelTests : TempDirTest
 {
     private sealed class Keys : IHotkey

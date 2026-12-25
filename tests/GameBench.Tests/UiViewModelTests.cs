@@ -8,6 +8,7 @@ using GameBench.Platform.Telemetry;
 namespace GameBench.Tests;
 
 /// <summary>The view models against a fake capture, fake hotkey, sounds and notice. App data is the throwaway folder of TestInit.</summary>
+[Collection("Shared settings file")]   // one at a time: they load and save the same file
 public class UiViewModelTests : IDisposable
 {
     private sealed class Keys : IHotkey
