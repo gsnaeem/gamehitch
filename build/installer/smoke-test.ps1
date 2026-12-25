@@ -64,11 +64,17 @@ function Test-OrdinaryUsersCannotWrite([string]$path) {
 function Invoke-Installer([string[]]$extra) {
     $setupLog = Join-Path $work ('setup-' + [guid]::NewGuid().ToString('N').Substring(0, 6) + '.log')
     $argList = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$setupLog`"") + $extra
-    $p = Start-Process -FilePath $SetupExe -ArgumentList $argList -Wait -PassThru
-    if ($p.ExitCode -ne 0) {                                             # the log is deleted at the end, so show it now
+    $p = Start-Process -FilePath $SetupExe -ArgumentList $argList -PassThru
+    $null = $p.Handle                                                    # keeps the exit code readable
+    $code = 'timeout'
+    if ($p.WaitForExit(120000)) { $code = $p.ExitCode } else { & taskkill.exe /PID $p.Id /T /F | Out-Host }
+    if (Test-Path -LiteralPath $setupLog) {
+        Select-String -LiteralPath $setupLog -Pattern 'MCP server', 'RestartManager', 'in use' | ForEach-Object { Write-Host "      $($_.Line)" }
+    }
+    if ($code -ne 0) {                                                   # the log is deleted at the end, so show it now
         if (Test-Path -LiteralPath $setupLog) { Get-Content -LiteralPath $setupLog -Tail 60 | Out-Host } else { Write-Host '(Setup wrote no log)' }
     }
-    return $p.ExitCode
+    return $code
 }
 
 try {
@@ -114,13 +120,16 @@ try {
     $mcpError = ''
     try { & $mcpCheck -Exe (Join-Path $InstallDir 'GameBench.exe') } catch { $mcpError = $_.Exception.Message }
     Check '--mcp starts, lists its tools and exits cleanly' (-not $mcpError) $mcpError
-    if (-not $mcpError) { $agent = & $mcpCheck -Exe (Join-Path $InstallDir 'GameBench.exe') -KeepRunning }
 
     # ---- 4. upgrade over itself -------------------------------------------------------------------------------------
     Write-Host '== upgrade over itself'
-    $rc = Invoke-Installer @()
-    Check 'upgrade exits 0' ($rc -eq 0) "code $rc"
-    Check 'upgrade closes a running MCP server' ($agent -and $agent.WaitForExit(10000))
+    # Three times: closing the server through Windows once took the build runner down with it, but not every time.
+    foreach ($round in 1..3) {
+        $agent = & $mcpCheck -Exe (Join-Path $InstallDir 'GameBench.exe') -KeepRunning
+        $rc = Invoke-Installer @()
+        Check "upgrade $round exits 0" ($rc -eq 0) "code $rc"
+        Check "upgrade $round closes a running MCP server" ($agent -and $agent.WaitForExit(10000))
+    }
     Check 'upgrade keeps the exe' (Test-Path (Join-Path $InstallDir 'GameBench.exe'))
     Check 'upgrade keeps user data' ((Test-Path $sentinel) -and ((Get-Content $sentinel -Raw).Trim() -eq 'keep me'))
     Check 'upgrade keeps the group membership' (Test-InPerfLogUsers)
@@ -131,6 +140,7 @@ try {
     $unins = Get-ChildItem -LiteralPath $InstallDir -Filter 'unins*.exe' | Select-Object -First 1
     Check 'uninstaller present' ($null -ne $unins)
     if ($unins) {
+        $agent = & $mcpCheck -Exe (Join-Path $InstallDir 'GameBench.exe') -KeepRunning
         $u = Start-Process -FilePath $unins.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
         Check 'silent uninstall exits 0' ($u.ExitCode -eq 0) "code $($u.ExitCode)"
     }
