@@ -13,6 +13,7 @@ using GameBench.Platform.Telemetry;
 namespace GameBench.Tests;
 
 /// <summary>The report's header and four tabs: default longest stutter, lazy strip, prev/next, zoom against trim, settings dedupe.</summary>
+[Collection("Shared settings file")]   // one at a time: they load and save the same file
 public class ReportTabsTests : IDisposable
 {
     private sealed class NoStartup : IStartup { public bool Enabled => false; public void Set(bool on) { } }

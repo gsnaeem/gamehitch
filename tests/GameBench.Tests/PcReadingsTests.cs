@@ -8,6 +8,7 @@ using GameBench.Platform.Sys;
 namespace GameBench.Tests;
 
 /// <summary>The hardware readings on the report and the comparison.</summary>
+[Collection("Shared settings file")]   // one at a time: they load and save the same file
 public class PcReadingsTests : IDisposable
 {
     private sealed class NoStartup : IStartup { public bool Enabled => false; public void Set(bool on) { } }

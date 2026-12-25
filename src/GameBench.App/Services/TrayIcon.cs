@@ -74,7 +74,7 @@ public sealed class TrayIcon : IDisposable
     public enum Click { None, Open, Menu }
 
     /// <summary>What an icon message asks for. With version 4 icons one right click sends WM_RBUTTONUP and then WM_CONTEXTMENU:
-    /// only the second may open the menu, or the menu opens twice and closes itself at once.</summary>
+    /// only the second may open the menu, or it opens twice.</summary>
     public static Click ClickFor(int message) => message switch
     {
         WM_LBUTTONUP or NIN_KEYSELECT => Click.Open,
@@ -91,15 +91,21 @@ public sealed class TrayIcon : IDisposable
         {
             case Click.Open: _open(); break;
             case Click.Menu:
-                var menu = _menu();
-                menu.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
-                Native.SetForegroundWindow(_window.Handle);        // or the menu would not close on a click elsewhere
-                menu.IsOpen = true;
-                if (PresentationSource.FromVisual(menu) is HwndSource popup) Native.SetForegroundWindow(popup.Handle);
-                menu.Focus();
+                OpenMenu(_menu(), _window.Handle);
                 break;
         }
         return IntPtr.Zero;
+    }
+
+    /// <summary>Opens the menu at the mouse. The hidden owner window comes to the front first, or the menu would not close on a
+    /// click elsewhere. The menu's own window must not be brought to the front after that: WPF then drops the mouse capture
+    /// and the menu closes at once.</summary>
+    public static void OpenMenu(ContextMenu menu, IntPtr owner)
+    {
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
+        Native.SetForegroundWindow(owner);
+        menu.IsOpen = true;
+        menu.Focus();                                              // for Esc and the arrow keys
     }
 
     private static IntPtr CreateIcon(bool recording)
