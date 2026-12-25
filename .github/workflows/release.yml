@@ -90,6 +90,7 @@ jobs:
         run: pwsh -NoProfile -File build/package.ps1 -SkipTests
 
       - name: Smoke-test the installer (silent install, upgrade, uninstall)
+        timeout-minutes: 8
         shell: pwsh
         env:
           VERSION: ${{ steps.version.outputs.version }}

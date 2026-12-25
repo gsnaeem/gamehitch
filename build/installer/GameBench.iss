@@ -61,11 +61,12 @@ DisableWelcomePage=no
 ShowLanguageDialog=no
 
 ; Running copies: Setup asks the user to close GameBench. Restart Manager sends a normal close request, so the app
-; shuts down through its own window-close path. Setup never force-kills it (CloseApplications=force is not used), and
+; shuts down through its own window-close path. Setup never force-kills the app (CloseApplications=force is not used), and
 ; it does not restart it afterwards, so nothing runs as an administrator because of Setup. Known gap: the elevated
 ; capture helper has no window, so it is not sent a close request; it exits by itself when the main app exits.
-; "GameBench.exe --mcp" (the server an AI app starts) holds no mutex and has no visible window. Restart Manager closes it
-; through the same close request; the AI app starts it again when it next needs it.
+; "GameBench.exe --mcp" (the server an AI app starts) holds no mutex and has no window to ask, so Setup and the
+; uninstaller end it themselves (StopMcpServers) before Restart Manager looks for running copies. It only reads
+; recordings, so nothing is lost; the AI app starts it again when it next needs it.
 ; The mutex check below comes first: while GameBench runs, Setup and the uninstaller ask the user to quit it, and a
 ; silent run with message boxes suppressed stops instead of closing it.
 CloseApplications=yes
@@ -185,6 +186,33 @@ begin
   end;
 end;
 
+// Ends the installed copy's "--mcp" servers, and only those: same exe path, started with --mcp. The app itself and its
+// capture helper are never touched. A failure is only logged: Restart Manager still handles files in use.
+procedure StopMcpServers();
+var
+  Rc: Integer;
+  Exe: string;
+begin
+  Exe := AppExe();
+  if not FileExists(Exe) then Exit;
+  StringChangeEx(Exe, '''', '''''', True);
+  if Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+          '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "Get-CimInstance Win32_Process -Filter \"Name=''GameBench.exe''\" | ' +
+          'Where-Object { $_.ExecutablePath -eq ''' + Exe + ''' -and $_.CommandLine -match ''\s--mcp\s*$'' } | ' +
+          'ForEach-Object { Stop-Process -Id $_.ProcessId -Force; Wait-Process -Id $_.ProcessId -Timeout 10 -ErrorAction SilentlyContinue }"',
+          '', SW_HIDE, ewWaitUntilTerminated, Rc) then
+    Log('Stopping MCP servers: exit code ' + IntToStr(Rc))
+  else
+    Log('Could not run the step that stops MCP servers.');
+end;
+
+// Called before Setup looks for files in use, and after the check that GameBench itself is closed.
+function PrepareToInstall(var NeedsRestart: Boolean): string;
+begin
+  Result := '';
+  StopMcpServers();
+end;
+
 // Runs Permissions.ps1 (elevated, already in {app}\installer). Returns its exit code, or -1 if it could not start.
 function RunPermissionsHelper(const Action, Sid: string): Integer;
 var
@@ -259,6 +287,7 @@ var
 begin
   if CurUninstallStep = usUninstall then
   begin
+    StopMcpServers();
     RegQueryStringValue(HKEY_LOCAL_MACHINE, StateKey, 'OwnerSid', Sid);
     RegQueryStringValue(HKEY_LOCAL_MACHINE, StateKey, 'AddedPerfLogSid', Added);
     if Sid <> '' then RegDeleteValue(HKEY_USERS, Sid + '\' + RunKey, 'GameBench');
