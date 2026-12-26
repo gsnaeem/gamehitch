@@ -13,7 +13,7 @@ body:
       required: true
   - type: input
     attributes:
-      label: GameBench version, Windows version, graphics card
+      label: GameHitch version, Windows version, graphics card
     validations:
       required: true
   - type: input

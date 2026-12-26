@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://gamebench.example/schemas/game-profile.v1.json",
+  "$id": "https://gamehitch.example/schemas/game-profile.v1.json",
   "title": "GameProfile",
-  "description": "Declarative description of how GameBench finds, configures, benchmarks and (safely) tunes one game or one engine family.",
+  "description": "Declarative description of how GameHitch finds, configures, benchmarks and (safely) tunes one game or one engine family.",
   "type": "object",
   "required": [
     "schemaVersion",
@@ -308,7 +308,7 @@
               "readOnly": {
                 "type": "boolean",
                 "default": false,
-                "description": "GameBench only reads this file (settings snapshot). Lets an anti-cheat title's read-only file live outside user-data."
+                "description": "GameHitch only reads this file (settings snapshot). Lets an anti-cheat title's read-only file live outside user-data."
               },
               "readOnlyAfterWrite": {
                 "type": "boolean",

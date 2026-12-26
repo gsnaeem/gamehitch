@@ -4,7 +4,7 @@
   "displayName": "Rocket League",
   "engine": "unreal3",
   "verified": false,
-  "notes": "UNVERIFIED against the game: level names and whether CustomFPS is the frame limit in force. Starter profile built from the game's own TASystemSettings.ini keys. Weights are priors; GameBench re-calibrates them from your measured GPU/CPU time. Rocket League is CPU-bound on most modern GPUs, so expect the CPU-side advice to matter.",
+  "notes": "UNVERIFIED against the game: level names and whether CustomFPS is the frame limit in force. Starter profile built from the game's own TASystemSettings.ini keys. Weights are priors; GameHitch re-calibrates them from your measured GPU/CPU time. Rocket League is CPU-bound on most modern GPUs, so expect the CPU-side advice to matter.",
   "match": {
     "nameContains": [
       "Rocket League"

@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/GameHitch.App/GameHitch.App.csproj" />
+    <Project Path="src/GameHitch.Core/GameHitch.Core.csproj" />
+    <Project Path="src/GameHitch.Platform/GameHitch.Platform.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/GameHitch.Tests/GameHitch.Tests.csproj" />
+  </Folder>
+</Solution>

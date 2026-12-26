@@ -1,10 +1,10 @@
 # Changelog
 
-All notable changes to GameBench are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+All notable changes to GameHitch are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [0.1.0] - 2026-12-26
 
-First public release.
+First public release. (Development builds were called GameBench; their recordings and settings are moved across on first start.)
 
 ### Added
 

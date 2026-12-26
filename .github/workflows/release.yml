@@ -58,13 +58,13 @@ jobs:
           global-json-file: global.json
 
       - name: Restore
-        run: dotnet restore GameBench.slnx
+        run: dotnet restore GameHitch.slnx
 
       - name: Build (Release)
-        run: dotnet build GameBench.slnx --configuration Release --no-restore
+        run: dotnet build GameHitch.slnx --configuration Release --no-restore
 
       - name: Test
-        run: dotnet test tests/GameBench.Tests/GameBench.Tests.csproj --configuration Release --no-build
+        run: dotnet test tests/GameHitch.Tests/GameHitch.Tests.csproj --configuration Release --no-build
 
       - name: Get Inno Setup 6 (use the runner's copy, otherwise the pinned version)
         shell: pwsh
@@ -82,7 +82,7 @@ jobs:
           $entry = Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Inno Setup 6_is1', 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Inno Setup 6_is1' -ErrorAction SilentlyContinue | Select-Object -First 1
           Write-Host "ISCC $iscc  Inno Setup $($entry.DisplayVersion)"
 
-      # Unsigned unless GAMEBENCH_SIGN_PFX is set in this job's environment (see build/package.ps1). Not set here.
+      # Unsigned unless GAMEHITCH_SIGN_PFX is set in this job's environment (see build/package.ps1). Not set here.
       - name: Package (publish, portable zip, installer, SHA256SUMS.txt)
         shell: pwsh
         run: |
@@ -96,15 +96,15 @@ jobs:
         shell: pwsh
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: pwsh -NoProfile -File build/installer/smoke-test.ps1 -SetupExe "dist/GameBench-Setup-$env:VERSION.exe" -Version $env:VERSION
+        run: pwsh -NoProfile -File build/installer/smoke-test.ps1 -SetupExe "dist/GameHitch-Setup-$env:VERSION.exe" -Version $env:VERSION
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: GameBench-${{ steps.version.outputs.version }}
+          name: GameHitch-${{ steps.version.outputs.version }}
           path: |
-            dist/GameBench-Setup-*.exe
-            dist/GameBench-portable-*.zip
+            dist/GameHitch-Setup-*.exe
+            dist/GameHitch-portable-*.zip
             dist/SHA256SUMS.txt
             dist/changelog-section.md
           if-no-files-found: error
@@ -122,7 +122,7 @@ jobs:
       - name: Download build artifacts
         uses: actions/download-artifact@v8
         with:
-          name: GameBench-${{ needs.build.outputs.version }}
+          name: GameHitch-${{ needs.build.outputs.version }}
           path: release
 
       - name: Publish the release, unless this version already has one
@@ -151,5 +151,5 @@ jobs:
             cat SHA256SUMS.txt
             echo '```'
           } > notes.md
-          gh release create "$TAG" --target "$GITHUB_SHA" --title "GameBench $VERSION" --notes-file notes.md \
-            GameBench-Setup-*.exe GameBench-portable-*.zip SHA256SUMS.txt
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "GameHitch $VERSION" --notes-file notes.md \
+            GameHitch-Setup-*.exe GameHitch-portable-*.zip SHA256SUMS.txt

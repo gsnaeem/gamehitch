@@ -1,7 +1,7 @@
-# Starts "GameBench.exe --mcp" the way an AI app does, lists its tools, asks for the recordings, closes stdin and expects
+# Starts "GameHitch.exe --mcp" the way an AI app does, lists its tools, asks for the recordings, closes stdin and expects
 # a clean exit. It uses a throwaway data folder, so no real recording is read. Used by package.ps1 and the smoke test.
 #
-#   pwsh -File build\mcp-check.ps1 -Exe dist\app\GameBench.exe
+#   pwsh -File build\mcp-check.ps1 -Exe dist\app\GameHitch.exe
 #
 # Exit code 0 when everything worked. -KeepRunning returns the running server instead, for the upgrade test.
 param(
@@ -20,7 +20,7 @@ $psi.CreateNoWindow = $true
 $psi.RedirectStandardInput = $true
 $psi.RedirectStandardOutput = $true
 $psi.RedirectStandardError = $true
-$psi.EnvironmentVariables['GAMEBENCH_DATA'] = $data
+$psi.EnvironmentVariables['GAMEHITCH_DATA'] = $data
 foreach ($v in 'DOTNET_ROOT', 'DOTNET_ROOT(x86)', 'DOTNET_MULTILEVEL_LOOKUP') { $psi.EnvironmentVariables.Remove($v) }
 
 $server = [Diagnostics.Process]::Start($psi)
@@ -38,7 +38,7 @@ $done = $false
 try {
     Send '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"mcp-check","version":"1"}}}'
     $hello = Receive
-    if ($hello.result.serverInfo.name -ne 'gamebench') { throw 'initialize did not answer as gamebench' }
+    if ($hello.result.serverInfo.name -ne 'gamehitch') { throw 'initialize did not answer as gamehitch' }
     Send '{"jsonrpc":"2.0","method":"notifications/initialized"}'
     Send '{"jsonrpc":"2.0","id":2,"method":"tools/list"}'
     $names = (@((Receive).result.tools.name) | Sort-Object) -join ' '
