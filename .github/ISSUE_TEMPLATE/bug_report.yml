@@ -1,0 +1,25 @@
+name: Bug report
+description: Something does not work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Remove your Windows user name and other personal details before posting. Do not attach recordings.
+  - type: textarea
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: GameBench version, Windows version, graphics card
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Game, and its anti-cheat if it has one
+  - type: textarea
+    attributes:
+      label: Report from Settings > Check what's wrong
+      render: text
