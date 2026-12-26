@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Why your PC game stutters: GPU, CPU or frame cap?</title>
+<meta name="description" content="Game stuttering on Windows, step by step: record it, tell whether the graphics card, the processor or a frame limit is holding you back, then change one thing at a time.">
+<link rel="canonical" href="https://gsnaeem.github.io/gamehitch/fix-game-stuttering/">
+<meta name="theme-color" content="#101215">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="GameHitch">
+<meta property="og:title" content="Why your PC game stutters: GPU, CPU or frame cap?">
+<meta property="og:description" content="Find out what is holding your game back before you change settings at random.">
+<meta property="og:url" content="https://gsnaeem.github.io/gamehitch/fix-game-stuttering/">
+<meta property="og:image" content="https://gsnaeem.github.io/gamehitch/images/report-dark-1280x800.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Why your PC game stutters: GPU, CPU or frame cap?","datePublished":"2026-12-26","dateModified":"2026-12-26","mainEntityOfPage":"https://gsnaeem.github.io/gamehitch/fix-game-stuttering/","image":"https://gsnaeem.github.io/gamehitch/images/report-dark-1280x800.png"}</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23101215'/%3E%3Cpath d='M10 20h7v24h-7zM21 20h7v24h-7zM32 12h22v40H32z' fill='%23eab348'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../guide.css">
+</head>
+<body>
+<header class="wrap">
+  <strong><a href="../">GameHitch</a></strong>
+  <nav aria-label="Project"><a href="../">Home</a><a href="https://github.com/gsnaeem/gamehitch">GitHub</a></nav>
+</header>
+
+<main class="wrap">
+  <h1>Why your PC game stutters: graphics card, processor or frame cap?</h1>
+  <p class="lede">Most stutter advice is a list of settings to try at random. It works faster if you first find out what is holding the game back. Record a short run, check what was the limit, then change one thing.</p>
+
+  <div class="key">
+    <p><strong>Short answer:</strong> record the part that stutters and look at how busy the graphics card was. Near 100% busy means the graphics card is the limit. Well below that, with the frame rate still low or uneven, usually means the processor or the game is. A frame rate pinned at one number means a limiter such as V-Sync or a cap.</p>
+  </div>
+
+  <h2>Step 1: record the problem</h2>
+  <p>You cannot fix what you have not measured. Record two to five minutes of the part that stutters. Note the average FPS, the <a href="../1-percent-lows/">1% low</a> and the number of stutters, so you can tell later whether anything improved. <a href="../measure-frame-time/">How to measure frame time</a> covers the details.</p>
+
+  <h2>Step 2: find what was holding the game back</h2>
+  <p>Every frame needs work from both the processor and the graphics card. Whichever one finishes last sets the pace, and the other waits. That is the limit you are fighting.</p>
+  <table>
+    <thead><tr><th>What you see</th><th>Usually means</th></tr></thead>
+    <tbody>
+      <tr><td>Graphics card use near 95 to 100%</td><td>The graphics card is the limit. The game asks for more than it can draw.</td></tr>
+      <tr><td>Graphics card use well below 100%, frame rate low or uneven</td><td>The processor, or the way the game uses it, is the limit. The graphics card is waiting for frames.</td></tr>
+      <tr><td>Frame rate sits flat at 60, 120, 144 or another round number</td><td>A frame limit or V-Sync is holding it there. This is often fine, and not the cause of stutter.</td></tr>
+      <tr><td>Mixed, or no clear pattern</td><td>Treat the result as unclear. Record again with fewer things running.</td></tr>
+    </tbody>
+  </table>
+  <p>GameHitch reports this for you after each recording as graphics card, processor, frame-rate limit or unclear, with a confidence level. It is an estimate based on how busy the graphics card was, and it says how sure it is.</p>
+  <figure>
+    <img src="../images/report-dark-1280x800.png" width="1280" height="800" loading="lazy" alt="GameHitch report: 123 FPS average, 101 1% low, 39 stutters, processor with low confidence, FPS over time and PC usage">
+    <figcaption>A report using made-up sample data. This one points at the processor, with low confidence.</figcaption>
+  </figure>
+
+  <h2>Step 3: change one thing, then record again</h2>
+  <h3>If the graphics card is the limit</h3>
+  <ul>
+    <li>Lower the settings that cost the most graphics power: resolution or render scale, shadows, ray tracing and anti-aliasing.</li>
+    <li>Try an upscaler such as DLSS, FSR or XeSS if the game has one.</li>
+    <li>Check that the card is not throttling from heat. A card that slows down after ten minutes will show worse results late in a long recording.</li>
+  </ul>
+  <h3>If the processor is the limit</h3>
+  <ul>
+    <li>Lower settings that load the processor, such as crowd or object density, view distance and physics detail. Resolution usually does not help here.</li>
+    <li>Close background apps, especially browsers, launchers, overlays and anything syncing or downloading.</li>
+    <li>Check the Windows power mode is not set to save power.</li>
+  </ul>
+  <h3>If a limiter is holding the frame rate</h3>
+  <ul>
+    <li>If you want the highest frame rate, change the cap or V-Sync setting and record again. If the play already felt smooth, leave it.</li>
+  </ul>
+  <h3>If the stutters come in single spikes</h3>
+  <p>Single long frames often come from something other than raw speed: a game compiling shaders the first time it meets an effect, loading assets from a slow drive, or running out of video memory. These tend to be worse the first time you visit an area. Play the same part twice. If it is smoother the second time, that points at shader compilation or loading rather than the speed of your hardware.</p>
+  <p>GameHitch marks each stutter and shows what the PC was waiting on around it. It cannot see inside the game, so it cannot tell you which of these caused one.</p>
+
+  <h2>Step 4: check that it helped</h2>
+  <p>Record the same kind of play again and compare the two runs. If you changed one thing and the 1% low and stutter count improved, keep it. If nothing moved, change it back and try the next. Changing many settings at once makes the result impossible to read.</p>
+  <p>GameHitch's Compare page puts two recordings side by side. For games whose settings files it can read, it lists what changed between the runs, and warns you when many settings changed at once.</p>
+
+  <div class="cta">
+    <h2>Find out what is holding your game back</h2>
+    <p>GameHitch is a free, open-source Windows app. One hotkey records your game, and the report shows the stutters and what held the frame rate back.</p>
+    <p><a class="button" href="https://github.com/gsnaeem/gamehitch/releases/latest">Download for Windows</a></p>
+    <p class="fine" style="color:var(--band2)">64-bit Windows 10 and 11. The installer is not code-signed yet, so SmartScreen may warn you.</p>
+  </div>
+
+  <nav class="related" aria-label="More guides">
+    <h2>More guides</h2>
+    <ul>
+      <li><a href="../1-percent-lows/">What are 1% lows? Average FPS vs 1% low explained</a></li>
+      <li><a href="../measure-frame-time/">How to measure frame time in PC games</a></li>
+      <li><a href="../fps-benchmark-tools-compared/">CapFrameX, MSI Afterburner, PresentMon and GameHitch compared</a></li>
+    </ul>
+  </nav>
+</main>
+
+<footer class="wrap">
+  <p>MIT licence. Frame timing by Intel PresentMon.</p>
+  <a href="../">GameHitch</a>
+  <a href="https://github.com/gsnaeem/gamehitch/releases/latest">Download</a>
+  <a href="https://github.com/gsnaeem/gamehitch/blob/main/docs/GUIDE.md#limits">Limits</a>
+  <a href="https://github.com/gsnaeem/gamehitch/issues/new/choose">Report a problem</a>
+</footer>
+</body>
+</html>
