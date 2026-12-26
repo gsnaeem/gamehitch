@@ -1,0 +1,313 @@
+<UserControl x:Class="GameHitch.App.HomeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:GameHitch.App">
+    <UserControl.Resources>
+        <!-- coloured dot + words above a headline -->
+        <Style x:Key="Status" TargetType="TextBlock" BasedOn="{StaticResource Strong}">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="8,0,0,0"/>
+        </Style>
+        <DataTemplate x:Key="BigStep">
+            <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="0,12">
+                <DockPanel>
+                    <Ellipse Width="6" Height="6" Fill="{DynamicResource Text3}" VerticalAlignment="Top" Margin="2,7,14,0"/>
+                    <TextBlock Text="{Binding}" Style="{StaticResource Muted}" FontSize="14"/>
+                </DockPanel>
+            </Border>
+        </DataTemplate>
+        <Style x:Key="LimitPill" TargetType="Border">
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Padding" Value="10,4"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Background" Value="{DynamicResource OtherSoft}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding LatestLimitTone}" Value="Cpu"><Setter Property="Background" Value="{DynamicResource CpuSoft}"/></DataTrigger>
+                <DataTrigger Binding="{Binding LatestLimitTone}" Value="Gpu"><Setter Property="Background" Value="{DynamicResource GpuSoft}"/></DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="LimitPillText" TargetType="TextBlock" BasedOn="{StaticResource Strong}">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextWrapping" Value="NoWrap"/>
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+        </Style>
+        <Style x:Key="Readout" TargetType="TextBlock" BasedOn="{StaticResource Figure}">
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+        <Grid Margin="28,18,28,24" MaxWidth="1680" DataContext="{Binding Home}">
+            <StackPanel>
+                <!-- the hotkey didn't register -->
+                <Border Background="{DynamicResource WarnSoft}" CornerRadius="8" Padding="14,10" Margin="0,0,0,12" Visibility="{Binding HasHotkeyError, Converter={StaticResource BoolToVis}}">
+                    <DockPanel>
+                        <local:Icon Data="{StaticResource IconWarn}" Foreground="{DynamicResource Warn}" Margin="0,0,10,0"/>
+                        <TextBlock Text="{Binding HotkeyError}" Style="{StaticResource Body}" FontSize="13"/>
+                    </DockPanel>
+                </Border>
+                <!-- a recording went wrong: the whole message -->
+                <Border Background="{DynamicResource BadSoft}" CornerRadius="8" Padding="14,10" Margin="0,0,0,12" Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}">
+                    <DockPanel>
+                        <local:Icon Data="{StaticResource IconError}" Foreground="{DynamicResource Bad}" Margin="0,0,10,0"/>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Ghost}" Height="28" Content="Dismiss" VerticalAlignment="Top" Margin="10,-3,-6,-3" Command="{Binding DismissErrorCommand}"/>
+                        <TextBlock Text="{Binding Error}" Style="{StaticResource Body}" FontSize="13" VerticalAlignment="Center" AutomationProperties.LiveSetting="Assertive"/>
+                    </DockPanel>
+                </Border>
+
+                <!-- ready / empty -->
+                <StackPanel Margin="0,4,0,22" Visibility="{Binding ShowHero, Converter={StaticResource BoolToVis}}">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <Ellipse Width="8" Height="8" Fill="{DynamicResource Good}" VerticalAlignment="Center"/>
+                        <TextBlock Text="Ready to record" Style="{StaticResource Status}" Foreground="{DynamicResource Good}"/>
+                    </StackPanel>
+                    <WrapPanel x:Name="Hero">
+                        <StackPanel MaxWidth="540" Margin="0,0,28,8">
+                            <TextBlock Text="{Binding Instruction}" Style="{StaticResource Display}" FontSize="31" LineHeight="36"/>
+                            <TextBlock Text="{Binding HeroDetail}" Style="{StaticResource Muted}" FontSize="14" Margin="0,6,0,0" LineHeight="20"/>
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center" Margin="0,2,0,8">
+                            <local:KeyCaps Keys="{Binding HotkeyKeys}" HorizontalAlignment="Left"/>
+                            <Button Style="{StaticResource Primary}" Content="Start now" Height="34" Padding="16,0" Margin="0,12,0,0" HorizontalAlignment="Left"
+                                    Command="{Binding ToggleCommand}" Visibility="{Binding HasHotkeyError, Converter={StaticResource BoolToVis}}"/>
+                        </StackPanel>
+                    </WrapPanel>
+                </StackPanel>
+
+                <!-- problem -->
+                <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="0,8,0,24" Margin="0,0,0,6" Visibility="{Binding HasProblem, Converter={StaticResource BoolToVis}}">
+                    <StackPanel MaxWidth="680" HorizontalAlignment="Left">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                            <local:Icon Data="{StaticResource IconWarn}" Foreground="{DynamicResource Warn}"/>
+                            <TextBlock Text="{Binding CurrentProblem.Status}" Style="{StaticResource Status}" Foreground="{DynamicResource Warn}"/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding CurrentProblem.Title}" Style="{StaticResource Display}" FontSize="27" LineHeight="33"/>
+                        <TextBlock Text="{Binding CurrentProblem.Text}" Style="{StaticResource Muted}" FontSize="14.5" LineHeight="21" Margin="0,8,0,0"/>
+                        <ItemsControl ItemsSource="{Binding CurrentProblem.Steps}" ItemTemplate="{StaticResource BigStep}" IsTabStop="False" Margin="0,16,0,0"/>
+                        <WrapPanel Margin="0,18,0,0">
+                            <Button Style="{StaticResource Primary}" Content="{Binding CurrentProblem.Action}" Height="42" Padding="20,0" FontSize="14" Margin="0,0,10,6" Command="{Binding ProblemCommand}"/>
+                            <Button Content="Stop asking every time" Height="42" Padding="18,0" Margin="0,0,10,6" Command="{Binding StopAskingCommand}"
+                                    ToolTip="Adds your account to a Windows group that may read frame times. One prompt now, then sign out and back in."
+                                    Visibility="{Binding CurrentProblem.Secondary, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}"/>
+                            <Button Style="{StaticResource Ghost}" Content="Not now" Height="42" Padding="18,0" Margin="0,0,0,6" Command="{Binding DismissAntiCheatCommand}"
+                                    Visibility="{Binding BlockedByAntiCheat, Converter={StaticResource BoolToVis}}"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- starting / saving -->
+                <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="0,28" Visibility="{Binding IsStarting, Converter={StaticResource BoolToVis}}">
+                    <StackPanel HorizontalAlignment="Left">
+                        <TextBlock Text="{Binding StartingText}" Style="{StaticResource Display}" AutomationProperties.LiveSetting="Polite"/>
+                        <TextBlock Text="{Binding StartingDetail}" Style="{StaticResource Muted}" FontSize="14.5" Margin="0,8,0,16"/>
+                        <ProgressBar IsIndeterminate="{Binding IsStarting, Mode=OneWay}" Width="320" Height="4" HorizontalAlignment="Left" Foreground="{DynamicResource Accent}" Background="{DynamicResource Surface2}" BorderThickness="0" AutomationProperties.Name="Starting"/>
+                    </StackPanel>
+                </Border>
+                <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="0,28" Visibility="{Binding IsSaving, Converter={StaticResource BoolToVis}}">
+                    <StackPanel HorizontalAlignment="Left">
+                        <TextBlock Text="Saving your recording" Style="{StaticResource Display}" AutomationProperties.LiveSetting="Polite"/>
+                        <TextBlock Text="Reading the frame data. Long recordings take a little longer." Style="{StaticResource Muted}" FontSize="14.5" Margin="0,8,0,16"/>
+                        <ProgressBar IsIndeterminate="{Binding IsSaving, Mode=OneWay}" Width="320" Height="4" HorizontalAlignment="Left" Foreground="{DynamicResource Accent}" Background="{DynamicResource Surface2}" BorderThickness="0" AutomationProperties.Name="Saving"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- recording -->
+                <StackPanel Visibility="{Binding IsRecording, Converter={StaticResource BoolToVis}}">
+                    <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="0,20,0,24">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse x:Name="Pip" Width="9" Height="9" Fill="{DynamicResource Bad}" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding RecordingTitle}" Style="{StaticResource Status}" FontSize="14" Foreground="{DynamicResource Bad}" AutomationProperties.LiveSetting="Polite"/>
+                            </StackPanel>
+                            <Border Background="{DynamicResource WarnSoft}" CornerRadius="8" Padding="14,10" Margin="0,12,0,0"
+                                    Visibility="{Binding HasFrameWarning, Converter={StaticResource BoolToVis}}">
+                                <DockPanel>
+                                    <local:Icon Data="{StaticResource IconWarn}" Foreground="{DynamicResource Warn}" Margin="0,0,10,0"/>
+                                    <TextBlock Text="GameHitch isn't receiving frames. The game may still be loading." Style="{StaticResource Body}" FontSize="13.5" AutomationProperties.LiveSetting="Assertive"/>
+                                </DockPanel>
+                            </Border>
+                            <WrapPanel Margin="0,18,0,22">
+                                <StackPanel Margin="0,0,52,8" VerticalAlignment="Bottom">
+                                    <TextBlock Text="{Binding Elapsed}" Style="{StaticResource Readout}" FontSize="56"/>
+                                    <TextBlock Text="Time recorded" Style="{StaticResource Subtle}" FontSize="12.5" Margin="0,4,0,0"/>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,52,8" VerticalAlignment="Bottom">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding LiveFps}" Style="{StaticResource Readout}" FontSize="56"/>
+                                        <TextBlock Text="FPS" Style="{StaticResource Subtle}" FontSize="18" Margin="7,0,0,9" VerticalAlignment="Bottom"/>
+                                    </StackPanel>
+                                    <TextBlock Text="Frame rate right now" Style="{StaticResource Subtle}" FontSize="12.5" Margin="0,4,0,0"/>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,0,8" VerticalAlignment="Bottom">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding LiveLowest}" Style="{StaticResource Readout}" FontSize="34" Foreground="{DynamicResource Text2}"/>
+                                        <TextBlock Text="FPS" Style="{StaticResource Subtle}" FontSize="15" Margin="6,0,0,5" VerticalAlignment="Bottom"/>
+                                    </StackPanel>
+                                    <TextBlock Text="Lowest second, last 30 s" Style="{StaticResource Subtle}" FontSize="12.5" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </WrapPanel>
+                            <Border Style="{StaticResource Hairline}" Padding="0,14,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="Last 30 seconds" Style="{StaticResource Subtle}" Margin="0,0,0,6"/>
+                                    <local:TimeChart Height="110" Quiet="True" Data="{Binding LiveChart}" Focusable="False" AutomationProperties.Name="Live frame rate, last 30 seconds"/>
+                                </StackPanel>
+                            </Border>
+                            <WrapPanel Margin="0,20,0,0">
+                                <Button Style="{StaticResource Danger}" Height="42" Padding="20,0" FontSize="14" Command="{Binding ToggleCommand}" AutomationProperties.Name="Stop recording">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Rectangle Width="11" Height="11" RadiusX="2" RadiusY="2" Fill="{DynamicResource BadFg}" Margin="0,0,9,0"/>
+                                        <TextBlock Text="Stop recording" Style="{StaticResource Strong}" Foreground="{DynamicResource BadFg}"/>
+                                    </StackPanel>
+                                </Button>
+                                <TextBlock Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="14,0,0,0">
+                                    <Run Text="or press"/> <Run Text="{Binding HotkeyText, Mode=OneWay}" FontWeight="SemiBold"/> <Run Text="in your game"/>
+                                </TextBlock>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Text="When you stop, the report is ready here. GameHitch won't pull you out of your game." Style="{StaticResource Subtle}" FontSize="12.5" Margin="0,16,0,0"/>
+                </StackPanel>
+
+                <!-- empty -->
+                <StackPanel Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+                    <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,1" Padding="0,24,0,28">
+                        <local:ColumnsPanel>
+                            <StackPanel Margin="0,0,24,14">
+                                <TextBlock Text="01" Style="{StaticResource Strong}" FontFamily="{StaticResource MonoFont}" Foreground="{DynamicResource AccentText}" FontSize="12"/>
+                                <TextBlock Text="Start a game" Style="{StaticResource Section}" Margin="0,6,0,4"/>
+                                <TextBlock Text="Open it from Steam, Epic, EA or anywhere else. You don't pick it here first." Style="{StaticResource Muted}" LineHeight="19"/>
+                            </StackPanel>
+                            <StackPanel Margin="0,0,24,14">
+                                <TextBlock Text="02" Style="{StaticResource Strong}" FontFamily="{StaticResource MonoFont}" Foreground="{DynamicResource AccentText}" FontSize="12"/>
+                                <TextBlock Text="Press the hotkey twice" Style="{StaticResource Section}" Margin="0,6,0,4"/>
+                                <TextBlock Text="Once when you're playing, once a few minutes later. A small corner notice confirms it." Style="{StaticResource Muted}" LineHeight="19"/>
+                            </StackPanel>
+                            <StackPanel Margin="0,0,0,14">
+                                <TextBlock Text="03" Style="{StaticResource Strong}" FontFamily="{StaticResource MonoFont}" Foreground="{DynamicResource AccentText}" FontSize="12"/>
+                                <TextBlock Text="Read what slowed it down" Style="{StaticResource Section}" Margin="0,6,0,4"/>
+                                <TextBlock Text="Your frame rate, stutters, what held it back and one thing to try next." Style="{StaticResource Muted}" LineHeight="19"/>
+                            </StackPanel>
+                        </local:ColumnsPanel>
+                    </Border>
+                    <Grid Margin="0,24,0,0">
+                        <Rectangle Stroke="{DynamicResource BorderStrong}" StrokeDashArray="4 3" RadiusX="12" RadiusY="12"/>
+                        <StackPanel Margin="20,28">
+                            <TextBlock Text="Your recordings will show up here" Style="{StaticResource Strong}" TextAlignment="Center"/>
+                            <TextBlock Text="A few minutes of real play gives the clearest answer." Style="{StaticResource Muted}" TextAlignment="Center" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+
+                <!-- latest result and other games -->
+                <StackPanel Visibility="{Binding ShowResults, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="Latest result" Style="{StaticResource Section}" Margin="0,12,0,10"/>
+                    <Button Style="{StaticResource PanelButton}" Padding="22,18" AutomationProperties.Name="{Binding LatestAccessibleName}"
+                            Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=local:HomeView}}" CommandParameter="{Binding Latest}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,14">
+                                <Border DockPanel.Dock="Right" Style="{StaticResource LimitPill}" Margin="12,0,0,0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <local:LimitGlyph Kind="{Binding LatestLimitKind}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                        <TextBlock Text="{Binding LatestLimitText}" Style="{StaticResource LimitPillText}"/>
+                                    </StackPanel>
+                                </Border>
+                                <WrapPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding LatestGameName}" Style="{StaticResource Strong}" FontSize="16" Margin="0,0,12,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding LatestWhen}" Style="{StaticResource Muted}" FontSize="12.5" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular"/>
+                                </WrapPanel>
+                            </DockPanel>
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" MinWidth="168"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,28,0">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                        <TextBlock Text="{Binding LatestAvgText}" Style="{StaticResource Readout}" FontSize="40" LineHeight="40"/>
+                                        <TextBlock Text="FPS avg" Style="{StaticResource Subtle}" FontSize="13" Margin="7,0,0,6" VerticalAlignment="Bottom" TextWrapping="NoWrap"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,3">
+                                        <TextBlock Text="{Binding LatestLowText}" Style="{StaticResource Readout}" FontSize="20" Foreground="{DynamicResource Text2}"/>
+                                        <TextBlock Text="1% low" Style="{StaticResource Subtle}" FontSize="12.5" Margin="6,0,0,2" VerticalAlignment="Bottom" TextWrapping="NoWrap"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding LatestStuttersCount}" FontSize="20" Foreground="{DynamicResource Text2}" Margin="0,0,6,0">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock" BasedOn="{StaticResource Readout}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding LatestStuttersCount}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <TextBlock Text="{Binding LatestStuttersUnit}" Style="{StaticResource Subtle}" FontSize="12.5" Margin="0,0,0,2" VerticalAlignment="Bottom" TextWrapping="NoWrap"/>
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <local:TraceLine Grid.Column="1" Height="120" VerticalAlignment="Center"
+                                                 Points="{Binding LatestTrace}" Refresh="{Binding LatestRefreshValue}"
+                                                 ShowBaseline="True" ShowRefreshLabel="True"
+                                                 Thickness="1.8" FillOpacity="0.10"/>
+                            </Grid>
+                        </StackPanel>
+                    </Button>
+
+                    <StackPanel Visibility="{Binding HasOtherGames, Converter={StaticResource BoolToVis}}" Margin="0,24,0,0">
+                        <DockPanel Margin="0,0,0,8">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Grid Width="22" Height="10" VerticalAlignment="Center" Margin="0,0,6,0">
+                                    <Border Height="4" CornerRadius="2" Background="{DynamicResource Surface2}" VerticalAlignment="Center"/>
+                                    <Border Width="14" Height="4" CornerRadius="1" Background="{DynamicResource Text3}" Opacity="0.6" HorizontalAlignment="Left" Margin="2,0,0,0" VerticalAlignment="Center"/>
+                                    <Border Width="2.5" Height="9" CornerRadius="1" Background="{DynamicResource Text2}" HorizontalAlignment="Left" Margin="1,0,0,0" VerticalAlignment="Center"/>
+                                    <Ellipse Width="6" Height="6" Fill="{DynamicResource Text2}" HorizontalAlignment="Left" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                                </Grid>
+                                <TextBlock Text="1% low – avg" Style="{StaticResource Subtle}" FontSize="11.5" VerticalAlignment="Center" TextWrapping="NoWrap"/>
+                                <StackPanel Orientation="Horizontal" Margin="14,0,0,0" Visibility="{Binding HasOtherGamesRefreshLegend, Converter={StaticResource BoolToVis}}">
+                                    <Line X2="14" Stroke="{DynamicResource Text2}" StrokeThickness="1.4" StrokeDashArray="2 1.6" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <TextBlock Text="{Binding OtherGamesRefreshLegend}" Style="{StaticResource Subtle}" FontSize="11.5" VerticalAlignment="Center" TextWrapping="NoWrap" Typography.NumeralAlignment="Tabular"/>
+                                </StackPanel>
+                            </StackPanel>
+                            <TextBlock Text="Your other games" Style="{StaticResource Section}" ToolTip="{Binding OtherGamesCaption}"/>
+                        </DockPanel>
+                        <Border Style="{StaticResource Hairline}">
+                            <ItemsControl ItemsSource="{Binding OtherGames}" IsTabStop="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Style="{StaticResource RowButton}" Padding="4,12" AutomationProperties.Name="{Binding AccessibleName}"
+                                                Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=local:HomeView}}" CommandParameter="{Binding Group}">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="1.05*" MinWidth="112" MaxWidth="200"/>
+                                                    <ColumnDefinition Width="1.7*" MinWidth="100"/>
+                                                    <ColumnDefinition Width="96"/>
+                                                    <ColumnDefinition Width="148"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                                    <TextBlock Text="{Binding Name}" Style="{StaticResource Strong}" FontSize="13.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding When}" Style="{StaticResource Subtle}" FontSize="11.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                                                </StackPanel>
+                                                <local:PaceRuler Grid.Column="1" TrackBgKey="Bg" VerticalAlignment="Center" Margin="0,0,18,0"
+                                                                 Low="{Binding Low}" Average="{Binding Avg}" Refresh="{Binding Refresh}" Max="{Binding RulerMax}" BrushKey="{Binding BrushKey}"/>
+                                                <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,12,0">
+                                                    <TextBlock Text="{Binding AvgText}" Style="{StaticResource Strong}" FontSize="13" TextWrapping="NoWrap" Typography.NumeralAlignment="Tabular"/>
+                                                    <TextBlock Text="{Binding LowText}" Style="{StaticResource Subtle}" FontSize="11.5" TextWrapping="NoWrap" Typography.NumeralAlignment="Tabular"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <local:LimitGlyph Kind="{Binding Limit}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                    <TextBlock Text="{Binding LimitText}" Style="{StaticResource Muted}" FontSize="12.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Border>
+                    </StackPanel>
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</UserControl>

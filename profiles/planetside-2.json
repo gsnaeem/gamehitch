@@ -4,7 +4,7 @@
   "displayName": "PlanetSide 2",
   "engine": "custom",
   "verified": false,
-  "notes": "Snapshot only: GameBench reads UserOptions.ini in the game folder when a recording starts so each recording shows the quality settings in use. It never writes this file. Level labels are the raw values from the file (0 = lowest in the game's menu, assumed, not yet confirmed). No impact data, so the optimizer makes no suggestions for this game.",
+  "notes": "Snapshot only: GameHitch reads UserOptions.ini in the game folder when a recording starts so each recording shows the quality settings in use. It never writes this file. Level labels are the raw values from the file (0 = lowest in the game's menu, assumed, not yet confirmed). No impact data, so the optimizer makes no suggestions for this game.",
   "match": {
     "steamAppId": 218230
   },

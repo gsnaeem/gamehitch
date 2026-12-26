@@ -1,0 +1,67 @@
+using System.Diagnostics;
+using System.Security.Principal;
+using System.Text.Json;
+using GameHitch.Core;
+
+namespace GameHitch.Platform.Engine;
+
+public static class Elevation
+{
+    public static bool IsElevated() => new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
+    public static bool InPerformanceLogUsers() => new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(new SecurityIdentifier("S-1-5-32-559"));
+    public static bool CanRunPresentMonDirectly() => IsElevated() || InPerformanceLogUsers();
+
+    /// <summary>One UAC prompt; takes effect after the user signs out and back in.</summary>
+    public static bool AddCurrentUserToPerformanceLogUsers()
+    {
+        var user = WindowsIdentity.GetCurrent().Name;
+        try
+        {
+            var psi = new ProcessStartInfo("net.exe", $"localgroup \"{PerformanceLogUsersName()}\" \"{user}\" /add")
+            { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden };
+            using var p = Process.Start(psi); p?.WaitForExit(); return p?.ExitCode is 0 or 2;   // 2 = already a member
+        }
+        catch { return false; }
+    }
+
+    /// <summary>The group's name in this Windows' language (it is translated), looked up by its well-known SID.</summary>
+    public static string PerformanceLogUsersName()
+    {
+        var account = new SecurityIdentifier("S-1-5-32-559").Translate(typeof(NTAccount)).Value;
+        return account[(account.LastIndexOf('\\') + 1)..];
+    }
+}
+
+public sealed class AppSettings
+{
+    /// <summary>One hotkey starts AND stops a recording.</summary>
+    public string Hotkey { get; set; } = "CTRL+SHIFT+F9";
+    /// <summary>Safety stop for a forgotten recording (a 2 h recording is ~250 MB).</summary>
+    public int MaxRecordMinutes { get; set; } = 120;
+    /// <summary>Goal the analysis is judged against: Visuals (60), Balanced (90), Performance (monitor Hz).</summary>
+    public OptimizeMode Goal { get; set; } = OptimizeMode.Balanced;
+    public bool ArmOnStartup { get; set; } = true;
+
+    /// <summary>"system" (follow Windows), "dark" or "light".</summary>
+    public string Theme { get; set; } = "system";
+    /// <summary>The small "Recording" / "Saved" notice shown over the game.</summary>
+    public bool NoticeEnabled { get; set; } = true;
+    /// <summary>Keep the click-through "Recording" notice on screen until recording stops.</summary>
+    public bool KeepNoticeWhileRecording { get; set; }
+    /// <summary>"TopLeft", "TopRight", "BottomLeft" or "BottomRight".</summary>
+    public string NoticeCorner { get; set; } = "TopRight";
+    public bool SoundsEnabled { get; set; } = true;
+    /// <summary>0 to 100.</summary>
+    public int SoundVolume { get; set; } = 60;
+    /// <summary>"Closing keeps GameHitch in the tray" has been explained.</summary>
+    public bool TrayHintShown { get; set; }
+    public bool FirstRunDone { get; set; }
+    /// <summary>Download the public list of where games keep their settings (about once a week).</summary>
+    public bool LookUpSettingsLocations { get; set; } = true;
+
+    public static AppSettings Load()
+    {
+        try { return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(AppPaths.SettingsFile)) ?? new(); } catch { return new(); }
+    }
+    public void Save() { try { File.WriteAllText(AppPaths.SettingsFile, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true })); } catch { } }
+}

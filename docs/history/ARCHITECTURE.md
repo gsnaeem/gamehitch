@@ -1,4 +1,4 @@
-# GameBench — Architecture & MVP Plan
+# GameHitch — Architecture & MVP Plan
 
 Windows auto-benchmarking and settings optimiser. Closed loop: **apply config → run → measure with PresentMon → diagnose bottleneck → adjust only what relieves it**, capped at 5 measured runs.
 
@@ -38,7 +38,7 @@ Why this and not Rust + Tauri:
 | UI | Native, ~60 MB idle | WebView2 ≈ same footprint, plus a JS toolchain and an IPC boundary for every call |
 | Single-team velocity for a Windows-only app | High | Two languages for a Windows-only product |
 
-WinUI 3 is fine but its unpackaged-deployment story is still fussier than WPF. Re-evaluate only if Fluent visuals become a requirement; the UI is a thin MVVM layer over `GameBench.Engine`, so the swap is cheap.
+WinUI 3 is fine but its unpackaged-deployment story is still fussier than WPF. Re-evaluate only if Fluent visuals become a requirement; the UI is a thin MVVM layer over `GameHitch.Engine`, so the swap is cheap.
 
 ### How it talks to PresentMon
 
@@ -49,8 +49,8 @@ PresentMon.exe --process_name <exe> --session_name gb_<guid> --output_file <run>
                --timed <sec> --terminate_after_timed --stop_existing_session --no_console_stats
 ```
 
-- A **unique `--session_name`** per run avoids colliding with other ETW consumers (CapFrameX, Intel's overlay, a second GameBench).
-- **ETW needs elevation or membership of "Performance Log Users".** Do *not* run the whole app elevated. The installer (already elevated) adds the user to that group; fallback is a tiny elevated `GameBench.Capture.exe` helper over a named pipe.
+- A **unique `--session_name`** per run avoids colliding with other ETW consumers (CapFrameX, Intel's overlay, a second GameHitch).
+- **ETW needs elevation or membership of "Performance Log Users".** Do *not* run the whole app elevated. The installer (already elevated) adds the user to that group; fallback is a tiny elevated `GameHitch.Capture.exe` helper over a named pipe.
 - **Header-sniffing CSV mapper.** PresentMon 2.x renamed columns (`FrameTime`, `CPUBusy`, `GPUBusy`, …); `--v1_metrics` restores legacy ones such as `MsBetweenPresents`. The parser maps either schema onto one internal `FrameRow` and refuses to run if required columns are missing.
 - **Later:** the PresentMon 2.x service + `PresentMonAPI2` for live streaming and GPU clock/power/temperature (throttle detection). Not needed to ship M1–M2.
 - **Fallbacks if `GPUBusy` is absent/zero on some driver stack** (hybrid laptops): PDH counters `\GPU Engine(pid_*_engtype_3D)\Utilization Percentage` and `\GPU Process Memory(*)\Dedicated Usage` — both out-of-process.
@@ -67,7 +67,7 @@ flowchart TB
     LIB[Library view] --- WIZ[Optimize wizard<br/>mode: Visuals / Performance] --- RES[Results · diff · revert]
   end
 
-  subgraph ORCH["GameBench.Engine"]
+  subgraph ORCH["GameHitch.Engine"]
     SM[Session state machine<br/>persisted per game]
     GATE{{SafetyGate<br/>mints AuthorizedPlan}}
     T1[Tier 1 executor<br/>autonomous]
@@ -76,7 +76,7 @@ flowchart TB
     LAUNCH[Launcher<br/>exe · steam:// · epic:// · AUMID]
   end
 
-  subgraph SOLVE["GameBench.Solver (pure, no I/O)"]
+  subgraph SOLVE["GameHitch.Solver (pure, no I/O)"]
     SUM[Summarizer<br/>avg · 1% low · GPU/CPU ratio]
     CLS[Bottleneck classifier]
     MODEL[Cost model<br/>nearest-anchor, GPUBusy-calibrated]
@@ -126,17 +126,17 @@ flowchart TB
 ### Solution layout
 
 ```
-GameBench.sln
-  src/GameBench.Core        domain types: GameProfile, Config, FrameRow, RunSummary   (pure)
-  src/GameBench.Solver      summarizer, classifier, model, planner                    (pure)
-  src/GameBench.Discovery   store providers, watcher, anti-cheat detector
-  src/GameBench.System      display + hardware (CsWin32)
-  src/GameBench.Profiles    schema, adapters, backup/restore
-  src/GameBench.Telemetry   PresentMon runner, CSV mapper, PDH extras
-  src/GameBench.Engine      tier executors, SafetyGate, launcher, session state machine
-  src/GameBench.Vision      Tier 3 plugin — separate assembly, optional download
-  src/GameBench.App         WPF
-  tests/GameBench.FakeGame  synthetic D3D11 app with a known, tunable cost model + settings file
+GameHitch.sln
+  src/GameHitch.Core        domain types: GameProfile, Config, FrameRow, RunSummary   (pure)
+  src/GameHitch.Solver      summarizer, classifier, model, planner                    (pure)
+  src/GameHitch.Discovery   store providers, watcher, anti-cheat detector
+  src/GameHitch.System      display + hardware (CsWin32)
+  src/GameHitch.Profiles    schema, adapters, backup/restore
+  src/GameHitch.Telemetry   PresentMon runner, CSV mapper, PDH extras
+  src/GameHitch.Engine      tier executors, SafetyGate, launcher, session state machine
+  src/GameHitch.Vision      Tier 3 plugin — separate assembly, optional download
+  src/GameHitch.App         WPF
+  tests/GameHitch.FakeGame  synthetic D3D11 app with a known, tunable cost model + settings file
   tools/PresentMon/         pinned binary + LICENSE
 ```
 
@@ -414,9 +414,9 @@ Each milestone ends with something demonstrable. Durations assume 1–2 engineer
 **Goal:** one packaged UE5 test project, Visuals mode, converges in ≤ 5 runs with no human.
 
 - **Week 1 spike (de-risk first):** pin PresentMon, freeze CSV mapper on NVIDIA + AMD + Intel; confirm `GPUBusy` exists and is sane on each; confirm ETW access via "Performance Log Users".
-- `GameBench.Core/Solver/Telemetry/Profiles/System` + CLI harness (WPF comes later): display profiler, PresentMon runner, summarizer/classifier, `ue-gameusersettings` adapter with backup/restore, port of `solver_sim.py` to C# with the same fixtures.
+- `GameHitch.Core/Solver/Telemetry/Profiles/System` + CLI harness (WPF comes later): display profiler, PresentMon runner, summarizer/classifier, `ue-gameusersettings` adapter with backup/restore, port of `solver_sim.py` to C# with the same fixtures.
 - Test game: packaged UE5 **Development** build with a deterministic camera fly-through map and `-benchmark -seconds=N` / `-ExecCmds` (verify the exact flags on the chosen UE version — shipping builds usually disable console commands, so don't assume a retail UE game supports this).
-- `tests/GameBench.FakeGame`: synthetic D3D11 app with a known cost model, so the closed loop runs in CI/on any box.
+- `tests/GameHitch.FakeGame`: synthetic D3D11 app with a known cost model, so the closed loop runs in CI/on any box.
 - **Measure, don't assume:** run-to-run p1 spread (sets `NOISE`), shader-warmup effect, threshold calibration for `classify`.
 
 **Exit criteria:** on ≥ 3 hardware setups (or one machine with GPU power-limit / resolution used to emulate weaker tiers) the loop returns a measured-passing config in ≤ 5 runs; re-running the result reproduces p1 within the measured noise; revert restores the byte-identical original config; `FakeGame` end-to-end test green in CI.
@@ -434,7 +434,7 @@ Each milestone ends with something demonstrable. Durations assume 1–2 engineer
 ### M3 — Always-on and extensible *(~6–8 weeks)*
 - Library watcher (background, tray), reconcile, change detection on game updates (profile `versionKey` mismatch ⇒ force re-verify, never blind-write).
 - Signed, remotely-updatable **profile pack** + per-title kill switch; auto-update (e.g. Velopack).
-- **Tier 3 plugin** (`GameBench.Vision`): window capture, constrained input, VLM client interface with cloud + local implementations, verify-after-set, macro compilation, strict single-player gating and consent UI.
+- **Tier 3 plugin** (`GameHitch.Vision`): window capture, constrained input, VLM client interface with cloud + local implementations, verify-after-set, macro compilation, strict single-player gating and consent UI.
 - PresentMon service/API for live view and GPU clock/power/temperature → **throttle detection** (invalidate runs where clocks dropped).
 - Telemetry (opt-in) to improve the GPU-class prior; community-submitted results as a seed for iteration 0.
 

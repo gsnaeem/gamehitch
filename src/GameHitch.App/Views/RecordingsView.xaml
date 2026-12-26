@@ -1,0 +1,137 @@
+<UserControl x:Class="GameHitch.App.RecordingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:GameHitch.App">
+    <UserControl.Resources>
+        <Style x:Key="HideWhenCompact" TargetType="FrameworkElement">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding (local:Responsive.Compact), RelativeSource={RelativeSource Self}}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="ColHead" TargetType="TextBlock" BasedOn="{StaticResource Subtle}">
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="VerticalAlignment" Value="Bottom"/>
+            <Setter Property="TextWrapping" Value="NoWrap"/>
+        </Style>
+        <Style x:Key="TrashButton" TargetType="Button" BasedOn="{StaticResource Ghost}">
+            <Setter Property="Width" Value="32"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Foreground" Value="{DynamicResource Text3}"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource Surface2}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource Bad}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <DataTemplate x:Key="Row">
+            <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource TrashButton}" VerticalAlignment="Center" Margin="4,0,2,0"
+                            ToolTip="Delete recording" AutomationProperties.Name="Delete recording"
+                            Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=local:RecordingsView}}"
+                            CommandParameter="{Binding}">
+                        <local:Icon Data="{StaticResource IconTrash}" Size="15" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                    </Button>
+                    <Button Style="{StaticResource RowButton}" BorderThickness="0" AutomationProperties.Name="{Binding AccessibleName}" Padding="6,10"
+                            Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=local:RecordingsView}}" CommandParameter="{Binding}">
+                    <Grid TextElement.FontSize="13">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="156"/>
+                            <ColumnDefinition Width="*" MinWidth="72"/>
+                            <ColumnDefinition Width="60"/>
+                            <ColumnDefinition Width="60"/>
+                            <ColumnDefinition Width="66"/>
+                            <ColumnDefinition Width="166"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="{Binding Label}" Style="{StaticResource Strong}" FontSize="13.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding Sub}" Style="{StaticResource Subtle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Typography.NumeralAlignment="Tabular"/>
+                        </StackPanel>
+                        <local:TraceLine Grid.Column="1" Height="30" VerticalAlignment="Center" Margin="0,0,16,0"
+                                         Points="{Binding Trace}"
+                                         Max="{Binding DataContext.TraceMax, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                         Thickness="1.4" FillOpacity="0.10"/>
+                        <TextBlock Grid.Column="2" Text="{Binding Avg}" VerticalAlignment="Center" TextAlignment="Right" FontWeight="SemiBold" Foreground="{DynamicResource Text}" Typography.NumeralAlignment="Tabular"/>
+                        <TextBlock Grid.Column="3" Text="{Binding Low}" VerticalAlignment="Center" TextAlignment="Right" FontWeight="Medium" Foreground="{DynamicResource Text2}" Typography.NumeralAlignment="Tabular"/>
+                        <TextBlock Grid.Column="4" Text="{Binding StutterCount}" VerticalAlignment="Center" TextAlignment="Right" Typography.NumeralAlignment="Tabular">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource Body}">
+                                    <Setter Property="Foreground" Value="{DynamicResource Text2}"/>
+                                    <Style.Triggers><DataTrigger Binding="{Binding ManyStutters}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Warn}"/></DataTrigger></Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <StackPanel Grid.Column="5" Orientation="Horizontal" VerticalAlignment="Center" Margin="18,0,0,0">
+                            <local:LimitGlyph Kind="{Binding Limit}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                            <TextBlock Text="{Binding LimitText}" Style="{StaticResource Muted}" FontSize="12.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                        <TextBlock Grid.Column="6" Text="{Binding Note}" Width="180" VerticalAlignment="Center" Margin="14,0,0,0" TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource Text3}" FontSize="12" TextWrapping="NoWrap"
+                                   Style="{StaticResource HideWhenCompact}"/>
+                    </Grid>
+                </Button>
+                </DockPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <Grid Margin="28,18,28,26" MaxWidth="1680">
+            <StackPanel DataContext="{Binding Library}">
+                <TextBlock Text="Recordings" Style="{StaticResource PageTitle}" Margin="0,0,0,16"/>
+
+                <Grid Width="340" HorizontalAlignment="Left" Margin="0,0,0,20" Visibility="{Binding ShowSearch, Converter={StaticResource BoolToVis}}">
+                    <TextBox x:Name="SearchBox" Padding="32,7,9,7" Height="34" AutomationProperties.Name="Search recordings" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"/>
+                    <local:Icon Data="{StaticResource IconSearch}" Size="15" Foreground="{DynamicResource Text3}" HorizontalAlignment="Left" Margin="10,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                    <TextBlock Text="Search games, notes, dates" Style="{StaticResource Subtle}" FontSize="13" Margin="34,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
+                        <TextBlock.Visibility><Binding Path="Search.Length" Converter="{StaticResource ZeroToVis}"/></TextBlock.Visibility>
+                    </TextBlock>
+                </Grid>
+
+                <Grid Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+                    <Rectangle Stroke="{DynamicResource BorderStrong}" StrokeDashArray="4 3" RadiusX="12" RadiusY="12"/>
+                    <StackPanel Margin="20,36">
+                        <TextBlock Text="No recordings yet" Style="{StaticResource Strong}" TextAlignment="Center"/>
+                        <TextBlock Text="Press your hotkey in a game, play for a few minutes, then press it again." Style="{StaticResource Muted}" TextAlignment="Center" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Grid>
+                <Grid Visibility="{Binding NoMatches, Converter={StaticResource BoolToVis}}">
+                    <Rectangle Stroke="{DynamicResource BorderStrong}" StrokeDashArray="4 3" RadiusX="12" RadiusY="12"/>
+                    <TextBlock Text="No recordings match. Try another word." Style="{StaticResource Muted}" TextAlignment="Center" Margin="20,36"/>
+                </Grid>
+
+                <ItemsControl ItemsSource="{Binding Groups}" IsTabStop="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="0,0,0,24">
+                                <Border BorderBrush="{DynamicResource BorderStrong}" BorderThickness="0,0,0,1" Padding="6,0,44,7">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="156"/>
+                                            <ColumnDefinition Width="*" MinWidth="72"/>
+                                            <ColumnDefinition Width="60"/>
+                                            <ColumnDefinition Width="60"/>
+                                            <ColumnDefinition Width="66"/>
+                                            <ColumnDefinition Width="166"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Grid.ColumnSpan="2" Text="{Binding Name}" Style="{StaticResource Strong}" FontSize="15" VerticalAlignment="Bottom" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
+                                        <TextBlock Grid.Column="2" Text="FPS avg" Style="{StaticResource ColHead}" TextAlignment="Right"/>
+                                        <TextBlock Grid.Column="3" Text="1% low" Style="{StaticResource ColHead}" TextAlignment="Right"/>
+                                        <TextBlock Grid.Column="4" Text="Stutters" Style="{StaticResource ColHead}" TextAlignment="Right"/>
+                                        <TextBlock Grid.Column="5" Text="Limited by" Style="{StaticResource ColHead}" Margin="18,0,0,0"/>
+                                        <Border Grid.Column="6" Width="180" Margin="14,0,0,0" Style="{StaticResource HideWhenCompact}"/>
+                                    </Grid>
+                                </Border>
+                                <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource Row}" IsTabStop="False"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</UserControl>

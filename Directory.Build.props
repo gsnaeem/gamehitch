@@ -1,6 +1,6 @@
 <Project>
   <!--
-    The one place the GameBench version is written. build\package.ps1 reads <Version> from here and passes it to
+    The one place the GameHitch version is written. build\package.ps1 reads <Version> from here and passes it to
     dotnet publish and to the installer; .github\workflows\release.yml refuses a tag v<Version> that does not match.
   -->
   <PropertyGroup>

@@ -1,6 +1,6 @@
-# GameBench UI design guide
+# GameHitch UI design guide
 
-GameBench is a calm, precise Windows 11 instrument for gamers who press one hotkey, play normally, and read in plain words what slows their frame rate down. Hierarchy comes from type scale, weight, alignment, whitespace, and 1px hairlines rather than a wall of equal boxes.
+GameHitch is a calm, precise Windows 11 instrument for gamers who press one hotkey, play normally, and read in plain words what slows their frame rate down. Hierarchy comes from type scale, weight, alignment, whitespace, and 1px hairlines rather than a wall of equal boxes.
 
 ## Principles
 
@@ -84,7 +84,7 @@ Very little, on purpose: the progress bar while starting and saving is the only 
   appears only while permission is missing. One `Check what's wrong` button makes a test recording and a report, with
   one `Copy report` button; the report holds no account name and no personal paths. It never runs during a recording.
 - **Recordings:** search, and a `More` button on each row (Rename, Show files, Delete).
-- **Tray menu:** Start or Stop recording, Latest result, Open GameBench, Quit.
+- **Tray menu:** Start or Stop recording, Latest result, Open GameHitch, Quit.
 - **Overlay pill:** compact `Recording`, `Saved`, `Couldn't record` capsule, always dark, `42px` high, `24px` from the chosen corner; never an FPS counter.
 - **Dialogs and toast:** questions are asked inside the window over a scrim. "Copy for AI" copies straight away and confirms
   with a toast. "Save as image" opens the Windows save dialog and writes a 1200x630 PNG (game name, numbers, verdict, PC parts only).
@@ -121,4 +121,4 @@ Very little, on purpose: the progress bar while starting and saving is the only 
 - Tray: `Shell_NotifyIcon` directly, with a themed `ContextMenu`.
 - Accessibility: every icon button has `AutomationProperties.Name`, focus is visible, the window is at least `900x600`.
 - Every screen can be rendered off-screen with invented data:
-  `GameBench.exe --screenshot <folder> [--screens a,b] [--theme dark,light] [--size 1280x800] [--scale 1.5]`.
+  `GameHitch.exe --screenshot <folder> [--screens a,b] [--theme dark,light] [--size 1280x800] [--scale 1.5]`.

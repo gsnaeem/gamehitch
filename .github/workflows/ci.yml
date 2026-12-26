@@ -29,10 +29,10 @@ jobs:
           global-json-file: global.json
 
       - name: Restore
-        run: dotnet restore GameBench.slnx
+        run: dotnet restore GameHitch.slnx
 
       - name: Build (Release)
-        run: dotnet build GameBench.slnx --configuration Release --no-restore
+        run: dotnet build GameHitch.slnx --configuration Release --no-restore
 
       - name: Test
-        run: dotnet test tests/GameBench.Tests/GameBench.Tests.csproj --configuration Release --no-build
+        run: dotnet test tests/GameHitch.Tests/GameHitch.Tests.csproj --configuration Release --no-build
