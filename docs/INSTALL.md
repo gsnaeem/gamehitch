@@ -5,7 +5,7 @@ install .NET.
 
 ## Install
 
-1. From the release page, download `GameBench-Setup-<version>.exe` and `SHA256SUMS.txt`.
+1. From the [latest release](https://github.com/gsnaeem/gamebench/releases/latest), download `GameBench-Setup-<version>.exe` and `SHA256SUMS.txt`.
 2. Check the download (see [Checking the download](#checking-the-download)).
 3. Double-click the installer. Windows asks for administrator approval **once**. The installer needs it to put
    GameBench in `C:\Program Files\GameBench`, where only administrators can change it.
@@ -92,4 +92,4 @@ not run the file.
 | Log of the recording-permission step (if something went wrong) | `%ProgramData%\GameBench\installer.log` |
 
 If recording still asks for administrator approval after you sign out and back in, see
-[If something goes wrong](../README.md#if-something-goes-wrong) in the README.
+[If something goes wrong](GUIDE.md#if-something-goes-wrong) in the user guide.

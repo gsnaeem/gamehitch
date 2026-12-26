@@ -59,6 +59,12 @@ Other checks:
 - Do not commit or bundle the downloaded settings-location list. Its data has its own licence.
 - Do not commit recordings, `dist\`, or anything from `%LOCALAPPDATA%\GameBench`.
 
+## Releasing
+
+Every merge to `main` builds and smoke-tests the installer. To publish a release, raise `<Version>` in
+[Directory.Build.props](Directory.Build.props) and add a `## [x.y.z] - date` section to [CHANGELOG.md](CHANGELOG.md)
+in the same pull request. Merging it creates the tag and the GitHub release, with that section as its notes.
+
 ## Reporting a bug
 
 1. If you can, reproduce it with a recording, and note the game and whether it has anti-cheat.
@@ -85,3 +91,7 @@ Other checks:
 - **Screenshots** that show personal information, such as your name, your accounts or your notifications.
 - **Cheats, exploits or anti-cheat bypasses.** Describe the symptom only, for example "recording fails with exit code 6
   while game X is running".
+
+## Licence
+
+Contributions are released under the [MIT licence](LICENSE).
