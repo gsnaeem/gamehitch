@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CapFrameX vs MSI Afterburner vs PresentMon vs GameHitch</title>
+<meta name="description" content="Four free ways to measure FPS and frame times on Windows, and which one suits what you want to do. A CapFrameX, MSI Afterburner and PresentMon alternative comparison.">
+<link rel="canonical" href="https://gsnaeem.github.io/gamehitch/fps-benchmark-tools-compared/">
+<meta name="theme-color" content="#101215">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="GameHitch">
+<meta property="og:title" content="CapFrameX vs MSI Afterburner vs PresentMon vs GameHitch">
+<meta property="og:description" content="Four free ways to measure FPS and frame times on Windows, and which one suits what you want to do.">
+<meta property="og:url" content="https://gsnaeem.github.io/gamehitch/fps-benchmark-tools-compared/">
+<meta property="og:image" content="https://gsnaeem.github.io/gamehitch/images/report-dark-1280x800.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"CapFrameX vs MSI Afterburner vs PresentMon vs GameHitch","datePublished":"2026-12-26","dateModified":"2026-12-26","mainEntityOfPage":"https://gsnaeem.github.io/gamehitch/fps-benchmark-tools-compared/","image":"https://gsnaeem.github.io/gamehitch/images/report-dark-1280x800.png"}</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23101215'/%3E%3Cpath d='M10 20h7v24h-7zM21 20h7v24h-7zM32 12h22v40H32z' fill='%23eab348'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../guide.css">
+</head>
+<body>
+<header class="wrap">
+  <strong><a href="../">GameHitch</a></strong>
+  <nav aria-label="Project"><a href="../">Home</a><a href="https://github.com/gsnaeem/gamehitch">GitHub</a></nav>
+</header>
+
+<main class="wrap">
+  <h1>CapFrameX, MSI Afterburner, PresentMon or GameHitch?</h1>
+  <p class="lede">All four are free ways to measure FPS and frame times in Windows games. They solve different problems, so the right one depends on whether you want a live display, raw data, deep analysis or a plain answer to "why does it stutter".</p>
+  <p class="fine">This page is written by the GameHitch project, so weigh it accordingly. We describe the other tools from their public documentation and have not tested every feature. They change over time, so check each project's own page before you decide.</p>
+
+  <div class="key">
+    <p><strong>Short answer:</strong> want a live counter while you play, use MSI Afterburner with RivaTuner. Want raw per-frame data, use PresentMon. Want a detailed analysis workbench, use CapFrameX. Want a simple report that says whether the graphics card, the processor or a frame limit held you back, use GameHitch.</p>
+  </div>
+
+  <h2>The four tools in one paragraph each</h2>
+  <h3>MSI Afterburner (with RivaTuner Statistics Server)</h3>
+  <p>A long-established tool for monitoring and overclocking graphics cards. Paired with the RivaTuner Statistics Server (RTSS) it draws a live overlay with FPS, frame time graph, temperatures and usage, and it can log a benchmark run. It is the usual answer to "how do I show FPS in game". The overlay is drawn by hooking into the game, which some games and anti-cheat systems do not like.</p>
+
+  <h3>Intel PresentMon</h3>
+  <p>Free and open source. It reads frame timing from Windows event tracing and writes one row per frame to a file, so it needs nothing inside the game. Newer versions include an overlay. It gives you the raw data and leaves the analysis to you. Several other tools, including CapFrameX and GameHitch, use PresentMon to capture frames.</p>
+
+  <h3>CapFrameX</h3>
+  <p>A free, open-source capture and analysis app for Windows. It is built around PresentMon capture and offers charts, percentile statistics, run comparison and an overlay. It has a lot of controls, which is ideal if you benchmark hardware or want to dig into the numbers, and more than some people want if they just need to know why one game stutters.</p>
+
+  <h3>GameHitch</h3>
+  <p>A free, open-source Windows app that records with one hotkey and gives you a report afterwards. The report shows average FPS, the <a href="../1-percent-lows/">1% low</a>, every stutter on a timeline, and an estimate of whether the graphics card, the processor or a frame-rate limit held the game back, with a confidence level. It can compare two recordings and list the graphics settings that changed between them, for games whose settings files it can read. It also bundles PresentMon, and does not inject into the game.</p>
+
+  <h2>Which one for what</h2>
+  <table>
+    <thead><tr><th>You want to</th><th>Start with</th></tr></thead>
+    <tbody>
+      <tr><td>See FPS on screen while you play</td><td>MSI Afterburner with RTSS, or PresentMon's overlay</td></tr>
+      <tr><td>Overclock or tune fan curves as well as monitor</td><td>MSI Afterburner</td></tr>
+      <tr><td>Get raw per-frame data to process yourself</td><td>PresentMon</td></tr>
+      <tr><td>Benchmark hardware with detailed charts and statistics</td><td>CapFrameX</td></tr>
+      <tr><td>Work out why one game stutters, without learning a toolchain</td><td>GameHitch</td></tr>
+      <tr><td>Check whether a settings change helped</td><td>GameHitch's Compare, or CapFrameX's run comparison</td></tr>
+    </tbody>
+  </table>
+
+  <h2>What GameHitch does not do</h2>
+  <p>It is better to know before you install it:</p>
+  <ul>
+    <li><strong>No live on-screen display.</strong> It records and reports afterwards. The only thing on screen is a short "Recording" notice, which you can turn off.</li>
+    <li><strong>No CPU temperature or CPU power reading.</strong> NVIDIA cards report temperature, power and clock speed. Other cards report usage and memory.</li>
+    <li><strong>It cannot see why a stutter happened.</strong> It measures frames and what the PC was waiting on, not what the game was doing.</li>
+    <li><strong>The "what held it back" answer is an estimate</strong> based on how busy the graphics card was.</li>
+    <li><strong>No anti-cheat approval.</strong> No anti-cheat company has reviewed GameHitch. It does not inject into a game, but if you are unsure, ask the game's publisher.</li>
+    <li><strong>The installer is not code-signed yet,</strong> and the project is new, so expect rough edges.</li>
+  </ul>
+
+  <h2>You can use more than one</h2>
+  <p>These tools are not exclusive. A common mix is an overlay for a live view while you tweak, and a recording tool when you want a report you can compare. Whichever you use, keep the same scene, the same recording length and the same tool when you compare runs, because tools calculate lows slightly differently.</p>
+
+  <div class="cta">
+    <h2>Try GameHitch</h2>
+    <p>Free, MIT-licensed and open source. Recordings stay on your PC, with no account and no usage tracking.</p>
+    <p><a class="button" href="https://github.com/gsnaeem/gamehitch/releases/latest">Download for Windows</a></p>
+    <p class="fine" style="color:var(--band2)">64-bit Windows 10 and 11. The installer is not code-signed yet, so SmartScreen may warn you.</p>
+  </div>
+
+  <nav class="related" aria-label="More guides">
+    <h2>More guides</h2>
+    <ul>
+      <li><a href="../1-percent-lows/">What are 1% lows? Average FPS vs 1% low explained</a></li>
+      <li><a href="../measure-frame-time/">How to measure frame time in PC games</a></li>
+      <li><a href="../fix-game-stuttering/">Why your PC game stutters: graphics card, processor or frame cap?</a></li>
+    </ul>
+  </nav>
+</main>
+
+<footer class="wrap">
+  <p>MIT licence. Frame timing by Intel PresentMon.</p>
+  <a href="../">GameHitch</a>
+  <a href="https://github.com/gsnaeem/gamehitch/releases/latest">Download</a>
+  <a href="https://github.com/gsnaeem/gamehitch/blob/main/docs/GUIDE.md#limits">Limits</a>
+  <a href="https://github.com/gsnaeem/gamehitch/issues/new/choose">Report a problem</a>
+</footer>
+</body>
+</html>

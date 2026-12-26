@@ -33,6 +33,13 @@ Screenshots show made-up sample data.
 
 [INSTALL.md](docs/INSTALL.md) covers checksums, the portable zip, upgrading and uninstalling. The [user guide](docs/GUIDE.md) covers everything else.
 
+## Guides
+
+- [What are 1% lows?](https://gsnaeem.github.io/gamehitch/1-percent-lows/)
+- [How to measure frame time in PC games](https://gsnaeem.github.io/gamehitch/measure-frame-time/)
+- [Why your PC game stutters: graphics card, processor or frame cap?](https://gsnaeem.github.io/gamehitch/fix-game-stuttering/)
+- [CapFrameX, MSI Afterburner, PresentMon and GameHitch compared](https://gsnaeem.github.io/gamehitch/fps-benchmark-tools-compared/)
+
 ## AI assistants
 
 GameHitch has no AI built in. **Copy for AI** copies a report to paste into a chat assistant. You can also connect Claude Code, Codex CLI, Gemini CLI, Cursor or Claude Desktop through a local, read-only [MCP server](docs/MCP.md).
