@@ -1,9 +1,11 @@
 name: Release
 
 # A version tag (v0.1.0 for <Version>0.1.0</Version> in Directory.Build.props) builds the release and creates a DRAFT
-# GitHub release. A person reviews the draft and publishes it. A manual run builds and smoke-tests only.
+# GitHub release. A person reviews the draft and publishes it. Every merge to main, and a manual run, builds and
+# smoke-tests only: the installer and portable zip are attached to the workflow run for 30 days.
 on:
   push:
+    branches: [main]
     tags: ['v*']
   # Changes to packaging are built and smoke-tested before they are merged.
   pull_request:
