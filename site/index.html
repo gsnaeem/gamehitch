@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GameHitch: free FPS and stutter analyzer for Windows games</title>
+<meta name="description" content="Find out why your game stutters. GameHitch records FPS and frame times with one hotkey and says in plain words what is holding your PC back. Free and open source.">
+<link rel="canonical" href="https://gsnaeem.github.io/gamehitch/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="GameHitch: find out why your game stutters">
+<meta property="og:description" content="Free, open-source FPS and stutter analyzer for Windows games.">
+<meta property="og:url" content="https://gsnaeem.github.io/gamehitch/">
+<meta property="og:image" content="https://gsnaeem.github.io/gamehitch/images/report-dark-1280x800.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"GameHitch","applicationCategory":"UtilitiesApplication","operatingSystem":"Windows 10, Windows 11","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://gsnaeem.github.io/gamehitch/","downloadUrl":"https://github.com/gsnaeem/gamehitch/releases/latest","license":"https://opensource.org/license/mit"}</script>
+<style>
+:root{color-scheme:dark;--bg:#101215;--surface:#181c21;--border:#2a303a;--text:#eceef2;--text2:#b6bdc9;--accent:#32c7a8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.6 "Segoe UI",system-ui,sans-serif}
+main{max-width:960px;margin:0 auto;padding:56px 20px}
+h1{font-size:clamp(2rem,6vw,3.25rem);line-height:1.1;margin:0 0 16px;letter-spacing:-.02em}
+h2{font-size:1.5rem;margin:64px 0 12px}
+p,li{color:var(--text2)}
+a{color:var(--accent)}
+.button{display:inline-block;background:var(--accent);color:#07231d;padding:12px 22px;border-radius:6px;font-weight:600;text-decoration:none;margin-right:16px}
+img{width:100%;height:auto;border:1px solid var(--border);border-radius:8px;margin-top:32px}
+ul{padding-left:20px}
+kbd{background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:1px 6px;font-size:.9em}
+footer{border-top:1px solid var(--border);margin-top:64px;padding-top:20px;font-size:.9rem}
+</style>
+</head>
+<body>
+<main>
+<h1>Find out why your game stutters</h1>
+<p>GameHitch is a free, open-source FPS and stutter analyzer for Windows 10 and 11. Press one hotkey while you play, then read in plain words what is holding the frame rate back.</p>
+<p><a class="button" href="https://github.com/gsnaeem/gamehitch/releases/latest">Download for Windows</a><a href="https://github.com/gsnaeem/gamehitch">Source on GitHub</a></p>
+<img src="images/report-dark-1280x800.png" width="1280" height="800" alt="GameHitch report showing average FPS, 1% low, stutters and FPS over time, with sample data">
+
+<h2>Record with one hotkey</h2>
+<p>Start your game, press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F9</kbd> in the scene you want to measure, and press it again to stop. No injection, no hooks, no driver.</p>
+<img src="images/home-ready-dark-1280x800.png" width="1280" height="800" loading="lazy" alt="GameHitch home screen, ready to record">
+
+<h2>Compare two settings</h2>
+<p>Change one setting, record again, and see the change in FPS and stutters side by side.</p>
+<img src="images/compare-light-1280x800.png" width="1280" height="800" loading="lazy" alt="GameHitch comparing two recordings, with sample data">
+
+<h2>What you get</h2>
+<ul>
+<li>Average FPS, 1% low, frame times and every stutter on a timeline.</li>
+<li>An estimate of whether the graphics card, processor or a frame-rate limit is holding you back.</li>
+<li>Game settings changes, using a public database of where games keep their settings. Not every game can be read.</li>
+<li>Read-only MCP server, so an AI agent such as Claude Code, Codex CLI or Cursor can read your recordings.</li>
+<li>Recordings stay on your PC. No account and no usage tracking.</li>
+</ul>
+
+<h2>Good to know</h2>
+<p>The installer is not code-signed yet, so Windows SmartScreen may warn you. No anti-cheat company has reviewed GameHitch; if unsure, ask your game's publisher first. See the <a href="https://github.com/gsnaeem/gamehitch/blob/main/docs/GUIDE.md">user guide</a>.</p>
+<footer><p>MIT licence. Frame timing by Intel PresentMon.</p></footer>
+</main>
+</body>
+</html>
