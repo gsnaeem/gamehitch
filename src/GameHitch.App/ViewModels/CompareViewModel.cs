@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Input;
 using GameHitch.Core.Analysis;
@@ -8,17 +9,17 @@ namespace GameHitch.App;
 
 public sealed record CompareChoice(RecordingRow Row)
 {
-    public string Label => $"{Row.GameName}, {Row.Label} ({Row.Avg} FPS)";
+    public string Title => Words.CustomTitle(Row.Meta) is { } title ? $"{title} ({Row.GameName})" : Row.GameName;
+    public string When => Row.Local.ToString(Row.Local.Date == DateTime.Today ? "HH:mm:ss" : "d MMM, HH:mm", CultureInfo.InvariantCulture);
+    public string Label => $"{Title}, {Row.Local:d MMM yyyy, HH:mm:ss} ({Row.Avg} FPS)";
     public override string ToString() => Label;
 }
 
 /// <param name="Group">The heading above this line; null when it belongs to the heading before.</param>
-public sealed record ChangeRow(string? Group, string Name, string Before, string After, bool AsWritten)
+public sealed record ChangeRow(string? Group, string Name, string Before, string After, bool AsWritten, string Change = "Changed")
 {
     public bool HasGroup => Group is not null;
 }
-
-public sealed record CompareStatRow(string Name, string Before, string After, double BeforeShare, double AfterShare, string AccessibleName);
 
 /// <summary>One recording's chosen stretch of real frames for a fair side-by-side strip pair.</summary>
 public sealed record MomentPick(double From, double To, double StutterMs, string Label);
@@ -40,22 +41,23 @@ public static class CompareFrameWindow
     public static Spike? LongestStutter(RecordingAnalysis analysis) =>
         analysis.Hitches.All.Count > 0 ? analysis.Hitches.All.MaxBy(s => s.Ms) : null;
 
-    /// <summary>Picks a recording's longest stutter, or a typical gameplay moment when it had no stutters.</summary>
-    public static MomentPick Pick(RecordingAnalysis analysis, double windowSec)
+    /// <summary>Start on the longest stutter, or a typical gameplay moment if there are none.</summary>
+    public static MomentPick Pick(RecordingAnalysis analysis, double windowSec, Spike? selected = null)
     {
-        double total = Math.Max(windowSec, analysis.TotalSec);
-        if (LongestStutter(analysis) is { } s)
+        double earliest = analysis.FromSec;
+        double latest = Math.Max(earliest, analysis.ToSec - windowSec);
+        var longest = LongestStutter(analysis);
+        if ((selected ?? longest) is { } s)
         {
             double start = Math.Max(0, s.T - s.Ms / 1000.0);
             double mid = start + s.Ms / 2000.0;
-            double from = s.Ms / 1000.0 >= windowSec
-                ? Math.Max(0, start - 0.05)
-                : Math.Clamp(mid - windowSec / 2.0, 0, Math.Max(0, total - windowSec));
-            return new(from, from + windowSec, s.Ms, $"Longest stutter ({Words.Num(s.Ms)} ms), at {Words.Clock(s.T)}");
+            double from = Math.Clamp(s.Ms / 1000.0 >= windowSec ? start - 0.05 : mid - windowSec / 2.0, earliest, latest);
+            string label = s == longest ? "Longest stutter" : "Stutter";
+            return new(from, from + windowSec, s.Ms, $"{label} ({Words.Num(s.Ms)} ms), at {Words.Clock(s.T)}");
         }
 
         double target = TypicalTime(analysis);
-        double winFrom = Math.Clamp(target - windowSec / 2.0, 0, Math.Max(0, total - windowSec));
+        double winFrom = Math.Clamp(target - windowSec / 2.0, earliest, latest);
         return new(winFrom, winFrom + windowSec, 0, $"Typical moment, at {Words.Clock(target)} (no stutters)");
     }
 
@@ -91,12 +93,14 @@ public sealed class CompareViewModel : Observable
     private readonly Analyser _analyser;
     private readonly LibraryViewModel _library;
     private int _version;
-    private Analysed? _a, _b;
+    private readonly TimeRange _range = new();
 
     public CompareViewModel(AppServices s, Analyser analyser, LibraryViewModel library)
     {
         _s = s; _analyser = analyser; _library = library;
         ShowAllCommand = new RelayCommand(() => { _showAll = true; Raise(nameof(Changes)); Raise(nameof(HasMore)); });
+        ZoomCommand = new RelayCommand(p => { if (p is (double from, double to)) Zoom(from, to); });
+        ResetZoomCommand = new RelayCommand(() => Zoom(0, _range.Total));
     }
 
     public Task Pending { get; private set; } = Task.CompletedTask;
@@ -107,7 +111,10 @@ public sealed class CompareViewModel : Observable
     public CompareChoice? Second { get => _second; set { if (value is not null && value != _second) { _second = value; Refresh(); } } }
 
     public bool CanCompare => Choices.Count >= 2;
-    public bool Ready => _a is not null && _b is not null;
+    public CompareRun? Before { get; private set; }
+    public CompareRun? After { get; private set; }
+    public bool Ready => Before is not null && After is not null;
+    public bool Loading => CanCompare && !Ready && !HasError;
     public string Error { get; private set; } = "";
     public bool HasError => Error.Length > 0;
     public string Heading { get; private set; } = "Compare recordings";
@@ -115,58 +122,53 @@ public sealed class CompareViewModel : Observable
     public IReadOnlyList<string> Cautions { get; private set; } = Array.Empty<string>();
     public bool HasCautions => Cautions.Count > 0;
 
-    // ---- Before / After run summaries and fair frame strips ---------------------------------------------------------
-    public string BeforeWhen { get; private set; } = "";
-    public string BeforeAvg { get; private set; } = "";
-    public string BeforeLow { get; private set; } = "";
-    public LimiterKind BeforeLimit { get; private set; } = LimiterKind.Unknown;
-    public string BeforeLimitText { get; private set; } = "";
-    public string BeforeStripLabel { get; private set; } = "";
-    public IReadOnlyList<double> BeforeStripFrames { get; private set; } = Array.Empty<double>();
-    public double BeforeSlowFromMs { get; private set; } = double.PositiveInfinity;
-    public string BeforeStripProblem { get; private set; } = "";
-    public bool HasBeforeStrip => BeforeStripFrames.Count > 0;
-
-    public string AfterWhen { get; private set; } = "";
-    public string AfterAvg { get; private set; } = "";
-    public string AfterLow { get; private set; } = "";
-    public LimiterKind AfterLimit { get; private set; } = LimiterKind.Unknown;
-    public string AfterLimitText { get; private set; } = "";
-    public string AfterStripLabel { get; private set; } = "";
-    public IReadOnlyList<double> AfterStripFrames { get; private set; } = Array.Empty<double>();
-    public double AfterSlowFromMs { get; private set; } = double.PositiveInfinity;
-    public string AfterStripProblem { get; private set; } = "";
-    public bool HasAfterStrip => AfterStripFrames.Count > 0;
-
+    public IReadOnlyList<CompareStatRow> FrameRates { get; private set; } = [];
+    public IReadOnlyList<CompareStatRow> RunDetails { get; private set; } = [];
+    public IReadOnlyList<CompareStatRow> StutterStats { get; private set; } = [];
+    public IReadOnlyList<CompareStatRow> DuringStutters { get; private set; } = [];
+    public IReadOnlyList<HardwarePair> Hardware { get; private set; } = [];
+    private double? _hardwareHover;
+    public double? HardwareHoverTime { get => _hardwareHover; set => Set(ref _hardwareHover, value); }
+    public ICommand ZoomCommand { get; }
+    public ICommand ResetZoomCommand { get; }
+    public bool IsZoomed => Ready && !_range.IsAll;
+    public string RangeText => $"{Words.Clock(_range.From)} to {Words.Clock(_range.To)}";
+    public string BeforeStripLabel => Before?.StripLabel ?? "";
+    public string AfterStripLabel => After?.StripLabel ?? "";
+    public bool HasBeforeStrip => Before?.HasStrip == true;
+    public bool HasAfterStrip => After?.HasStrip == true;
     public double StripDurationMs { get; private set; } = CompareFrameWindow.DefaultSec * 1000;
-    public string StripCaption { get; private set; } = CompareFrameWindow.Caption(CompareFrameWindow.DefaultSec);
+    public string StripCaption => HasBeforeStrip && HasAfterStrip ? CompareFrameWindow.Caption(StripDurationMs / 1000) : "1 block = 1 frame";
     public bool ShowStripCaption => HasBeforeStrip || HasAfterStrip;
 
     public ChartData? Chart { get; private set; }
+    public string RefreshLegend => Chart?.Reference is double hz ? $"{Words.Num(hz)} Hz" : "";
     /// <summary>How busy the PC was in each; only what both recordings have.</summary>
     public IReadOnlyList<SettingRow> PcUse { get; private set; } = Array.Empty<SettingRow>();
     public bool HasPcUse => PcUse.Count > 0;
-    /// <summary>PC averages present in both recordings, plus stutter counts.</summary>
+    /// <summary>Overview readings, including metrics recorded on only one side.</summary>
     public IReadOnlyList<CompareStatRow> PcAndStutters { get; private set; } = Array.Empty<CompareStatRow>();
 
     // ---- what the player changed ------------------------------------------------------------------------------------
     private IReadOnlyList<ChangeRow> _changes = Array.Empty<ChangeRow>();
-    private bool _showAll;
+    private bool _showAll, _differentGames;
     public ICommand ShowAllCommand { get; }
     public string OutcomeText { get; private set; } = "";
+    public IReadOnlyList<ChangeRow> RecordedSettings { get; private set; } = [];
     public IReadOnlyList<ChangeRow> Changes => _showAll
         ? _changes
         : _changes.Take(CollapsedCount).Select(c => c with { Group = null }).ToList();
     public bool HasChanges => _changes.Count > 0;
-    public bool ShowOutcome => !HasChanges || OutcomeText.Length > 0 && !_changes.Any() || AskPlayer;
     public bool HasMore => !_showAll && _changes.Count > CollapsedCount;
     public string ShowAllText => $"Show all {_changes.Count}";
-    public bool HasAsWritten => _changes.Any(c => c.AsWritten);
+    public bool HasAsWritten => _changes.Any(c => c.AsWritten) || RecordedSettings.Any(c => c.AsWritten);
     public string? AsWrittenNote => HasAsWritten ? Words.AsWrittenNote : null;
-    public IReadOnlyList<SettingRow> SystemChanges { get; private set; } = Array.Empty<SettingRow>();
+    public IReadOnlyList<ChangeRow> SystemChanges { get; private set; } = [];
     public bool HasSystemChanges => SystemChanges.Count > 0;
     public IReadOnlyList<string> Notices { get; private set; } = Array.Empty<string>();
     public string HowFound { get; private set; } = "";
+    public string BeforeSettingsNote { get; private set; } = "";
+    public string AfterSettingsNote { get; private set; } = "";
     public string? WhatChangedTip
     {
         get
@@ -175,26 +177,27 @@ public sealed class CompareViewModel : Observable
             return parts.Length > 0 ? string.Join("\n", parts) : null;
         }
     }
-    public IReadOnlyList<SettingRow> Notes { get; private set; } = Array.Empty<SettingRow>();
-    public bool HasNotes => Notes.Count > 0;
+    public string BeforeNote => Before?.Data.Meta.Notes.Trim() is { Length: > 0 } note ? note : "No notes";
+    public string AfterNote => PlayerNote.Trim() is { Length: > 0 } note ? note : "No notes";
     public bool AskPlayer { get; private set; }
 
     /// <summary>The player's answer, kept in the notes of the "after" recording.</summary>
     public string PlayerNote
     {
-        get => _b?.Meta.Notes ?? "";
+        get => After?.Data.Meta.Notes ?? "";
         set
         {
-            if (_b is null || _b.Meta.Notes == value) return;
-            _b.Meta.Notes = value;
-            _library.Save(_b.Meta);
+            if (After?.Data.Meta is not { } meta || meta.Notes == value) return;
+            meta.Notes = value;
+            _library.Save(meta);
+            Raise(nameof(AfterNote));
         }
     }
 
     /// <summary>A recording's settings were saved: work the comparison out again if it is on screen.</summary>
     public void RefreshSettings(string id)
     {
-        if (!Ready || _a!.Meta.Id != id && _b!.Meta.Id != id) return;
+        if (!Ready || Before!.Data.Meta.Id != id && After!.Data.Meta.Id != id) return;
         BuildSettings();
         BuildCautions();
         RaiseAll();
@@ -202,12 +205,7 @@ public sealed class CompareViewModel : Observable
 
     internal void PreviewMissingBeforeStrip()
     {
-        BeforeStripFrames = Array.Empty<double>();
-        BeforeStripLabel = "";
-        BeforeStripProblem = FrameSlice.Damaged;
-        StripCaption = HasBeforeStrip && HasAfterStrip
-            ? CompareFrameWindow.Caption(StripDurationMs / 1000.0)
-            : "1 block = 1 frame";
+        Before!.PreviewMissingStrip();
         RaiseAll();
     }
 
@@ -215,54 +213,57 @@ public sealed class CompareViewModel : Observable
     {
         static SystemSettings System(Analysed x) => SettingsHistory.SystemFor(x.Meta, x.Analysis.PresentModes.FirstOrDefault().Mode,
             x.Analysis.Limiter.Verdict == LimiterKind.Cap ? x.Analysis.Limiter.CapFps : null);
-        var report = SettingsHistory.Compare(_s.Store, _a!.Meta, System(_a), _b!.Meta, System(_b));
+        var a = Before!.Data; var b = After!.Data;
+        var first = SettingLines.Read(_s, a.Meta); var second = SettingLines.Read(_s, b.Meta);
+        BeforeSettingsNote = first.Lines.Count > 0 ? first.Note : first.EmptyTitle;
+        AfterSettingsNote = second.Lines.Count > 0 ? second.Note : second.EmptyTitle;
+        var report = SettingsHistory.Compare(a.Meta, System(a), first.Captured, b.Meta, System(b), second.Captured);
         var c = report.Comparison;
+        _differentGames = c.Outcome == ComparisonOutcome.DifferentGames;
         OutcomeText = c.Headline;
         SettingGroup? last = null;
         _changes = c.Changes.Select(x =>
         {
             var heading = x.Group == last ? null : SettingLines.Title(x.Group);
             last = x.Group;
-            return new ChangeRow(heading, x.Name, x.Before ?? "Not there", x.After ?? "Not there", x.IsRaw);
+            return new ChangeRow(heading, x.Name, x.Before ?? "Not there", x.After ?? "Not there", x.IsRaw, x.Kind.ToString());
         }).ToList();
-        SystemChanges = c.SystemChanges.Select(x => new SettingRow(x.Name, x.Before, x.After)).ToList();
+        RecordedSettings = CompareRows.Settings(first.Lines, second.Lines, c);
+        SystemChanges = c.SystemChanges.Select(x => new ChangeRow(null, x.Name, x.Before, x.After, false)).ToList();
         Notices = c.Notices;
         HowFound = report.HowFound is { } how ? $"Settings found using {how}." : "";
         AskPlayer = c.AskPlayer;
-        string before = _a.Meta.Notes.Trim(), after = _b.Meta.Notes.Trim();
-        Notes = before != after && !(AskPlayer && before.Length == 0)
-            ? new[] { new SettingRow("Your notes", before.Length > 0 ? before : "None", after.Length > 0 ? after : "None") }
-            : Array.Empty<SettingRow>();
     }
 
     private void BuildCautions()
     {
         if (!Ready) { Cautions = Array.Empty<string>(); return; }
-        var a = _a!.Analysis; var b = _b!.Analysis;
+        var a = Before!.Data.Analysis; var b = After!.Data.Analysis;
         var list = new List<string>();
-        string gameA = Words.GameName(_a.Meta), gameB = Words.GameName(_b.Meta);
-        bool sameGame = gameA == gameB;
-        if (!sameGame)
+        if (_differentGames)
             list.Add("Different games");
-        if (_a.Meta.CreatedUtc > _b.Meta.CreatedUtc)
+        if (Before.Data.Meta.CreatedUtc > After.Data.Meta.CreatedUtc)
             list.Add("Before is newer");
 
-        double durA = a.ToSec - a.FromSec, durB = b.ToSec - b.FromSec;
+        double durA = a.AnalysedSec, durB = b.AnalysedSec;
         double minDur = Math.Min(durA, durB), maxDur = Math.Max(durA, durB);
         if (minDur > 0 && maxDur >= 2.0 * minDur && maxDur - minDur >= 30)
             list.Add($"Different lengths ({Words.Duration(durA)} vs {Words.Duration(durB)})");
 
         bool capA = a.Limiter.Verdict == LimiterKind.Cap, capB = b.Limiter.Verdict == LimiterKind.Cap;
         static string Cap(LimiterResult l) => l.CapFps is double fps and > 0 ? $" ({Words.Num(fps)} FPS)" : "";
-        if (capA && capB)
-            list.Add($"Both capped{Cap(a.Limiter)}{(Cap(a.Limiter) == Cap(b.Limiter) ? "" : Cap(b.Limiter))}");
-        else if (capA)
-            list.Add($"Before capped{Cap(a.Limiter)}");
-        else if (capB)
-            list.Add($"After capped{Cap(b.Limiter)}");
+        if (capA && capB && Cap(a.Limiter) == Cap(b.Limiter))
+            list.Add($"Both capped{Cap(a.Limiter)}");
+        else
+        {
+            if (capA) list.Add($"Before capped{Cap(a.Limiter)}");
+            if (capB) list.Add($"After capped{Cap(b.Limiter)}");
+        }
 
-        if (sameGame && _changes.Count > 1)
+        if (!_differentGames && _changes.Count > 1)
             list.Add($"{_changes.Count} settings changed at once");
+        if (a.Excluded.Note is not null) list.Add("Before includes possible loading screens");
+        if (b.Excluded.Note is not null) list.Add("After includes possible loading screens");
         Cautions = list;
     }
 
@@ -300,180 +301,126 @@ public sealed class CompareViewModel : Observable
     private async Task Load()
     {
         int version = ++_version;
-        _a = _b = null; Error = ""; _showAll = false;
-        BeforeStripFrames = AfterStripFrames = Array.Empty<double>();
-        BeforeStripProblem = AfterStripProblem = "";
-        BeforeStripLabel = AfterStripLabel = "";
-        Cautions = Array.Empty<string>();
+        Before = After = null;
+        Heading = _first is not null && _first.Row.GameName == _second?.Row.GameName ? _first.Row.GameName : "Compare recordings";
+        Error = _first is not null && _first.Row.Meta.Id == _second?.Row.Meta.Id ? "Choose two different recordings to compare." : "";
+        _showAll = false;
+        _hardwareHover = null;
+        Cautions = [];
         RaiseAll();
-        if (_first is null || _second is null || !CanCompare) return;
+        if (_first is null || _second is null || !CanCompare || HasError) return;
         try
         {
             var metaA = _first.Row.Meta;
             var metaB = _second.Row.Meta;
             var a = await _analyser.Run(metaA);
+            if (version != _version) return;
             var b = await _analyser.Run(metaB);
             if (version != _version) return;
 
-            var windowSec = CompareFrameWindow.ChooseWindowSec(
-                CompareFrameWindow.LongestStutter(a.Analysis),
-                CompareFrameWindow.LongestStutter(b.Analysis));
-            var pickA = CompareFrameWindow.Pick(a.Analysis, windowSec);
-            var pickB = CompareFrameWindow.Pick(b.Analysis, windowSec);
-
-            var pathA = _s.Store.CsvPath(metaA.Id);
-            var pathB = _s.Store.CsvPath(metaB.Id);
-            var capA = a.Capture; var capB = b.Capture;
-            var sliceTaskA = Task.Run(() => FrameSlice.Read(pathA, capA.Name, capA.Pid, capA.Swap, pickA.From, pickA.To));
-            var sliceTaskB = Task.Run(() => FrameSlice.Read(pathB, capB.Name, capB.Pid, capB.Swap, pickB.From, pickB.To));
-            await Task.WhenAll(sliceTaskA, sliceTaskB);
-            if (version != _version) return;
-
-            _a = a; _b = b;
-            Build(windowSec, pickA, sliceTaskA.Result, pickB, sliceTaskB.Result);
+            _range.Load(Math.Max(a.Analysis.TotalSec, b.Analysis.TotalSec));
+            _range.All();
+            Before = new CompareRun(a, true, _range.Total, UpdateStrips);
+            After = new CompareRun(b, false, _range.Total, UpdateStrips);
+            Build();
+            UpdateStrips();
+            RaiseAll();
         }
         catch (Exception ex)
         {
             if (version != _version) return;
             _s.Log("Comparing failed: " + ex.Message);
+            Before = After = null;
             Error = Plain.Error(ex.Message);
+            RaiseAll();
         }
-        RaiseAll();
     }
 
-    private void Build(double windowSec, MomentPick pickA, FrameSliceResult sliceA, MomentPick pickB, FrameSliceResult sliceB)
+    private void UpdateStrips()
     {
-        var a = _a!.Analysis; var b = _b!.Analysis;
-        string gameA = Words.GameName(_a.Meta), gameB = Words.GameName(_b.Meta);
-        Heading = gameA == gameB ? gameA : "Compare recordings";
-        Headline = Words.CompareHeadline(a.Summary.AvgFps, b.Summary.AvgFps, a.Hitches.PerMin, b.Hitches.PerMin);
+        if (Before is not { } before || After is not { } after) return;
+        double seconds = CompareFrameWindow.ChooseWindowSec(before.Selected, after.Selected);
+        StripDurationMs = seconds * 1000;
+        before.ShowMoment(seconds);
+        after.ShowMoment(seconds);
+        Raise(nameof(StripDurationMs));
+        Raise(nameof(StripCaption));
+        Raise(nameof(ShowStripCaption));
+    }
 
-        bool sameDay = _a.Meta.CreatedUtc.ToLocalTime().Date == _b.Meta.CreatedUtc.ToLocalTime().Date;
-        string ShortWhen(RecordingMeta m)
-        {
-            var local = m.CreatedUtc.ToLocalTime();
-            return sameDay ? local.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture) : Words.When(local, DateTime.Now);
-        }
-        BeforeWhen = ShortWhen(_a.Meta);
-        BeforeAvg = Words.Num(a.Summary.AvgFps);
-        BeforeLow = Words.Num(a.Summary.P1Fps);
-        BeforeLimit = a.Limiter.Verdict;
-        BeforeLimitText = Words.LimitShort(a.Limiter.Verdict, a.Limiter.Confidence);
-        BeforeSlowFromMs = Hitches.Threshold(a.MedianMs);
-        BeforeStripLabel = pickA.Label;
-        BeforeStripFrames = sliceA.Frames.Select(f => f.Ms).ToList();
-        BeforeStripProblem = sliceA.Problem;
+    private void Build()
+    {
+        var a = Before!.Data.Analysis; var b = After!.Data.Analysis;
+        FrameRates = CompareRows.FrameRates(a, b);
+        RunDetails = CompareRows.Details(Before.Data, After.Data);
+        var meters = CompareRows.Pc(Before.Readings, After.Readings);
+        PcUse = meters.Where(m => m.Before != PcReadings.NotRead && m.After != PcReadings.NotRead)
+            .Select(m => new SettingRow(m.Name, m.Before, m.After)).ToList();
 
-        AfterWhen = ShortWhen(_b.Meta);
-        AfterAvg = Words.Num(b.Summary.AvgFps);
-        AfterLow = Words.Num(b.Summary.P1Fps);
-        AfterLimit = b.Limiter.Verdict;
-        AfterLimitText = Words.LimitShort(b.Limiter.Verdict, b.Limiter.Confidence);
-        AfterSlowFromMs = Hitches.Threshold(b.MedianMs);
-        AfterStripLabel = pickB.Label;
-        AfterStripFrames = sliceB.Frames.Select(f => f.Ms).ToList();
-        AfterStripProblem = sliceB.Problem;
-
-        StripDurationMs = windowSec * 1000.0;
-        StripCaption = HasBeforeStrip && HasAfterStrip
-            ? CompareFrameWindow.Caption(windowSec)
-            : "1 block = 1 frame";
-
-        // PC readings present in both recordings, plus stutters.
-        var sumA = PcReadings.Summarize(_a);
-        var sumB = PcReadings.Summarize(_b);
-        var beforeReadings = PcReadings.Readings(sumA);
-        var afterReadings = PcReadings.Readings(sumB);
-        PcUse = beforeReadings
-            .SelectMany(x => afterReadings.Where(y => y.Name == x.Name).Select(y => new SettingRow(x.Name, x.Value, y.Value)))
-            .ToList();
-
-        var rows = new List<CompareStatRow>();
-        static CompareStatRow Pair(string name, string before, string after, double shareA, double shareB) =>
-            new(name, before, after, Math.Clamp(shareA, 0, 1), Math.Clamp(shareB, 0, 1), $"{name}: before {before}, after {after}");
-        static (double A, double B) Ratio(double a, double b)
-        {
-            double max = Math.Max(a, b);
-            return max > 0 ? (a / max, b / max) : (0, 0);
-        }
-        static (double A, double B) AgainstCap(double a, double b, double cap) =>
-            cap > 0 ? (a / cap, b / cap) : Ratio(a, b);
-
-        foreach (var r in PcUse)
-        {
-            var (sa, sb) = r.Name switch
-            {
-                PcReadings.GraphicsUse => ((sumA?.GpuUtilPct?.Avg ?? 0) / 100.0, (sumB?.GpuUtilPct?.Avg ?? 0) / 100.0),
-                PcReadings.ProcessorUse => ((sumA?.CpuPct?.Avg ?? 0) / 100.0, (sumB?.CpuPct?.Avg ?? 0) / 100.0),
-                PcReadings.VideoMemory => AgainstCap(sumA?.VramUsedMb?.Avg ?? 0, sumB?.VramUsedMb?.Avg ?? 0, Math.Max(sumA?.VramTotalMb ?? 0, sumB?.VramTotalMb ?? 0)),
-                PcReadings.Ram => AgainstCap(sumA?.RamUsedGb?.Avg ?? 0, sumB?.RamUsedGb?.Avg ?? 0, Math.Max(sumA?.RamTotalGb ?? 0, sumB?.RamTotalGb ?? 0)),
-                _ => (0, 0),
-            };
-            rows.Add(Pair(r.Name, r.A, r.B, sa, sb));
-        }
-
-        double durA = a.ToSec - a.FromSec, durB = b.ToSec - b.FromSec;
+        double durA = a.AnalysedSec, durB = b.AnalysedSec;
         bool similarLength = Math.Max(durA, durB) <= Math.Max(1, Math.Min(durA, durB)) * 1.15;
+        var rows = new List<CompareStatRow>();
+        if (!similarLength) rows.Add(CompareRows.StutterRate(a.Hitches, b.Hitches));
+        rows.Add(CompareRows.Measure("Stutters total", a.Hitches.Count, b.Hitches.Count, higherIsBetter: similarLength ? false : null));
+        PcAndStutters = [.. rows, .. meters];
+        StutterStats = CompareRows.Stutters(a, b, showRate: similarLength);
+        DuringStutters = CompareRows.DuringStutters(a.Hitches, b.Hitches);
         if (similarLength)
         {
-            string label = Math.Round((durA + durB) / 2) >= 60
-                ? $"Stutters in {Math.Max(1, (int)Math.Round((durA + durB) / 120))} min"
-                : "Stutters";
-            var (sa, sb) = Ratio(a.Hitches.Count, b.Hitches.Count);
-            rows.Add(Pair(label, Words.Num(a.Hitches.Count), Words.Num(b.Hitches.Count), sa, sb));
             int dc = b.Hitches.Count - a.Hitches.Count;
-            double df = Math.Round(b.Summary.AvgFps - a.Summary.AvgFps);
-            string fpsPart = Math.Abs(Words.PercentChange(a.Summary.AvgFps, b.Summary.AvgFps)) < 3 || df == 0
-                ? "Same FPS"
-                : $"{(df > 0 ? "+" : "−")}{Words.Num(Math.Abs(df))} FPS";
+            string fpsPart = Words.CompareHeadline(a.Summary.AvgFps, b.Summary.AvgFps, 0, 0);
             Headline = dc == 0 ? fpsPart : $"{fpsPart}  ·  {(dc > 0 ? "+" : "−")}{Words.Num(Math.Abs(dc))} {(Math.Abs(dc) == 1 ? "stutter" : "stutters")}";
         }
         else
-        {
-            var (ra, rb) = Ratio(a.Hitches.PerMin, b.Hitches.PerMin);
-            rows.Add(Pair("Stutters per minute", Words.Num(a.Hitches.PerMin, "0.0"), Words.Num(b.Hitches.PerMin, "0.0"), ra, rb));
-            var (ca, cb) = Ratio(a.Hitches.Count, b.Hitches.Count);
-            rows.Add(Pair("Stutters total", Words.Num(a.Hitches.Count), Words.Num(b.Hitches.Count), ca, cb));
-        }
-        PcAndStutters = rows;
+            Headline = Words.CompareHeadline(a.Summary.AvgFps, b.Summary.AvgFps, a.Hitches.PerMin, b.Hitches.PerMin);
 
         BuildSettings();
         BuildCautions();
-        BuildChart();
+        BuildCharts();
     }
 
-    private void BuildChart()
+    private void Zoom(double from, double to)
     {
         if (!Ready) return;
-        var a = _a!.Analysis; var b = _b!.Analysis;
-        double longest = Math.Max(a.TotalSec, b.TotalSec);
-        ChartSeries Line(string name, RecordingAnalysis r, string brush, double thickness, bool dashed)
-        {
-            var points = r.Timeline.Select(p => new Point(r.FromSec + p.T, p.Frames > 0 ? p.AvgFps : double.NaN)).ToList();
-            return new ChartSeries(name, Smooth(points, 160), brush, thickness, dashed);
-        }
-        var series = new[] { Line("Before", a, "ChartCompareA", 1.8, true), Line("After", b, "Accent", 2.2, false) };
-        double top = series.SelectMany(s => s.Points).Where(p => !double.IsNaN(p.Y)).Select(p => p.Y).DefaultIfEmpty(60).Max();
-        double hz = _b.RefreshHz;
-        bool line = hz > 0 && top >= hz * 0.45;
-        Chart = new ChartData
-        {
-            XFrom = 0, XTo = Math.Max(1, longest), YMax = Math.Ceiling(Math.Max(top * 1.12, line ? hz * 1.08 : 0) / 10) * 10, Reference = line ? hz : null,
-            Series = series, XLabel = Words.Clock, ValueSuffix = " FPS",
-        };
+        _range.Set(from, to);
+        HardwareHoverTime = null;
+        BuildCharts();
+        Raise(nameof(IsZoomed));
+        Raise(nameof(RangeText));
+        Raise(nameof(Chart));
+        Raise(nameof(Hardware));
     }
 
-    private static List<Point> Smooth(List<Point> points, int max)
+    private void BuildCharts()
     {
-        if (points.Count <= max) return points;
-        var result = new List<Point>(max);
-        double step = points.Count / (double)max;
-        for (int i = 0; i < max; i++)
+        var first = Before!; var second = After!;
+        var a = first.Fps; var b = second.Fps;
+        var series = new List<ChartSeries>();
+        foreach (var run in new[] { first, second })
         {
-            var slice = points.Skip((int)(i * step)).Take(Math.Max(1, (int)step)).ToList();
-            var real = slice.Where(p => !double.IsNaN(p.Y)).ToList();
-            result.Add(new Point(slice[slice.Count / 2].X, real.Count > 0 ? real.Average(p => p.Y) : double.NaN));
+            // The chart reads the nearest point on hover. Stop at this run's edges, not the longer run's.
+            var analysis = run.Data.Analysis;
+            List<Point> Bound(IReadOnlyList<Point> points)
+            {
+                var line = points.ToList();
+                if (analysis.FromSec > 0) line.Insert(0, new Point(analysis.FromSec, double.NaN));
+                if (analysis.ToSec < _range.Total) line.Add(new Point(Math.Max(analysis.ToSec, line[^1].X), double.NaN));
+                return line;
+            }
+            var avg = Bound(run.Fps.Series[1].Points);
+            series.Add(new ChartSeries(run.Name, avg, run.BrushKey, run == first ? 1.8 : 2.2, run == first));
+            series.Add(new ChartSeries($"{run.Name} slowest", Bound(run.Fps.Series[0].Points), run.BrushKey, 0, Floor: avg));
         }
-        return result;
+        Chart = new ChartData
+        {
+            XFrom = _range.From, XTo = _range.To, YMax = Math.Max(a.YMax, b.YMax), Series = series,
+            Reference = first.Data.RefreshHz == second.Data.RefreshHz ? a.Reference ?? b.Reference : null,
+            XLabel = Words.Clock, ValueSuffix = " FPS",
+        };
+        var frameA = first.FrameTimes(_range); var frameB = second.FrameTimes(_range);
+        double top = Math.Max(frameA.YMax, frameB.YMax);
+        first.SetFrameChart(frameA, top);
+        second.SetFrameChart(frameB, top);
+        Hardware = CompareRows.Hardware(first, second, _range);
     }
 }

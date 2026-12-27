@@ -77,6 +77,13 @@ public static class SettingsHistory
     {
         var a = CapturedSettings.Read(Path.Combine(store.Root, before.Id), before.Process);
         var b = CapturedSettings.Read(Path.Combine(store.Root, after.Id), after.Process);
+        return Compare(before, beforeSystem, a, after, afterSystem, b);
+    }
+
+    /// <summary>Compare the same snapshots that are displayed alongside the changes.</summary>
+    public static ChangeReport Compare(RecordingMeta before, SystemSettings beforeSystem, CapturedSettings? a,
+                                       RecordingMeta after, SystemSettings afterSystem, CapturedSettings? b)
+    {
         static RecordingSettings Side(RecordingMeta m, CapturedSettings? c, SystemSettings system) => new()
         {
             StartedUtc = m.CreatedUtc, EndedUtc = m.CreatedUtc.AddSeconds(m.DurationSec), Start = c?.Primary, Later = c?.Later,

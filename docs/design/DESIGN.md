@@ -57,9 +57,9 @@ Use `Segoe UI Variable Text` (UI) and `Segoe UI Variable Display` (headings), fa
 - **Spacing (4px base):** `4, 8, 12, 16, 20, 24, 32, 44px`.
 - **Radii:** `4px` segments/badges, `6px` buttons/inputs/nav, `8px` keycaps/cards, `12px` modals/latest-result bar, `999px` pills and overlay.
 - **Shell:** `208px` left rail (`184px` below `1020px`; the window cannot be narrower than `900px`), fluid main pane with content capped at `1080px`. Centred content at `2560x1440`, zero horizontal scroll from `900x600` and at `150%` scaling.
-- **Report:** a header on every tab (game and time, verdict, average, 1% low, stutters, what held it back with its confidence,
-  pace ruler; actions Compare, Copy for AI and More) over five tabs: Overview, Smoothness, Hardware, Game settings, Notes
-  and trim. At `1280x800` Overview fits without scrolling. Below `760px` of tab width, side panels move under the main
+- **Report:** a header on every tab (game and time, average, 1% low, stutters, what held it back with its confidence;
+  actions Compare, Copy for AI and Delete) over four tabs: Overview, Stutters, Hardware and Settings.
+  At `1280x800` Overview fits without scrolling. Below `760px` of tab width, side panels move under the main
   column. Charts grow with the window height.
 
 ## Motion
@@ -78,7 +78,10 @@ Very little, on purpose: the progress bar while starting and saving is the only 
 - **Toggle switch:** `40x22px`; high-contrast thumb (`#101215` dark, `#FFFFFF` light) on `--accent`.
 - **Segmented control:** themes, overlay previews.
 - **Home:** hotkey headline and large keycaps (`Start now` appears only when the hotkey could not be registered), latest result card with the large pace ruler, limiter badge and smoothness sentence, then other games as rows with small pace rulers sharing one scale.
-- **Compare:** one page with no tabs. Before and After pickers (older is Before), verdict sentence and cautions, both runs' numbers beside real frame strips on the same time scale, frame rate over time in real minutes, what changed in the game (first 3 with `Show all`), and PC use and stutters.
+- **Compare:** one scrolling report, with the Before and After pickers pinned above aligned values and signed changes.
+  Overview previews the first 3 settings changes with `Show all`. Stutters has independently selectable spikes and
+  equal-duration frame strips. Hardware pairs readings on matching scales. Settings includes the full saved values,
+  recording details, notes and PC changes. Missing readings never count as zero or as a change.
 - **Disclosure (`Advanced`):** full-width hairline toggle with chevron.
 - **Settings:** one row per choice. Rarely changed choices sit under `Advanced`, closed to start with. The permission row
   appears only while permission is missing. One `Check what's wrong` button makes a test recording and a report, with
@@ -93,12 +96,12 @@ Very little, on purpose: the progress bar while starting and saving is the only 
 - **Left out stretches:** hatched, labelled with the reason, and the lines break there.
 - **PC readings:** graphics card use, processor use, video memory and memory, averages over the same part of the recording
   as the FPS. Neutral ink: higher use is neither good nor bad. A reading that wasn't taken says "Not read", never 0. On the
-  Hardware tab, graphics card (amber, solid) and processor (blue, dashed) use share one 0 to 100 axis.
+  Hardware tab, graphics card (amber) and processor (blue) use both run from 0 to 100.
 - **Pace ruler:** 1% low to average on one FPS scale, with a dashed line at the screen's refresh rate.
 - **Frame strip:** one block per frame, as wide as its time on screen; the stutter block is taller and labelled.
-- **Zoom and trim:** one time range is shared by Overview, Smoothness and Hardware (drag, or Shift+arrows then Enter,
+- **Zoom and trim:** one time range is shared by Overview, Stutters and Hardware (drag, or Shift+arrows then Enter,
   `+`/`-`; "Show all" resets) and never changes a number. Trim changes numbers everywhere and shows a marker beside the
-  tabs.
+  tabs. Compare shares zoom across both recordings in real minutes and respects their separate trims.
 
 ## Copy rules
 

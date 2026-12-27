@@ -6,7 +6,7 @@
 <title>What are 1% lows? Average FPS vs 1% low explained</title>
 <meta name="description" content="1% low FPS shows how bad your slowest moments were, which average FPS hides. What it means, how it is measured, what a good gap looks like and how to record it on Windows.">
 <link rel="canonical" href="https://gsnaeem.github.io/gamehitch/1-percent-lows/">
-<meta name="theme-color" content="#101215">
+<meta name="theme-color" content="#f7faf9">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="GameHitch">
 <meta property="og:title" content="What are 1% lows? Average FPS vs 1% low explained">
@@ -16,30 +16,58 @@
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"What are 1% lows? Average FPS vs 1% low explained","datePublished":"2026-12-26","dateModified":"2026-12-26","mainEntityOfPage":"https://gsnaeem.github.io/gamehitch/1-percent-lows/","image":"https://gsnaeem.github.io/gamehitch/images/report-dark-1280x800.png"}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23101215'/%3E%3Cpath d='M10 20h7v24h-7zM21 20h7v24h-7zM32 12h22v40H32z' fill='%23eab348'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<link rel="preload" href="../fonts/latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../fonts/font.css">
+<link rel="stylesheet" href="../site.css">
 <link rel="stylesheet" href="../guide.css">
+<script src="../menu.js" defer></script>
 </head>
 <body>
-<header class="wrap">
-  <strong><a href="../">GameHitch</a></strong>
-  <nav aria-label="Project"><a href="../">Home</a><a href="https://github.com/gsnaeem/gamehitch">GitHub</a></nav>
+<a class="skip" href="#main">Skip to content</a>
+<header class="masthead">
+  <div class="wrap">
+    <a class="brand" href="../" rel="home">GameHitch</a>
+    <button class="menu" type="button" hidden aria-controls="site-links" aria-expanded="false">Menu</button>
+    <nav id="site-links" aria-label="Main">
+      <a href="../#demo">How it works</a>
+      <a href="../#compare">Compare runs</a>
+      <a href="../#guides">Guides</a>
+      <a class="external" href="https://github.com/gsnaeem/gamehitch">GitHub</a>
+    </nav>
+  </div>
 </header>
 
-<main class="wrap">
-  <h1>What are 1% lows? Average FPS vs 1% low explained</h1>
-  <p class="lede">The 1% low is the frame rate you got during the slowest 1% of a game session. It exists because average FPS hides the moments that feel bad.</p>
-
+<main id="main">
+<header class="article-top sky">
+  <div class="wrap">
+    <div>
+      <h1 id="title">What are 1% lows? <span>Average FPS</span> vs <span>1% low</span> explained</h1>
+      <p class="lede">The 1% low is the frame rate you got during the slowest 1% of a game session. It exists because average FPS hides the moments that feel bad.</p>
+    </div>
+    <img src="../art/lows.webp" width="832" height="640" alt="">
+  </div>
+</header>
+<div class="reading wrap">
+<details class="contents" open>
+  <summary>In this guide</summary>
+  <nav aria-label="In this guide">
+    <a href="#average">What average FPS hides</a>
+    <a href="#calculation">Calculating a 1% low</a>
+    <a href="#good">Reading the gap</a>
+    <a href="#limits">What lows can&rsquo;t tell you</a>
+    <a href="#record">Recording your own lows</a>
+  </nav>
+</details>
+<article class="prose" aria-labelledby="title">
   <div class="key">
     <p><strong>Short answer:</strong> if your average is 120 FPS and your 1% low is 60, the game felt like 120 most of the time and like 60 at its worst. A small gap means smooth play. A big gap means stutter, even when the average looks great.</p>
   </div>
 
-  <h2>Why average FPS is not enough</h2>
+  <h2 id="average">Why average FPS is not enough</h2>
   <p>An average adds everything up and divides. A game can run at 8 ms per frame (125 FPS) for a whole minute, freeze for a quarter of a second, and still report an average above 120. You felt the freeze. The average barely moved.</p>
   <p>The 1% low is built to catch that. It looks at the worst part of the recording instead of the typical part.</p>
 
-  <h2>How a 1% low is worked out</h2>
+  <h2 id="calculation">How a 1% low is worked out</h2>
   <p>Games draw a new picture many times a second. Each picture is a frame, and each frame takes some number of milliseconds. Sort a recording by how long each part took, take the slowest 1%, and convert that back into a frame rate. That is the 1% low.</p>
   <p>Frame time and FPS are two views of the same thing: FPS is 1000 divided by the frame time in milliseconds.</p>
   <table>
@@ -54,7 +82,7 @@
   </table>
   <p>Tools do not all calculate it the same way. Some average the slowest 1% of frames. Some take the 99th percentile frame time. GameHitch reports the frame rate over the slowest 1% of the time. The results are close, but not identical, so only compare numbers that came from the same tool.</p>
 
-  <h2>What counts as a good 1% low</h2>
+  <h2 id="good">What counts as a good 1% low</h2>
   <p>There is no universal pass mark. These are rules of thumb for how uneven the game felt:</p>
   <ul>
     <li><strong>1% low close to the average</strong> (for example 100 against 120): frame delivery is even. This is what you want.</li>
@@ -63,14 +91,14 @@
   </ul>
   <p>The gap matters more than the number. A locked 60 FPS with a 1% low of 58 feels better than an average of 140 with a 1% low of 45.</p>
 
-  <h2>What 1% lows cannot tell you</h2>
+  <h2 id="limits">What 1% lows cannot tell you</h2>
   <ul>
     <li><strong>One bad frame is still hidden.</strong> A single 86 ms hitch in a 10 minute recording is far less than 1% of the time, so it barely changes the 1% low. If you suspect single hitches, look at a frame time chart with each stutter marked. GameHitch lists every frame that took at least 2.5 times as long as a typical one, and at least 8 ms longer.</li>
     <li><strong>It does not say why.</strong> A low 1% low only says the slow frames existed. The cause could be the graphics card, the processor, a frame limit or something the game itself is doing.</li>
     <li><strong>It depends on what you played.</strong> A menu, a loading screen and a firefight give very different numbers. Record the same part of the game each time.</li>
   </ul>
 
-  <h2>How to record your own 1% lows on Windows</h2>
+  <h2 id="record">How to record your own 1% lows on Windows</h2>
   <ol>
     <li><a href="https://github.com/gsnaeem/gamehitch/releases/latest">Install GameHitch</a>, sign out of Windows and back in once, then open it and wait for "Ready to record".</li>
     <li>Start your game and get to the part that feels uneven.</li>
@@ -78,16 +106,16 @@
     <li>Open the recording. The report shows average FPS, the 1% low and each stutter on a timeline.</li>
   </ol>
   <figure>
-    <img src="../images/report-dark-1280x800.png" width="1280" height="800" alt="GameHitch report with 123 FPS average, 101 1% low, 39 stutters and a frame rate chart">
+    <a class="screen" href="../images/report-dark-1280x800.png"><img src="../images/report-dark-1280x800.png" width="1280" height="800" loading="lazy" alt="GameHitch report with 123 FPS average, 101 1% low, 39 stutters and a frame rate chart"></a>
     <figcaption>A report using made-up sample data. The average is 123 FPS and the 1% low is 101.</figcaption>
   </figure>
   <p>To test whether a setting helped, change one thing, record the same kind of play again and use Compare to put the two runs side by side. <a href="../measure-frame-time/">How to measure frame time</a> covers other ways to capture the numbers.</p>
 
-  <div class="cta">
+  <div class="cta dark">
     <h2>Record your 1% lows for free</h2>
     <p>GameHitch is a free, open-source Windows app that records FPS and frame times with one hotkey, then reports the stutters and what was holding the frame rate back.</p>
-    <p><a class="button" href="https://github.com/gsnaeem/gamehitch/releases/latest">Download for Windows</a></p>
-    <p class="fine" style="color:var(--band2)">64-bit Windows 10 and 11. The installer is not code-signed yet, so SmartScreen may warn you.</p>
+    <p><a class="ts-button" href="https://github.com/gsnaeem/gamehitch/releases/latest">Download for Windows</a></p>
+    <p class="fine">64-bit Windows 10 and 11. The installer is not code-signed yet, so SmartScreen may warn you.</p>
   </div>
 
   <nav class="related" aria-label="More guides">
@@ -98,14 +126,20 @@
       <li><a href="../fps-benchmark-tools-compared/">CapFrameX, MSI Afterburner, PresentMon and GameHitch compared</a></li>
     </ul>
   </nav>
+</article>
+</div>
 </main>
 
-<footer class="wrap">
-  <p>MIT licence. Frame timing by Intel PresentMon.</p>
-  <a href="../">GameHitch</a>
-  <a href="https://github.com/gsnaeem/gamehitch/releases/latest">Download</a>
-  <a href="https://github.com/gsnaeem/gamehitch/blob/main/docs/GUIDE.md#limits">Limits</a>
-  <a href="https://github.com/gsnaeem/gamehitch/issues/new/choose">Report a problem</a>
+<footer class="site-footer">
+  <div class="wrap">
+    <a class="brand" href="../">GameHitch</a>
+    <p>MIT licence. Frame timing by Intel PresentMon.</p>
+    <nav aria-label="Project">
+      <a href="https://github.com/gsnaeem/gamehitch/releases/latest">Download</a>
+      <a href="https://github.com/gsnaeem/gamehitch/blob/main/docs/GUIDE.md#limits">Limits</a>
+      <a href="https://github.com/gsnaeem/gamehitch/issues/new/choose">Report a problem</a>
+    </nav>
+  </div>
 </footer>
 </body>
 </html>

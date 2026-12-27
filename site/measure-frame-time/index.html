@@ -6,7 +6,7 @@
 <title>How to measure frame time in PC games (free, Windows)</title>
 <meta name="description" content="How to measure frame time and FPS in any Windows game with free tools, how to read a frame time chart, and how to record a test you can repeat and compare.">
 <link rel="canonical" href="https://gsnaeem.github.io/gamehitch/measure-frame-time/">
-<meta name="theme-color" content="#101215">
+<meta name="theme-color" content="#f7faf9">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="GameHitch">
 <meta property="og:title" content="How to measure frame time in PC games (free, Windows)">
@@ -16,30 +16,58 @@
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"How to measure frame time in PC games (free, Windows)","datePublished":"2026-12-26","dateModified":"2026-12-26","mainEntityOfPage":"https://gsnaeem.github.io/gamehitch/measure-frame-time/","image":"https://gsnaeem.github.io/gamehitch/images/report-smoothness-dark-1280x800.png"}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23101215'/%3E%3Cpath d='M10 20h7v24h-7zM21 20h7v24h-7zM32 12h22v40H32z' fill='%23eab348'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<link rel="preload" href="../fonts/latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../fonts/font.css">
+<link rel="stylesheet" href="../site.css">
 <link rel="stylesheet" href="../guide.css">
+<script src="../menu.js" defer></script>
 </head>
 <body>
-<header class="wrap">
-  <strong><a href="../">GameHitch</a></strong>
-  <nav aria-label="Project"><a href="../">Home</a><a href="https://github.com/gsnaeem/gamehitch">GitHub</a></nav>
+<a class="skip" href="#main">Skip to content</a>
+<header class="masthead">
+  <div class="wrap">
+    <a class="brand" href="../" rel="home">GameHitch</a>
+    <button class="menu" type="button" hidden aria-controls="site-links" aria-expanded="false">Menu</button>
+    <nav id="site-links" aria-label="Main">
+      <a href="../#demo">How it works</a>
+      <a href="../#compare">Compare runs</a>
+      <a href="../#guides">Guides</a>
+      <a class="external" href="https://github.com/gsnaeem/gamehitch">GitHub</a>
+    </nav>
+  </div>
 </header>
 
-<main class="wrap">
-  <h1>How to measure frame time in PC games</h1>
-  <p class="lede">Frame time is how many milliseconds each frame stays on screen. It shows stutter that an FPS number hides. You can measure it in any Windows game with free tools, and you do not need to change the game.</p>
-
+<main id="main">
+<header class="article-top sky">
+  <div class="wrap">
+    <div>
+      <h1 id="title">How to measure <span>frame time</span> in PC games</h1>
+      <p class="lede">Frame time is how many milliseconds each frame stays on screen. It shows stutter that an FPS number hides. You can measure it in any Windows game with free tools, and you do not need to change the game.</p>
+    </div>
+    <img src="../art/time.webp" width="832" height="640" alt="">
+  </div>
+</header>
+<div class="reading wrap">
+<details class="contents" open>
+  <summary>In this guide</summary>
+  <nav aria-label="In this guide">
+    <a href="#fps">Frame time versus FPS</a>
+    <a href="#tools">Free tools</a>
+    <a href="#repeat">A repeatable test</a>
+    <a href="#chart">Reading the chart</a>
+    <a href="#record">Using GameHitch</a>
+  </nav>
+</details>
+<article class="prose" aria-labelledby="title">
   <div class="key">
     <p><strong>Short answer:</strong> use a tool that reads frame timing from Windows itself, such as Intel PresentMon or an app built on it. Record the part of the game that feels bad for a few minutes, then look at a frame time chart for spikes.</p>
   </div>
 
-  <h2>Frame time versus FPS</h2>
+  <h2 id="fps">Frame time versus FPS</h2>
   <p>FPS is how many frames arrive in one second. Frame time is how long each single frame took. They are the same information at different zoom levels: 60 FPS is 16.7 ms per frame, 120 FPS is 8.3 ms.</p>
   <p>The difference matters because an FPS counter updates about once a second. A frame that took 90 ms is gone inside that average. On a frame time chart it is a tall spike you can point at.</p>
 
-  <h2>Free ways to measure it</h2>
+  <h2 id="tools">Free ways to measure it</h2>
   <p>All of these work on Windows 10 and 11. They differ in how much they show live and how much they analyse afterwards.</p>
   <ul>
     <li><strong>Intel PresentMon.</strong> Free and open source. It reads frame timing from Windows event tracing and writes one row per frame to a file. Newer versions also have an overlay. It is the foundation for several other tools, and it gives you raw data to analyse yourself.</li>
@@ -48,7 +76,7 @@
     <li><strong>Built-in counters.</strong> Steam, the NVIDIA and AMD overlays and the Xbox Game Bar (Windows key + G) can show FPS. Most show an FPS number or a small graph rather than a per-frame chart, so they are good for a quick look but weaker for finding single hitches.</li>
   </ul>
 
-  <h2>How to run a test you can trust</h2>
+  <h2 id="repeat">How to run a test you can trust</h2>
   <ol>
     <li><strong>Pick one repeatable scene.</strong> A menu, a loading screen and a battle give very different results. Choose the part that stutters and use the same part every time.</li>
     <li><strong>Record for two to five minutes.</strong> Too short and one odd moment dominates. Too long and the play differs too much between runs.</li>
@@ -57,7 +85,7 @@
     <li><strong>Change one setting at a time</strong> and record again. If you change five things you cannot tell which one mattered.</li>
   </ol>
 
-  <h2>How to read a frame time chart</h2>
+  <h2 id="chart">How to read a frame time chart</h2>
   <ul>
     <li><strong>A low, flat line</strong> is smooth. The height does not matter as much as how steady it is.</li>
     <li><strong>A thick, wobbly line</strong> means frame delivery is uneven. It can feel rough even when the average is high.</li>
@@ -65,12 +93,12 @@
     <li><strong>Spikes in a pattern</strong> (every few seconds, or only when you turn quickly) point at something periodic in the game or the PC.</li>
   </ul>
   <figure>
-    <img src="../images/report-smoothness-dark-1280x800.png" width="1280" height="800" loading="lazy" alt="GameHitch Stutters tab with a frame time chart, the frames around one 86 ms stutter and counts of what the PC was waiting on">
+    <a class="screen" href="../images/report-smoothness-dark-1280x800.png"><img src="../images/report-smoothness-dark-1280x800.png" width="1280" height="800" loading="lazy" alt="GameHitch Stutters tab with a frame time chart, the frames around one 86 ms stutter and counts of what the PC was waiting on"></a>
     <figcaption>GameHitch's Stutters tab, with made-up sample data. Each stutter is marked, with the frames around it.</figcaption>
   </figure>
   <p>Numbers worth noting from each run are the average FPS, the <a href="../1-percent-lows/">1% low</a> and the count of stutters. GameHitch counts a stutter as a frame that took at least 2.5 times as long as a typical one and at least 8 ms longer.</p>
 
-  <h2>Measuring with GameHitch</h2>
+  <h2 id="record">Measuring with GameHitch</h2>
   <ol>
     <li><a href="https://github.com/gsnaeem/gamehitch/releases/latest">Install it</a>, sign out of Windows and back in once, then open it and wait for "Ready to record".</li>
     <li>Start your game. If it has strict anti-cheat, wait for "Ready to record" first, because some anti-cheat systems stop Windows from starting frame timing once the game is running.</li>
@@ -79,11 +107,11 @@
   </ol>
   <p>Recordings stay on your PC. GameHitch does not inject into the game, change game files or install a driver. No anti-cheat company has reviewed or approved it, so if you are unsure, ask your game's publisher.</p>
 
-  <div class="cta">
+  <div class="cta dark">
     <h2>Measure it in your own game</h2>
     <p>GameHitch is a free, open-source Windows app. One hotkey records frame times, and the report marks every stutter.</p>
-    <p><a class="button" href="https://github.com/gsnaeem/gamehitch/releases/latest">Download for Windows</a></p>
-    <p class="fine" style="color:var(--band2)">64-bit Windows 10 and 11. The installer is not code-signed yet, so SmartScreen may warn you.</p>
+    <p><a class="ts-button" href="https://github.com/gsnaeem/gamehitch/releases/latest">Download for Windows</a></p>
+    <p class="fine">64-bit Windows 10 and 11. The installer is not code-signed yet, so SmartScreen may warn you.</p>
   </div>
 
   <nav class="related" aria-label="More guides">
@@ -94,14 +122,20 @@
       <li><a href="../fps-benchmark-tools-compared/">CapFrameX, MSI Afterburner, PresentMon and GameHitch compared</a></li>
     </ul>
   </nav>
+</article>
+</div>
 </main>
 
-<footer class="wrap">
-  <p>MIT licence. Frame timing by Intel PresentMon.</p>
-  <a href="../">GameHitch</a>
-  <a href="https://github.com/gsnaeem/gamehitch/releases/latest">Download</a>
-  <a href="https://github.com/gsnaeem/gamehitch/blob/main/docs/GUIDE.md#limits">Limits</a>
-  <a href="https://github.com/gsnaeem/gamehitch/issues/new/choose">Report a problem</a>
+<footer class="site-footer">
+  <div class="wrap">
+    <a class="brand" href="../">GameHitch</a>
+    <p>MIT licence. Frame timing by Intel PresentMon.</p>
+    <nav aria-label="Project">
+      <a href="https://github.com/gsnaeem/gamehitch/releases/latest">Download</a>
+      <a href="https://github.com/gsnaeem/gamehitch/blob/main/docs/GUIDE.md#limits">Limits</a>
+      <a href="https://github.com/gsnaeem/gamehitch/issues/new/choose">Report a problem</a>
+    </nav>
+  </div>
 </footer>
 </body>
 </html>

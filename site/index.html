@@ -8,7 +8,7 @@
 <link rel="canonical" href="https://gsnaeem.github.io/gamehitch/">
 <meta name="google-site-verification" content="hYozeuxN8rbFnhysVFiGLP1AjRzddw9NUG91qTfU_1w">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23101215'/%3E%3Cpath d='M10 20h7v24h-7zM21 20h7v24h-7zM32 12h22v40H32z' fill='%23eab348'/%3E%3C/svg%3E">
-<meta name="theme-color" content="#101215">
+<meta name="theme-color" content="#f7faf9">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="GameHitch">
 <meta property="og:title" content="GameHitch: find out why your game stutters">
@@ -20,214 +20,239 @@
 <meta property="og:image:alt" content="A GameHitch report with average FPS, 1% low, stutters and a frame rate chart, using made-up sample data">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"GameHitch","description":"Records FPS and frame times in Windows games and reports stutters and what is holding the frame rate back.","applicationCategory":"UtilitiesApplication","operatingSystem":"Windows 10, Windows 11","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://gsnaeem.github.io/gamehitch/","downloadUrl":"https://github.com/gsnaeem/gamehitch/releases/latest","sameAs":"https://github.com/gsnaeem/gamehitch","screenshot":"https://gsnaeem.github.io/gamehitch/images/report-dark-1280x800.png","license":"https://opensource.org/license/mit"}</script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
-<style>
-:root{--page:#eef0f2;--ink:#14171b;--ink2:#414954;--rule:#c9ced6;--link:#0a6854;--band:#101215;--band2:#b6bdc9;--frame:#6f7a8c;--hitch:#eab348}
-*{box-sizing:border-box}
-body{margin:0;background:var(--page);color:var(--ink);font:400 1.0625rem/1.6 Archivo,"Segoe UI",system-ui,sans-serif}
-.wrap{max-width:1100px;margin:0 auto;padding:0 24px}
-a{color:var(--link);text-underline-offset:3px}
-a:focus-visible,button:focus-visible{outline:3px solid #2a7de1;outline-offset:3px}
-h1,h2,h3{line-height:1.1;text-wrap:balance}
-h1{font-size:clamp(2.6rem,7.4vw,5.25rem);font-weight:800;font-stretch:118%;letter-spacing:-.025em;line-height:.98;margin:0 0 24px;max-width:15ch}
-h2{font-size:clamp(1.6rem,3.4vw,2.35rem);font-weight:750;font-stretch:112%;letter-spacing:-.015em;margin:0 0 16px}
-h3{font-size:1.0625rem;margin:0 0 4px}
-p{margin:0 0 16px;max-width:66ch}
-header.wrap{display:flex;justify-content:space-between;align-items:center;gap:16px;padding-top:20px;padding-bottom:20px}
-header strong{font-stretch:118%;font-weight:800;font-size:1.15rem}
-header nav a{margin-left:20px;color:var(--ink)}
-.hero{padding-top:48px;padding-bottom:56px}
-.lede{font-size:1.25rem;color:var(--ink2);max-width:56ch}
-.get{display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px;margin:28px 0 12px}
-.button{background:var(--ink);color:#fff;padding:14px 26px;border-radius:6px;font-weight:700;text-decoration:none}
-.button:hover{background:#2b323b}
-.fine{font-size:.9rem;color:var(--ink2);margin:0}
-
-.band{background:var(--band);color:#eceef2;padding:56px 0 48px}
-.band p{color:var(--band2)}
-.strip{display:flex;gap:2px;align-items:flex-end;height:132px;margin:40px 0 8px}
-.strip i{flex:var(--ms) 1 0;min-width:0;height:64px;background:var(--frame);border-radius:2px}
-.strip i.long{height:104px;background:var(--hitch);position:relative}
-.strip i.long::after{content:"86 ms";position:absolute;left:0;right:0;bottom:100%;text-align:center;font:700 .95rem/1.8 Archivo,"Segoe UI",sans-serif;font-style:normal;color:var(--hitch);white-space:nowrap}
-.strip i.on{background:#fff}
-.scale{display:flex;justify-content:space-between;font-size:.85rem;color:var(--band2);border-top:1px solid #3e4654;padding-top:6px;margin-bottom:24px}
-.play{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px}
-.play button{font:600 1rem Archivo,"Segoe UI",sans-serif;background:none;color:#eceef2;border:1px solid #6f7a8c;border-radius:6px;padding:10px 18px;cursor:pointer}
-.play button:hover{border-color:#eceef2}
-.play output{color:var(--band2);font-variant-numeric:tabular-nums}
-
-section.wrap{padding-top:88px}
-figure{margin:32px 0}
-figure img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid var(--rule)}
-figcaption{font-size:.9rem;color:var(--ink2);margin-top:10px;max-width:72ch}
-dl{margin:40px 0 0;border-top:1px solid var(--rule)}
-dl div{display:grid;grid-template-columns:14rem 1fr;gap:8px 32px;padding:16px 0;border-bottom:1px solid var(--rule)}
-dt{font-weight:700}
-dd{margin:0;color:var(--ink2);max-width:62ch}
-ol{padding-left:1.3em;max-width:66ch;margin:0 0 20px}
-ol li{margin-bottom:8px;padding-left:6px}
-ol li::marker{font-weight:800}
-kbd{font:700 .85em Consolas,"Cascadia Mono",monospace;background:#fff;border:1px solid var(--rule);border-bottom-width:3px;border-radius:5px;padding:1px 7px;white-space:nowrap}
-.notice{width:420px;max-width:100%;height:auto;border-radius:10px;display:block}
-.notice+.fine{margin:8px 0 20px}
-.facts{display:grid;grid-template-columns:1fr 1fr;gap:8px 56px;margin-top:28px}
-.facts p{color:var(--ink2)}
-footer.wrap{margin-top:96px;border-top:1px solid var(--rule);padding-top:24px;padding-bottom:48px;font-size:.95rem;color:var(--ink2)}
-footer a{margin-right:20px;display:inline-block}
-@media (max-width:720px){
-  .wrap{padding-left:18px;padding-right:18px}
-  .hero{padding-top:24px;padding-bottom:40px}
-  h1{font-stretch:100%}
-  .strip{gap:1px}
-  dl div,.facts{grid-template-columns:1fr}
-  section.wrap{padding-top:64px}
-  /* a full 1280px window is unreadable on a phone: crop past the app's side rail */
-  figure img{aspect-ratio:1;object-fit:cover;object-position:45% 0}
-  figure img.wide{aspect-ratio:5/4;object-position:77% 0}
-}
-</style>
+<link rel="preload" href="fonts/latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="fonts/font.css">
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="home.css">
+<script src="menu.js" defer></script>
+<script src="sample.js" defer></script>
 </head>
 <body>
-<header class="wrap">
-  <strong>GameHitch</strong>
-  <nav aria-label="Project"><a href="https://github.com/gsnaeem/gamehitch/blob/main/docs/GUIDE.md">User guide</a><a href="https://github.com/gsnaeem/gamehitch">GitHub</a></nav>
+<a class="skip" href="#main">Skip to content</a>
+<header class="masthead">
+  <div class="wrap">
+    <a class="brand" href="./" rel="home">GameHitch</a>
+    <button class="menu" type="button" hidden aria-controls="site-links" aria-expanded="false">Menu</button>
+    <nav id="site-links" aria-label="Main">
+      <a href="#demo">How it works</a>
+      <a href="#compare">Compare runs</a>
+      <a href="#guides">Guides</a>
+      <a class="external" href="https://github.com/gsnaeem/gamehitch">GitHub</a>
+    </nav>
+  </div>
 </header>
 
-<main>
-<div class="wrap hero">
-  <h1>Find out why your game stutters</h1>
-  <p class="lede">GameHitch records FPS and frame times while you play. Afterwards it reports the stutters and whether the graphics card, the processor or a frame-rate limit was holding you back. It is a free, open-source app for Windows 10 and 11.</p>
-  <p class="get"><a class="button" href="https://github.com/gsnaeem/gamehitch/releases/latest">Download for Windows</a><a href="https://github.com/gsnaeem/gamehitch">Read the source code</a></p>
-  <p class="fine">64-bit only. The installer is not code-signed yet, so Windows SmartScreen may warn you.</p>
-</div>
-
-<div class="band">
-  <div class="wrap">
-    <h2>123 FPS on average, and it still froze</h2>
-    <p>Below is half a second of a made-up sample recording. Each block is one frame, as wide as the time it stayed on screen. Most frames took about 8 ms. One took 86 ms, and you see that as a hitch. An average FPS counter barely moves.</p>
-    <div class="strip" id="strip" role="img" aria-label="52 frames over half a second. 51 take about 8 milliseconds each. One takes 86 milliseconds."><i style="--ms:8.11"></i><i style="--ms:8.31"></i><i style="--ms:7.91"></i><i style="--ms:8.21"></i><i style="--ms:8.01"></i><i style="--ms:8.41"></i><i style="--ms:7.81"></i><i style="--ms:8.11"></i><i style="--ms:8.11"></i><i style="--ms:8.31"></i><i style="--ms:7.91"></i><i style="--ms:8.21"></i><i style="--ms:8.01"></i><i style="--ms:8.41"></i><i style="--ms:7.81"></i><i style="--ms:8.11"></i><i style="--ms:8.11"></i><i style="--ms:8.31"></i><i style="--ms:7.91"></i><i style="--ms:8.21"></i><i style="--ms:8.01"></i><i style="--ms:8.41"></i><i style="--ms:7.81"></i><i style="--ms:8.11"></i><i style="--ms:8.11"></i><i style="--ms:8.31"></i><i style="--ms:7.91"></i><i style="--ms:8.21"></i><i style="--ms:8.01"></i><i style="--ms:8.41"></i><i class="long" style="--ms:86"></i><i style="--ms:8.11"></i><i style="--ms:8.21"></i><i style="--ms:7.81"></i><i style="--ms:8.31"></i><i style="--ms:8.01"></i><i style="--ms:8.11"></i><i style="--ms:7.91"></i><i style="--ms:8.41"></i><i style="--ms:8.11"></i><i style="--ms:8.21"></i><i style="--ms:7.81"></i><i style="--ms:8.31"></i><i style="--ms:8.01"></i><i style="--ms:8.11"></i><i style="--ms:7.91"></i><i style="--ms:8.41"></i><i style="--ms:8.11"></i><i style="--ms:8.21"></i><i style="--ms:7.81"></i><i style="--ms:8.31"></i><i style="--ms:8.01"></i></div>
-    <div class="scale" aria-hidden="true"><span>0 s</span><span>0.25 s</span><span>0.5 s</span></div>
-    <div class="play" id="play" hidden>
-      <button type="button">Play it 10 times slower</button>
-      <output></output>
+<main id="main">
+  <section class="opening sky">
+    <div class="wrap">
+      <div class="intro">
+        <h1>Find out why<br> your game<br> stutters.</h1>
+        <p>GameHitch records FPS and frame times with one hotkey. See where your game slowed down and what to try next.</p>
+        <div class="actions">
+          <a class="ts-button" href="https://github.com/gsnaeem/gamehitch/releases/latest">Download for Windows</a>
+          <a href="#report">View sample report</a>
+        </div>
+        <p class="fine">Free and open source. <span>Windows 10/11 (64-bit).</span> <a href="#install">Install notes</a></p>
+      </div>
+      <img class="hero-art" src="art/frames.webp" srcset="art/frames-small.webp 960w, art/frames.webp 2048w"
+           sizes="(max-width: 800px) 100vw, (max-width: 1490px) 63vw, 940px"
+           width="2048" height="1580" fetchpriority="high" alt="A sequence of thin glass frames interrupted by one wide amber frame">
     </div>
-  </div>
-</div>
+  </section>
 
-<section class="wrap">
-  <h2>The report after each recording</h2>
-  <p>Press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>F9</kbd> in the part of the game that stutters, play it, and press the same keys again. The report is then waiting in GameHitch.</p>
-  <figure>
-    <a href="images/report-dark-1280x800.png"><img src="images/report-dark-1280x800.png" width="1280" height="800" alt="GameHitch report for Battlefield 6: 123 FPS average, 101 1% low, 39 stutters, processor with low confidence, FPS over time and PC usage"></a>
-    <figcaption>A report with made-up sample data. Select any screenshot to see it full size.</figcaption>
-  </figure>
-  <dl>
-    <div><dt>Average FPS and 1% low</dt><dd>The 1% low is the frame rate over the slowest 1% of the time. A wide gap between it and the average means uneven play.</dd></div>
-    <div><dt>Stutters</dt><dd>Every frame that took at least 2.5 times as long as a typical one, and at least 8 ms longer, marked on a timeline.</dd></div>
-    <div><dt>What held it back</dt><dd>Graphics card, processor, frame-rate limit or unclear, with a confidence level. It is an estimate based on how busy the graphics card was.</dd></div>
-    <div><dt>What to try</dt><dd>One next step, such as closing background apps and recording again.</dd></div>
-    <div><dt>Hardware readings</dt><dd>Graphics card use, processor use and memory. NVIDIA cards also give temperature, power and clock speed. There is no CPU temperature.</dd></div>
-  </dl>
-  <figure>
-    <a href="images/report-smoothness-dark-1280x800.png"><img src="images/report-smoothness-dark-1280x800.png" width="1280" height="800" loading="lazy" alt="Stutters tab: a frame time chart, the frames around one 86 ms stutter, and counts of what the PC was waiting on"></a>
-    <figcaption>The Stutters tab shows the frames around each stutter and what the PC was waiting on at the time. GameHitch cannot see inside the game, so it cannot tell you what caused one. Sample data.</figcaption>
-  </figure>
-</section>
+  <section id="demo" class="dark demo" aria-labelledby="sample-title">
+    <div class="wrap">
+      <div class="split">
+        <h2 id="sample-title">123 FPS, and it still froze.</h2>
+        <p>Here&rsquo;s half a second from a ten-minute example run. Each block is one frame, as wide as the time it stayed on screen. Most took about 8 ms. One took 86 ms.</p>
+      </div>
+      <div class="tape">
+        <div id="strip" role="img" aria-label="52 frames over half a second. Frame 31 took 86 milliseconds, about ten times as long as its neighbours.">
+          <i style="--ms:8.11"></i><i style="--ms:8.31"></i><i style="--ms:7.91"></i><i style="--ms:8.21"></i><i style="--ms:8.01"></i><i style="--ms:8.41"></i><i style="--ms:7.81"></i><i style="--ms:8.11"></i>
+          <i style="--ms:8.11"></i><i style="--ms:8.31"></i><i style="--ms:7.91"></i><i style="--ms:8.21"></i><i style="--ms:8.01"></i><i style="--ms:8.41"></i><i style="--ms:7.81"></i><i style="--ms:8.11"></i>
+          <i style="--ms:8.11"></i><i style="--ms:8.31"></i><i style="--ms:7.91"></i><i style="--ms:8.21"></i><i style="--ms:8.01"></i><i style="--ms:8.41"></i><i style="--ms:7.81"></i><i style="--ms:8.11"></i>
+          <i style="--ms:8.11"></i><i style="--ms:8.31"></i><i style="--ms:7.91"></i><i style="--ms:8.21"></i><i style="--ms:8.01"></i><i style="--ms:8.41"></i>
+          <i class="long" style="--ms:86"></i>
+          <i style="--ms:8.11"></i><i style="--ms:8.21"></i><i style="--ms:7.81"></i><i style="--ms:8.31"></i><i style="--ms:8.01"></i><i style="--ms:8.11"></i><i style="--ms:7.91"></i><i style="--ms:8.41"></i>
+          <i style="--ms:8.11"></i><i style="--ms:8.21"></i><i style="--ms:7.81"></i><i style="--ms:8.31"></i><i style="--ms:8.01"></i><i style="--ms:8.11"></i><i style="--ms:7.91"></i><i style="--ms:8.41"></i>
+          <i style="--ms:8.11"></i><i style="--ms:8.21"></i><i style="--ms:7.81"></i><i style="--ms:8.31"></i><i style="--ms:8.01"></i>
+        </div>
+        <input id="seek" hidden type="range" step="any" aria-label="Inspect a frame" aria-describedby="seek-help">
+      </div>
+      <div class="scale" aria-hidden="true"><span>0 ms</span><span>125 ms</span><span>250 ms</span><span>375 ms</span><span>500 ms</span></div>
+      <div id="play" hidden>
+        <button type="button" id="playback">Play 10&times; slower</button>
+        <button type="button" id="reset" aria-label="Return to the stutter" title="Return to the stutter">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 11a9 9 0 1 1 2.5 7M3 4v7h7"/>
+          </svg>
+        </button>
+        <p id="seek-help">Drag across the frames or use the arrow keys.</p>
+        <output for="seek" aria-live="off"></output>
+      </div>
+    </div>
+  </section>
 
-<section class="wrap">
-  <h2>Check whether a settings change helped</h2>
-  <ol>
-    <li>Record a few minutes of the part that stutters.</li>
-    <li>Change one setting in the game.</li>
-    <li>Record the same kind of play again.</li>
-    <li>Open Compare and pick the two recordings.</li>
-  </ol>
-  <p>For games whose settings files GameHitch can read, it lists what changed between the two runs. It cannot read every game. You can write your settings in the Notes box instead.</p>
-  <figure>
-    <a href="images/compare-light-1280x800.png"><img class="wide" src="images/compare-light-1280x800.png" width="1280" height="800" loading="lazy" alt="Compare page: 23 more FPS and 28 more stutters, with both runs' frames, frame rate over time and the settings that changed"></a>
-    <figcaption>This sample run gained 23 FPS and 28 stutters. GameHitch warns that 14 settings changed at once, so you cannot tell which one did it. Sample data.</figcaption>
-  </figure>
-</section>
-
-<section class="wrap">
-  <h2>Set it up once</h2>
-  <ol>
-    <li><a href="https://github.com/gsnaeem/gamehitch/releases/latest">Download the installer</a> and run it.</li>
-    <li>Sign out of Windows and back in, so recording does not ask for administrator approval each time.</li>
-    <li>Open GameHitch, wait for "Ready to record", then start your game.</li>
-  </ol>
-  <p>If your game has strict anti-cheat, wait for "Ready to record" before you start it. Some anti-cheat systems stop Windows from starting frame timing once the game is running.</p>
-  <img class="notice" src="images/overlay-recording-dark-1280x800.png" width="420" height="100" loading="lazy" alt="On-screen notice reading: Recording, Ctrl+Shift+F9 to stop">
-  <p class="fine">The notice that appears when a recording starts. You can turn it off.</p>
-  <p>There is also a portable zip. <a href="https://github.com/gsnaeem/gamehitch/blob/main/docs/INSTALL.md">The install page</a> covers it, along with checksums and uninstalling.</p>
-</section>
-
-<section class="wrap">
-  <h2>Anti-cheat and privacy</h2>
-  <div class="facts">
+  <section class="capture wrap split">
     <div>
-      <h3>What it does to your game</h3>
-      <p>Frame timing comes from Windows event tracing, read by Intel PresentMon running as a separate program. GameHitch does not inject into or hook the game, change game files or install a driver.</p>
+      <h2>Record without leaving the game.</h2>
+      <p>Press <strong>Ctrl + Shift + F9</strong> when the game starts to hitch. Play for a few minutes and press the same keys to stop.</p>
+      <p>A <a href="images/overlay-recording-dark-1280x800.png">short recording notice</a> is the only thing you see over the game. You can turn it off.</p>
     </div>
-    <div>
-      <h3>No anti-cheat approval</h3>
-      <p>No anti-cheat company has reviewed or approved GameHitch, so it cannot be promised safe. If you are unsure, ask your game's publisher before you use it.</p>
+    <div class="hotkey" aria-hidden="true">
+      <kbd>Ctrl</kbd><span>+</span><kbd>Shift</kbd><span>+</span><kbd>F9</kbd>
     </div>
-    <div>
-      <h3>Your recordings stay on your PC</h3>
-      <p>There is no account and no usage tracking. The app's only network request is a weekly download of a public list of where games keep their settings, which you can turn off.</p>
-    </div>
-    <div>
-      <h3>AI assistants are optional</h3>
-      <p>GameHitch has no AI built in. You can copy a report into a chat assistant, or connect Claude Code, Codex CLI, Gemini CLI, Cursor or Claude Desktop through a local, read-only <a href="https://github.com/gsnaeem/gamehitch/blob/main/docs/MCP.md">MCP server</a>. What the assistant reads goes wherever that assistant sends it.</p>
-    </div>
-  </div>
-</section>
+  </section>
 
-<section class="wrap">
-  <h2>Guides</h2>
-  <dl>
-    <div><dt><a href="1-percent-lows/">What are 1% lows?</a></dt><dd>Why average FPS hides stutter, and how to read the gap between the two.</dd></div>
-    <div><dt><a href="measure-frame-time/">How to measure frame time</a></dt><dd>Free ways to record it in any Windows game, and how to run a test you can repeat.</dd></div>
-    <div><dt><a href="fix-game-stuttering/">Why your game stutters</a></dt><dd>Tell whether the graphics card, the processor or a frame cap is the limit, then change one thing.</dd></div>
-    <div><dt><a href="fps-benchmark-tools-compared/">FPS tools compared</a></dt><dd>CapFrameX, MSI Afterburner, PresentMon and GameHitch, and which suits what.</dd></div>
-  </dl>
-</section>
+  <section class="report wrap" id="report" aria-labelledby="report-title">
+    <div class="tour" role="group" aria-label="Sample report views">
+      <h2 id="report-title">Inside a recording</h2>
+      <input class="visually-hidden" type="radio" name="view" id="overview" aria-controls="summary" checked>
+      <label for="overview">Overview</label>
+      <input class="visually-hidden" type="radio" name="view" id="stutters" aria-controls="spikes">
+      <label for="stutters">Stutters</label>
+      <input class="visually-hidden" type="radio" name="view" id="hardware" aria-controls="readings">
+      <label for="hardware">Hardware</label>
+      <figure id="summary">
+        <a class="screen" href="images/report-dark-1280x800.png">
+          <img src="images/report-dark-1280x800.png" width="1280" height="800" loading="lazy" alt="GameHitch report for Battlefield 6: 123 FPS average, 101 1% low, 39 stutters, processor with low confidence, FPS over time and PC usage">
+        </a>
+        <figcaption>
+          <dl>
+            <dt>Average FPS and 1% low</dt>
+            <dd>This run averaged 123 FPS. During the slowest 1% of the time, it ran at 101 FPS. A bigger gap means less even play.</dd>
+            <dt>What held it back</dt>
+            <dd>GameHitch estimates whether the graphics card, processor or a frame-rate limit set the pace. It tells you how confident it is.</dd>
+            <dt>One thing to try</dt>
+            <dd>Here, the next test is to close background apps and overlays, then record again.</dd>
+          </dl>
+        </figcaption>
+      </figure>
+      <figure id="spikes">
+        <a class="screen" href="images/report-smoothness-dark-1280x800.png">
+          <img src="images/report-smoothness-dark-1280x800.png" width="1280" height="800" loading="lazy" alt="Stutters tab: a frame time chart, the frames around one 86 ms stutter and counts of what the PC was waiting on">
+        </a>
+        <figcaption>
+          <dl>
+            <dt>Every spike in context</dt>
+            <dd>Pick a stutter on the timeline to see the frames immediately before and after it.</dd>
+            <dt>What counts as a stutter</dt>
+            <dd>A frame at least 2.5 times as long as a typical frame and at least 8 ms longer. A burst of slow frames counts as one stutter.</dd>
+            <dt>What the PC was doing</dt>
+            <dd>See which part was busy or waiting. GameHitch cannot see inside the game, so it cannot prove what caused a stutter.</dd>
+          </dl>
+        </figcaption>
+      </figure>
+      <figure id="readings">
+        <a class="screen" href="images/report-hardware-dark-1280x800.png">
+          <img src="images/report-hardware-dark-1280x800.png" width="1280" height="800" loading="lazy" alt="Hardware report with aligned charts of graphics card and processor use, temperature, power, clock speed and memory">
+        </a>
+        <figcaption>
+          <dl>
+            <dt>One timeline for the whole PC</dt>
+            <dd>Check graphics card and processor use at the same moment. Zoom in on the part that felt rough.</dd>
+            <dt>Memory use</dt>
+            <dd>See how much video memory and system memory all your programs used together.</dd>
+            <dt>Extra readings on NVIDIA cards</dt>
+            <dd>Check graphics card temperature, power and clock speed. GameHitch does not read CPU temperature.</dd>
+          </dl>
+        </figcaption>
+      </figure>
+    </div>
+    <p class="fine">Sample data. Select a screenshot to see it full size.</p>
+  </section>
+
+  <section class="compare sky" id="compare">
+    <div class="wrap">
+      <div>
+        <h2>Did that setting help?</h2>
+        <p>Change one setting, record the same scene again, then pick both runs in Compare. Scroll through FPS, stutters, hardware readings and game settings side by side.</p>
+        <p>In this example, the second run gained <strong>23 FPS</strong> but had <strong>28 more stutters</strong>. Fourteen settings changed together, so you can&rsquo;t tell which one mattered.</p>
+        <a href="measure-frame-time/#repeat">How to run a repeatable test</a>
+      </div>
+      <figure>
+        <a class="screen" href="images/compare-light-1280x800.png">
+          <img src="images/compare-light-1280x800.png" width="1280" height="800" loading="lazy" alt="Compare shows 99.3 versus 122.7 FPS, 11 versus 39 stutters, PC readings, changes and both frame rate traces">
+        </a>
+        <figcaption class="fine">A sample comparison with the older recording on the left.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="privacy" class="privacy wrap split">
+    <div>
+      <h2>What stays on your PC?</h2>
+      <p>Your recordings do. There&rsquo;s no account and no usage tracking. GameHitch reads frame timing from Windows through Intel PresentMon, running separately from your game.</p>
+    </div>
+    <div class="questions">
+      <details open>
+        <summary>Does it work with anti-cheat?</summary>
+        <p>GameHitch doesn&rsquo;t inject into or hook the game, change game files or install a driver. <strong>No anti-cheat company has reviewed or approved it.</strong> If you&rsquo;re unsure, ask the game&rsquo;s publisher before using it.</p>
+      </details>
+      <details>
+        <summary>Can it read my graphics settings?</summary>
+        <p>For supported games, it reads the settings files and lists what changed between recordings. It can&rsquo;t read every game. Use <strong>Find my settings</strong> or add your own notes to a recording.</p>
+      </details>
+      <details>
+        <summary>What does GameHitch download?</summary>
+        <p>The app&rsquo;s only network request is a weekly download of a public list of where games keep their settings. You can turn it off in Settings.</p>
+      </details>
+      <details>
+        <summary>Do I need an AI assistant?</summary>
+        <p>No. GameHitch has no AI built in. You can copy a report into a chat assistant or connect Claude Code, Codex CLI, Gemini CLI, Cursor or Claude Desktop through a local, read-only <a href="https://github.com/gsnaeem/gamehitch/blob/main/docs/MCP.md">MCP server</a>. What the assistant reads goes wherever that assistant sends it.</p>
+      </details>
+    </div>
+  </section>
+
+  <section id="guides" class="guides wrap" aria-labelledby="guide-title">
+    <h2 id="guide-title">Guides</h2>
+    <div class="guide-list">
+      <a href="1-percent-lows/">
+        <img src="art/lows.webp" loading="lazy" width="832" height="640" alt="">
+        <span><strong>What are 1% lows?</strong>Read the gap between average FPS and the slowest moments of play.</span>
+      </a>
+      <a href="measure-frame-time/">
+        <img src="art/time.webp" loading="lazy" width="832" height="640" alt="">
+        <span><strong>How to measure frame time</strong>Record a test you can repeat and spot the spikes on a chart.</span>
+      </a>
+      <a href="fix-game-stuttering/">
+        <img src="art/stutter.webp" loading="lazy" width="832" height="640" alt="">
+        <span><strong>Why your PC game stutters</strong>Tell a graphics card limit from a processor limit or a frame cap.</span>
+      </a>
+      <a href="fps-benchmark-tools-compared/">
+        <img src="art/tools.webp" loading="lazy" width="832" height="640" alt="">
+        <span><strong>FPS benchmark tools compared</strong>Choose between CapFrameX, MSI Afterburner, PresentMon and GameHitch.</span>
+      </a>
+    </div>
+  </section>
+
+  <section id="install" class="install dark">
+    <div class="wrap split">
+      <div>
+        <h2>Record your first run.</h2>
+        <p>Free and open source for 64-bit Windows 10 and 11.</p>
+        <a class="ts-button" href="https://github.com/gsnaeem/gamehitch/releases/latest">Download for Windows</a>
+        <p class="fine">The installer isn&rsquo;t code-signed yet, so Windows SmartScreen may warn you. See <a href="https://github.com/gsnaeem/gamehitch/blob/main/docs/INSTALL.md">installation instructions</a> for the portable zip, checksums and uninstalling.</p>
+      </div>
+      <ol>
+        <li>Run the installer. Sign out of Windows and back in once so recording won&rsquo;t ask for administrator approval each time.</li>
+        <li>Wait for <strong>Ready to record</strong> before starting your game. Some anti-cheat systems block frame timing if the game starts first.</li>
+        <li>Press <strong>Ctrl + Shift + F9</strong> to start and again to stop. Open Recordings for your report.</li>
+      </ol>
+    </div>
+  </section>
 </main>
-
-<footer class="wrap">
-  <p>MIT licence. Frame timing by Intel PresentMon.</p>
-  <a href="https://github.com/gsnaeem/gamehitch/releases/latest">Download</a>
-  <a href="https://github.com/gsnaeem/gamehitch/blob/main/docs/GUIDE.md#limits">Limits</a>
-  <a href="https://github.com/gsnaeem/gamehitch/blob/main/CHANGELOG.md">Changelog</a>
-  <a href="https://github.com/gsnaeem/gamehitch/issues/new/choose">Report a problem</a>
+<footer class="site-footer">
+  <div class="wrap">
+    <a class="brand" href="./">GameHitch</a>
+    <p>MIT licence. Frame timing by Intel PresentMon.</p>
+    <nav aria-label="Project">
+      <a href="https://github.com/gsnaeem/gamehitch/blob/main/docs/GUIDE.md">User guide</a>
+      <a href="https://github.com/gsnaeem/gamehitch/blob/main/docs/GUIDE.md#limits">Limits</a>
+      <a href="https://github.com/gsnaeem/gamehitch/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="https://github.com/gsnaeem/gamehitch/issues/new/choose">Report a problem</a>
+    </nav>
+  </div>
 </footer>
-
-<script>
-(function(){
-  var strip=document.getElementById('strip'),box=document.getElementById('play'),
-      btn=box.querySelector('button'),out=box.querySelector('output'),
-      frames=[].slice.call(strip.children),t=0,
-      ends=frames.map(function(f){return t+=+f.style.getPropertyValue('--ms')}),
-      start=null,cur=-1;
-  box.hidden=false;
-  function show(i){
-    if(i===cur)return;
-    if(cur>=0)frames[cur].classList.remove('on');
-    cur=i;
-    if(i>=0){frames[i].classList.add('on');out.textContent='Frame '+(i+1)+' of '+frames.length+', on screen for '+Math.round(+frames[i].style.getPropertyValue('--ms'))+' ms'}
-  }
-  function step(now){
-    if(start===null)start=now;
-    var at=(now-start)/10,i=0;
-    while(i<ends.length&&ends[i]<=at)i++;
-    if(i<ends.length){show(i);requestAnimationFrame(step)}
-    else{show(-1);btn.disabled=false;out.textContent='The long pause was the stutter.'}
-  }
-  btn.addEventListener('click',function(){btn.disabled=true;start=null;requestAnimationFrame(step)});
-})();
-</script>
 </body>
 </html>

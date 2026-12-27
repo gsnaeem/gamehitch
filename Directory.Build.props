@@ -4,6 +4,6 @@
     dotnet publish and to the installer; .github\workflows\release.yml refuses a tag v<Version> that does not match.
   -->
   <PropertyGroup>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
   </PropertyGroup>
 </Project>
