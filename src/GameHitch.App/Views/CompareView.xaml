@@ -3,320 +3,382 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:GameHitch.App">
     <UserControl.Resources>
-        <Style x:Key="Legend" TargetType="TextBlock" BasedOn="{StaticResource Muted}">
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="Margin" Value="6,0,14,0"/>
+        <Style x:Key="Heading" TargetType="TextBlock" BasedOn="{StaticResource PageTitle}">
+            <Setter Property="FontSize" Value="19"/>
+            <Setter Property="Margin" Value="0,24,0,8"/>
+            <Setter Property="AutomationProperties.HeadingLevel" Value="Level2"/>
+        </Style>
+        <Style x:Key="Label" TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+            <Setter Property="Margin" Value="0,0,12,0"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
-        <Style x:Key="Readout" TargetType="TextBlock" BasedOn="{StaticResource Figure}">
-            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
-            <Setter Property="FontSize" Value="24"/>
-        </Style>
-        <Style x:Key="ArrowMark" TargetType="TextBlock" BasedOn="{StaticResource Subtle}">
+        <Style x:Key="Value" TargetType="TextBlock" BasedOn="{StaticResource Strong}">
+            <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="HorizontalAlignment" Value="Center"/>
-            <Setter Property="Margin" Value="10,0"/>
-            <Setter Property="FontSize" Value="12.5"/>
         </Style>
-        <Style x:Key="ShowAllLink" TargetType="Button" BasedOn="{StaticResource Ghost}">
-            <Setter Property="Height" Value="24"/>
+        <Style x:Key="Delta" TargetType="TextBlock" BasedOn="{StaticResource Value}">
+            <Setter Property="TextAlignment" Value="Right"/>
+            <Setter Property="Foreground" Value="{DynamicResource Text2}"/>
+        </Style>
+        <Style x:Key="SmallLink" TargetType="Button" BasedOn="{StaticResource Ghost}">
+            <Setter Property="Height" Value="26"/>
             <Setter Property="Padding" Value="6,0"/>
             <Setter Property="FontSize" Value="12.5"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Foreground" Value="{DynamicResource AccentText}"/>
         </Style>
-        <DataTemplate x:Key="StatLine">
-            <Border Style="{StaticResource Hairline}" Padding="0,7" AutomationProperties.Name="{Binding AccessibleName}">
-                <StackPanel>
-                    <TextBlock Text="{Binding Name}" Style="{StaticResource Muted}" FontSize="12.5" Margin="0,0,0,5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-                    <Grid Margin="0,0,0,3">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto" SharedSizeGroup="PcVal"/>
-                        </Grid.ColumnDefinitions>
-                        <local:Meter Value="{Binding BeforeShare}" BrushKey="ChartCompareA" Height="5" VerticalAlignment="Center"/>
-                        <TextBlock Grid.Column="1" Text="{Binding Before}" Foreground="{DynamicResource Text2}" FontSize="12" VerticalAlignment="Center" Margin="12,0,0,0" Typography.NumeralAlignment="Tabular" TextAlignment="Right" TextWrapping="NoWrap"/>
-                    </Grid>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto" SharedSizeGroup="PcVal"/>
-                        </Grid.ColumnDefinitions>
-                        <local:Meter Value="{Binding AfterShare}" BrushKey="Accent" Height="5" VerticalAlignment="Center"/>
-                        <TextBlock Grid.Column="1" Text="{Binding After}" Style="{StaticResource Strong}" FontSize="12" VerticalAlignment="Center" Margin="12,0,0,0" Typography.NumeralAlignment="Tabular" TextAlignment="Right" TextWrapping="NoWrap"/>
-                    </Grid>
-                </StackPanel>
+        <Style x:Key="Picker" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+            <Setter Property="ItemsSource" Value="{Binding Choices}"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Margin" Value="0,3,0,0"/>
+            <Setter Property="ToolTip" Value="{Binding SelectedItem.Label, RelativeSource={RelativeSource Self}}"/>
+            <Setter Property="ItemTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <DockPanel ToolTip="{Binding Label}">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding When}" Foreground="{DynamicResource Text2}" Margin="8,0,0,0" Typography.NumeralAlignment="Tabular"/>
+                            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                        </DockPanel>
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="OpenReport" TargetType="Button" BasedOn="{StaticResource SmallLink}">
+            <Setter Property="Content" Value="Open report"/>
+            <Setter Property="ToolTip" Value="Open this recording's report"/>
+            <Setter Property="Command" Value="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=local:CompareView}}"/>
+            <Setter Property="Margin" Value="4,0,-6,0"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Height" Value="24"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding (local:Responsive.Compact), RelativeSource={RelativeSource Self}}" Value="True">
+                    <Setter Property="Content" Value="Open"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <DataTemplate x:Key="Metric">
+            <Border Style="{StaticResource Hairline}" Padding="0,6" ToolTip="{Binding Tip}" AutomationProperties.Name="{Binding AccessibleName}">
+                <local:CompareColumns>
+                    <TextBlock Text="{Binding Name}" Style="{StaticResource Label}"/>
+                    <DockPanel Grid.Column="1" Margin="0,0,24,0">
+                        <TextBlock Text="{Binding Before}" Width="108" Style="{StaticResource Value}"/>
+                        <local:Meter Value="{Binding BeforeShare}" BrushKey="ChartCompareA" Height="5" VerticalAlignment="Center"
+                                     Visibility="{Binding HasBars, Converter={StaticResource BoolToVis}}"/>
+                    </DockPanel>
+                    <DockPanel Grid.Column="2" Margin="0,0,24,0">
+                        <TextBlock Text="{Binding After}" Width="108" Style="{StaticResource Value}"/>
+                        <local:Meter Value="{Binding AfterShare}" BrushKey="Accent" Height="5" VerticalAlignment="Center"
+                                     Visibility="{Binding HasBars, Converter={StaticResource BoolToVis}}"/>
+                    </DockPanel>
+                    <TextBlock Grid.Column="3" Text="{Binding Change}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource Delta}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Better}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Good}"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding Better}" Value="False"><Setter Property="Foreground" Value="{DynamicResource Bad}"/></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </local:CompareColumns>
             </Border>
         </DataTemplate>
-        <DataTemplate x:Key="PcChangeLine">
-            <Border Style="{StaticResource Hairline}" Padding="0,6">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" SharedSizeGroup="CfgName"/>
-                        <ColumnDefinition Width="Auto" SharedSizeGroup="CfgBefore"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto" SharedSizeGroup="CfgAfter"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="{Binding Name}" Style="{StaticResource Strong}" FontSize="13" MaxWidth="220" Margin="0,0,18,0" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                    <TextBlock Grid.Column="1" Text="{Binding A}" Style="{StaticResource Muted}" FontSize="13" MaxWidth="140" VerticalAlignment="Center" TextAlignment="Right" TextWrapping="Wrap"/>
-                    <TextBlock Grid.Column="2" Text="→" Style="{StaticResource ArrowMark}"/>
-                    <TextBlock Grid.Column="3" Text="{Binding B}" Style="{StaticResource Strong}" FontSize="13" MaxWidth="140" VerticalAlignment="Center" TextAlignment="Left" TextWrapping="Wrap"/>
-                </Grid>
+
+        <DataTemplate x:Key="TextRow">
+            <Border Style="{StaticResource Hairline}" Padding="0,7">
+                <local:CompareColumns Typography.NumeralAlignment="Tabular">
+                    <TextBlock Text="{Binding Name}" Style="{StaticResource Label}"/>
+                    <TextBlock Grid.Column="1" Text="{Binding Before}" Style="{StaticResource Body}" FontSize="13" Margin="0,0,16,0"/>
+                    <TextBlock Grid.Column="2" x:Name="NewValue" Text="{Binding After}" Style="{StaticResource Strong}" FontSize="13" Margin="0,0,16,0"/>
+                    <TextBlock Grid.Column="3" Text="{Binding Change}" Style="{StaticResource Delta}" FontSize="12.5" Foreground="{DynamicResource AccentText}"/>
+                </local:CompareColumns>
             </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Change}" Value="">
+                    <Setter TargetName="NewValue" Property="FontWeight" Value="Normal"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
-        <DataTemplate x:Key="NoteChangeLine">
-            <Border Style="{StaticResource Hairline}" Padding="0,6">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="{Binding Name}" Style="{StaticResource Strong}" FontSize="13" Margin="0,0,18,0" VerticalAlignment="Top" TextWrapping="NoWrap"/>
-                    <TextBlock Grid.Column="1" Text="{Binding A}" Style="{StaticResource Muted}" FontSize="13" VerticalAlignment="Top" TextAlignment="Right" TextWrapping="Wrap"/>
-                    <TextBlock Grid.Column="2" Text="→" Style="{StaticResource ArrowMark}" VerticalAlignment="Top"/>
-                    <TextBlock Grid.Column="3" Text="{Binding B}" Style="{StaticResource Strong}" FontSize="13" VerticalAlignment="Top" TextAlignment="Left" TextWrapping="Wrap"/>
+        <DataTemplate x:Key="Setting">
+            <StackPanel>
+                <TextBlock Text="{Binding Group}" Style="{StaticResource Strong}" Margin="0,14,0,5"
+                           Visibility="{Binding HasGroup, Converter={StaticResource BoolToVis}}"/>
+                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource TextRow}"/>
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="Limit">
+            <StackPanel ToolTip="{Binding Verdict}" AutomationProperties.HelpText="{Binding Verdict}" Margin="0,0,16,0">
+                <DockPanel>
+                    <local:LimitGlyph Kind="{Binding Limit}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <TextBlock Text="{Binding LimitName}" Style="{StaticResource Strong}"/>
+                </DockPanel>
+                <TextBlock Text="{Binding LimitDetail}" Style="{StaticResource Subtle}" Margin="16,2,0,0"/>
+            </StackPanel>
+        </DataTemplate>
+
+        <Style x:Key="Step" TargetType="Button" BasedOn="{StaticResource Ghost}">
+            <Setter Property="Width" Value="28"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="Padding" Value="0"/>
+        </Style>
+        <DataTemplate x:Key="Moments">
+            <StackPanel>
+                <DockPanel Height="30" Margin="0,0,0,4">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Visibility="{Binding HasStutters, Converter={StaticResource BoolToVis}}">
+                        <Button Style="{StaticResource Step}" Command="{Binding PreviousCommand}" ToolTip="Previous stutter"
+                                AutomationProperties.Name="{Binding Name, StringFormat={}{0}: previous stutter}">
+                            <local:Icon Data="{StaticResource IconChevronLeft}" Size="15"/>
+                        </Button>
+                        <Button Style="{StaticResource Step}" Command="{Binding NextCommand}" ToolTip="Next stutter"
+                                AutomationProperties.Name="{Binding Name, StringFormat={}{0}: next stutter}">
+                            <local:Icon Data="{StaticResource IconChevronRight}" Size="15"/>
+                        </Button>
+                    </StackPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Position}" Style="{StaticResource Subtle}" VerticalAlignment="Center" Margin="4,0"/>
+                    <TextBlock Text="{Binding Name}" Style="{StaticResource Strong}" VerticalAlignment="Center"/>
+                </DockPanel>
+                <local:TimeChart Height="148" Data="{Binding FrameChart}" StutterCommand="{Binding ChooseCommand}" ShowShadeLabels="False"
+                                 ZoomCommand="{Binding DataContext.Compare.ZoomCommand, RelativeSource={RelativeSource AncestorType=local:CompareView}}"
+                                 AutomationProperties.Name="{Binding Name, StringFormat={}{0} frame times}"
+                                 AutomationProperties.HelpText="Select a spike, or use Page Up and Page Down then Enter, to inspect a stutter. Drag to zoom both runs."/>
+                <TextBlock Text="{Binding StripLabel}" Style="{StaticResource Value}" Margin="0,10,0,4" AutomationProperties.LiveSetting="Polite"/>
+                <Grid MinHeight="70">
+                    <local:FrameStrip Frames="{Binding StripFrames}" SlowFromMs="{Binding SlowFromMs}" BlockBrushKey="{Binding BrushKey}"
+                                      DurationMs="{Binding DataContext.Compare.StripDurationMs, RelativeSource={RelativeSource AncestorType=local:CompareView}}"
+                                      Visibility="{Binding HasStrip, Converter={StaticResource BoolToVis}}"/>
+                    <TextBlock Text="{Binding StripProblem}" Style="{StaticResource Muted}" VerticalAlignment="Center"
+                               Visibility="{Binding StripProblem.Length, Converter={StaticResource CountToVis}}"/>
                 </Grid>
+                <TextBlock Text="{Binding StripDetail}" Style="{StaticResource Muted}" Typography.NumeralAlignment="Tabular" Margin="0,4,0,0" FontSize="12.5"/>
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate x:Key="Reading">
+            <StackPanel ToolTip="{Binding Tip}">
+                <WrapPanel>
+                    <TextBlock Text="{Binding Average}" Style="{StaticResource Value}" FontSize="15" Margin="0,0,8,0"/>
+                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Subtle}" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular"/>
+                </WrapPanel>
+                <local:TimeChart Data="{Binding Chart}" Compact="True" Height="78" Margin="0,4,0,0" ShowShadeLabels="{Binding IsFirst}"
+                                 HoverTime="{Binding DataContext.Compare.HardwareHoverTime, RelativeSource={RelativeSource AncestorType=local:CompareView}, Mode=TwoWay}"
+                                 ZoomCommand="{Binding DataContext.Compare.ZoomCommand, RelativeSource={RelativeSource AncestorType=local:CompareView}}"
+                                 AutomationProperties.Name="{Binding Description}"
+                                 AutomationProperties.HelpText="Hover to read the same time on both runs. Drag to zoom."/>
+            </StackPanel>
+        </DataTemplate>
+        <Style x:Key="Sensor" TargetType="ContentControl">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Top"/>
+            <Setter Property="Margin" Value="0,0,16,0"/>
+            <Setter Property="ContentTemplate" Value="{StaticResource Reading}"/>
+            <Style.Triggers>
+                <Trigger Property="Content" Value="{x:Null}">
+                    <Setter Property="ContentTemplate">
+                        <Setter.Value><DataTemplate><TextBlock Text="Not read" Style="{StaticResource Subtle}"/></DataTemplate></Setter.Value>
+                    </Setter>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <DataTemplate x:Key="HardwareLine">
+            <Border Style="{StaticResource Hairline}" Padding="0,10">
+                <local:CompareColumns>
+                    <TextBlock Text="{Binding Name}" Style="{StaticResource Label}" VerticalAlignment="Top" Margin="0,2,12,0"/>
+                    <ContentControl Grid.Column="1" Content="{Binding Before}" Style="{StaticResource Sensor}" AutomationProperties.Name="{Binding Name, StringFormat=Before: {0}}"/>
+                    <ContentControl Grid.Column="2" Content="{Binding After}" Style="{StaticResource Sensor}" AutomationProperties.Name="{Binding Name, StringFormat=After: {0}}"/>
+                    <TextBlock Grid.Column="3" Text="{Binding Change}" Style="{StaticResource Delta}" VerticalAlignment="Top" Margin="0,2,0,0"/>
+                </local:CompareColumns>
             </Border>
         </DataTemplate>
     </UserControl.Resources>
 
-    <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-        <Grid Margin="28,14,28,16" MaxWidth="1920" DataContext="{Binding Compare}">
-            <StackPanel>
-                <!-- Header: game name and Before / After pickers -->
-                <WrapPanel VerticalAlignment="Center" Margin="0,0,0,2">
-                    <TextBlock Text="{Binding Heading}" Style="{StaticResource Strong}" FontSize="15.5" VerticalAlignment="Center" Margin="0,0,16,4" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,10,4" Visibility="{Binding CanCompare, Converter={StaticResource BoolToVis}}">
-                        <Line X2="16" Stroke="{DynamicResource ChartCompareA}" StrokeThickness="2" StrokeDashArray="2.5 1.5" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                        <TextBlock Text="Before" Style="{StaticResource Muted}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                        <ComboBox MinWidth="180" MaxWidth="420" Height="30" ItemsSource="{Binding Choices}" SelectedItem="{Binding First}" AutomationProperties.Name="Before"/>
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4" Visibility="{Binding CanCompare, Converter={StaticResource BoolToVis}}">
-                        <Rectangle Width="16" Height="2.5" Fill="{DynamicResource Accent}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                        <TextBlock Text="After" Style="{StaticResource Muted}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                        <ComboBox MinWidth="180" MaxWidth="420" Height="30" ItemsSource="{Binding Choices}" SelectedItem="{Binding Second}" AutomationProperties.Name="After"/>
-                    </StackPanel>
-                </WrapPanel>
+    <Grid DataContext="{Binding Compare}" MaxWidth="1080" Margin="24,14,10,0">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
 
-                <!-- Empty state -->
-                <Grid Margin="0,18,0,0" Visibility="{Binding CanCompare, Converter={StaticResource InvBoolToVis}}">
-                    <Rectangle Stroke="{DynamicResource BorderStrong}" StrokeDashArray="4 3" RadiusX="12" RadiusY="12"/>
-                    <TextBlock Text="Record twice to compare" Style="{StaticResource Strong}" TextAlignment="Center" Margin="20,36"
-                               ToolTip="Record, change one setting, then record the same kind of play again."/>
-                </Grid>
+        <!-- Keep the selectors and the column key in sight all the way down the report. -->
+        <Border BorderBrush="{DynamicResource BorderStrong}" BorderThickness="0,0,0,1" Padding="0,0,0,12" Margin="0,0,14,0">
+            <local:CompareColumns>
+                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                    <TextBlock Text="{Binding Heading}" Style="{StaticResource PageTitle}" FontSize="19" MaxHeight="54"
+                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Heading}" AutomationProperties.HeadingLevel="Level1"/>
+                    <Button Style="{StaticResource SmallLink}" HorizontalAlignment="Left" Margin="-6,2,0,0" Command="{Binding ResetZoomCommand}"
+                            Content="Reset zoom" ToolTip="{Binding RangeText}" Visibility="{Binding IsZoomed, Converter={StaticResource BoolToVis}}"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Margin="0,0,16,0" Visibility="{Binding CanCompare, Converter={StaticResource BoolToVis}}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource OpenReport}" CommandParameter="{Binding First.Row}" AutomationProperties.Name="Open Before report"/>
+                        <Line DockPanel.Dock="Left" X2="18" Stroke="{DynamicResource ChartCompareA}" StrokeThickness="2" StrokeDashArray="3 2" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                        <TextBlock DockPanel.Dock="Left" Text="Before" Style="{StaticResource Value}"/>
+                        <TextBlock Text="{Binding Before.Measured}" ToolTip="Time measured" Style="{StaticResource Subtle}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                   Typography.NumeralAlignment="Tabular" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                    </DockPanel>
+                    <ComboBox Style="{StaticResource Picker}" SelectedItem="{Binding First}" AutomationProperties.Name="Before"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2" Margin="0,0,16,0" Visibility="{Binding CanCompare, Converter={StaticResource BoolToVis}}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource OpenReport}" CommandParameter="{Binding Second.Row}" AutomationProperties.Name="Open After report"/>
+                        <Rectangle DockPanel.Dock="Left" Width="18" Height="2.5" Fill="{DynamicResource Accent}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                        <TextBlock DockPanel.Dock="Left" Text="After" Style="{StaticResource Value}"/>
+                        <TextBlock Text="{Binding After.Measured}" ToolTip="Time measured" Style="{StaticResource Subtle}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                   Typography.NumeralAlignment="Tabular" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                    </DockPanel>
+                    <ComboBox Style="{StaticResource Picker}" SelectedItem="{Binding Second}" AutomationProperties.Name="After"/>
+                </StackPanel>
+                <TextBlock Grid.Column="3" Text="Change" Style="{StaticResource Delta}" VerticalAlignment="Bottom" Margin="0,0,0,7"
+                           ToolTip="After minus Before. Changes in use are in percentage points." Visibility="{Binding Ready, Converter={StaticResource BoolToVis}}"/>
+            </local:CompareColumns>
+        </Border>
 
-                <StackPanel Visibility="{Binding CanCompare, Converter={StaticResource BoolToVis}}">
-                    <Border Background="{DynamicResource BadSoft}" CornerRadius="8" Padding="14,10" Margin="0,10,0,0" Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}">
-                        <TextBlock Text="{Binding Error}" Style="{StaticResource Body}" AutomationProperties.LiveSetting="Assertive"/>
-                    </Border>
+        <Grid Grid.Row="1" VerticalAlignment="Top" Margin="0,20,14,0" Visibility="{Binding CanCompare, Converter={StaticResource InvBoolToVis}}">
+            <Rectangle Stroke="{DynamicResource BorderStrong}" StrokeDashArray="4 3" RadiusX="12" RadiusY="12"/>
+            <StackPanel Margin="20,36" HorizontalAlignment="Center">
+                <TextBlock Text="Record twice to compare" Style="{StaticResource Section}" TextAlignment="Center"/>
+                <TextBlock Text="Change one setting, then record the same kind of play again." Style="{StaticResource Muted}" Margin="0,6,0,0"/>
+            </StackPanel>
+        </Grid>
+        <TextBlock Grid.Row="1" Text="Reading the recordings..." Style="{StaticResource Muted}" Margin="0,16,0,0" AutomationProperties.LiveSetting="Polite"
+                   Visibility="{Binding Loading, Converter={StaticResource BoolToVis}}"/>
+        <Border Grid.Row="1" Background="{DynamicResource BadSoft}" CornerRadius="8" Padding="14,10" Margin="0,14,14,0" VerticalAlignment="Top"
+                Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}">
+            <TextBlock Text="{Binding Error}" Style="{StaticResource Body}" AutomationProperties.LiveSetting="Assertive"/>
+        </Border>
 
-                    <StackPanel Visibility="{Binding Ready, Converter={StaticResource BoolToVis}}">
-                        <!-- Verdict and cautions -->
-                        <TextBlock Text="{Binding Headline}" Style="{StaticResource Display}" FontSize="24" LineHeight="30" Margin="0,4,0,4" AutomationProperties.HeadingLevel="Level1"/>
-                        <ItemsControl ItemsSource="{Binding Cautions}" IsTabStop="False" Margin="0,0,0,8" Visibility="{Binding HasCautions, Converter={StaticResource BoolToVis}}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
+        <ScrollViewer x:Name="Scroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                      Focusable="True" FocusVisualStyle="{StaticResource Focus}" AutomationProperties.Name="Recording comparison"
+                      Visibility="{Binding Ready, Converter={StaticResource BoolToVis}}">
+            <StackPanel Margin="0,0,4,28">
+                <local:CompareColumns Margin="0,12,0,10">
+                    <TextBlock Text="Overview" Style="{StaticResource Heading}" VerticalAlignment="Center" Margin="0"/>
+                    <WrapPanel Grid.Column="1" Grid.ColumnSpan="3">
+                        <TextBlock Text="{Binding Headline}" Style="{StaticResource Display}" FontSize="23" LineHeight="30" Margin="0,0,16,0"
+                                   Typography.NumeralAlignment="Tabular" AutomationProperties.LiveSetting="Polite"/>
+                        <ItemsControl ItemsSource="{Binding Cautions}" IsTabStop="False" VerticalAlignment="Center" Visibility="{Binding HasCautions, Converter={StaticResource BoolToVis}}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border Background="{DynamicResource WarnSoft}" CornerRadius="10" Padding="9,3" Margin="0,0,6,4">
+                                    <Border Background="{DynamicResource WarnSoft}" CornerRadius="10" Padding="9,3" Margin="0,3,6,3">
                                         <TextBlock Text="{Binding}" Foreground="{DynamicResource Warn}" FontSize="12" FontWeight="SemiBold"/>
                                     </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                    </WrapPanel>
+                </local:CompareColumns>
+                <ItemsControl ItemsSource="{Binding FrameRates}" ItemTemplate="{StaticResource Metric}" IsTabStop="False" FontSize="17"/>
+                <ItemsControl ItemsSource="{Binding PcAndStutters}" ItemTemplate="{StaticResource Metric}" IsTabStop="False"/>
+                <Border Style="{StaticResource Hairline}" Padding="0,9">
+                    <local:CompareColumns>
+                        <TextBlock Text="Held back by" Style="{StaticResource Label}"/>
+                        <ContentPresenter Grid.Column="1" Content="{Binding Before}" ContentTemplate="{StaticResource Limit}"/>
+                        <ContentPresenter Grid.Column="2" Content="{Binding After}" ContentTemplate="{StaticResource Limit}"/>
+                    </local:CompareColumns>
+                </Border>
 
-                        <!-- Both runs' numbers and a fair pair of real frame strips -->
-                        <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="12" Padding="16,11">
-                            <StackPanel>
-                                <!-- Before row -->
-                                <Grid Margin="0,0,0,9">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="184"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
-                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
-                                            <Line X2="16" Stroke="{DynamicResource ChartCompareA}" StrokeThickness="2" StrokeDashArray="2.5 1.5" VerticalAlignment="Center" Margin="0,0,7,0"/>
-                                            <TextBlock Text="Before" Style="{StaticResource Strong}" FontSize="13" Margin="0,0,8,0"/>
-                                            <TextBlock Text="{Binding BeforeWhen}" Style="{StaticResource Subtle}" FontSize="12" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular"/>
-                                        </StackPanel>
-                                        <StackPanel Orientation="Horizontal">
-                                            <StackPanel Margin="0,0,20,0">
-                                                <TextBlock Text="{Binding BeforeAvg}" Style="{StaticResource Readout}"/>
-                                                <TextBlock Text="FPS avg" Style="{StaticResource Subtle}" FontSize="11.5"/>
-                                            </StackPanel>
-                                            <StackPanel>
-                                                <TextBlock Text="{Binding BeforeLow}" Style="{StaticResource Readout}"/>
-                                                <TextBlock Text="1% low" Style="{StaticResource Subtle}" FontSize="11.5"/>
-                                            </StackPanel>
-                                        </StackPanel>
-                                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                                            <local:LimitGlyph Kind="{Binding BeforeLimit}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                            <TextBlock Text="{Binding BeforeLimitText}" Style="{StaticResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
-                                        </StackPanel>
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                        <local:FrameStrip Frames="{Binding BeforeStripFrames}" SlowFromMs="{Binding BeforeSlowFromMs}"
-                                                          DurationMs="{Binding StripDurationMs}" BlockBrushKey="ChartCompareA"
-                                                          Visibility="{Binding HasBeforeStrip, Converter={StaticResource BoolToVis}}"/>
-                                        <TextBlock Text="{Binding BeforeStripLabel}" Style="{StaticResource Subtle}" FontSize="11.5" Margin="0,2,0,0"
-                                                   Visibility="{Binding HasBeforeStrip, Converter={StaticResource BoolToVis}}"/>
-                                        <TextBlock Text="{Binding BeforeStripProblem}" Style="{StaticResource Muted}" FontSize="12.5" VerticalAlignment="Center"
-                                                   Visibility="{Binding BeforeStripProblem.Length, Converter={StaticResource CountToVis}}"/>
-                                    </StackPanel>
-                                </Grid>
+                <DockPanel Margin="0,12,0,6">
+                    <TextBlock DockPanel.Dock="Right" Text="Drag to zoom both runs" Style="{StaticResource Subtle}" VerticalAlignment="Center"
+                               Visibility="{Binding IsZoomed, Converter={StaticResource InvBoolToVis}}"/>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding RangeText}" Style="{StaticResource Subtle}" VerticalAlignment="Center"
+                               Visibility="{Binding IsZoomed, Converter={StaticResource BoolToVis}}"/>
+                    <TextBlock DockPanel.Dock="Left" Text="Frame rate over time" Style="{StaticResource Section}" Margin="0,0,16,0"/>
+                    <StackPanel Orientation="Horizontal">
+                        <Rectangle Width="14" Height="10" Fill="{DynamicResource Accent}" Opacity="0.25" Margin="0,0,6,0"/>
+                        <TextBlock Text="Slowest" Style="{StaticResource Subtle}" VerticalAlignment="Center"/>
+                        <StackPanel Orientation="Horizontal" Margin="16,0,0,0" Visibility="{Binding RefreshLegend.Length, Converter={StaticResource CountToVis}}">
+                            <Line X2="16" Stroke="{DynamicResource ChartRef}" StrokeThickness="1.5" StrokeDashArray="3 2" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <TextBlock Text="{Binding RefreshLegend}" Style="{StaticResource Subtle}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </StackPanel>
+                </DockPanel>
+                <local:TimeChart Height="168" Data="{Binding Chart}" ZoomCommand="{Binding ZoomCommand}"
+                                 AutomationProperties.Name="{Binding Headline, StringFormat=Frame rate over time for both recordings. {0}}"
+                                 AutomationProperties.HelpText="Left and Right read values. Drag or use Shift with Left or Right then Enter to zoom. Press 0 to reset."/>
+                <Border Style="{StaticResource Hairline}" Padding="0,10,0,0" Margin="0,10,0,0">
+                    <local:CompareColumns>
+                        <TextBlock Text="Try next" Style="{StaticResource Label}" VerticalAlignment="Top"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Before.TryTitle}" ToolTip="{Binding Before.TryWhy}" Style="{StaticResource Body}" Margin="0,0,16,0"/>
+                        <TextBlock Grid.Column="2" Text="{Binding After.TryTitle}" ToolTip="{Binding After.TryWhy}" Style="{StaticResource Body}" Margin="0,0,16,0"/>
+                    </local:CompareColumns>
+                </Border>
+                <StackPanel Margin="0,16,0,0" Visibility="{Binding HasChanges, Converter={StaticResource BoolToVis}}">
+                    <DockPanel Margin="0,0,0,6">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource SmallLink}" Content="{Binding ShowAllText}" Command="{Binding ShowAllCommand}"
+                                Visibility="{Binding HasMore, Converter={StaticResource BoolToVis}}"/>
+                        <TextBlock Text="What changed" Style="{StaticResource Section}" VerticalAlignment="Center" ToolTip="{Binding WhatChangedTip}"/>
+                    </DockPanel>
+                    <TextBlock Text="{Binding OutcomeText}" Style="{StaticResource Muted}" Margin="0,0,0,6" Visibility="{Binding AskPlayer, Converter={StaticResource BoolToVis}}"/>
+                    <ItemsControl ItemsSource="{Binding Changes}" ItemTemplate="{StaticResource Setting}" IsTabStop="False"/>
+                </StackPanel>
 
-                                <!-- After row -->
-                                <Border Style="{StaticResource Hairline}" Padding="0,9,0,0">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="184"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
-                                            <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
-                                                <Rectangle Width="16" Height="2.5" Fill="{DynamicResource Accent}" VerticalAlignment="Center" Margin="0,0,7,0"/>
-                                                <TextBlock Text="After" Style="{StaticResource Strong}" FontSize="13" Margin="0,0,8,0"/>
-                                                <TextBlock Text="{Binding AfterWhen}" Style="{StaticResource Subtle}" FontSize="12" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular"/>
-                                            </StackPanel>
-                                            <StackPanel Orientation="Horizontal">
-                                                <StackPanel Margin="0,0,20,0">
-                                                    <TextBlock Text="{Binding AfterAvg}" Style="{StaticResource Readout}"/>
-                                                    <TextBlock Text="FPS avg" Style="{StaticResource Subtle}" FontSize="11.5"/>
-                                                </StackPanel>
-                                                <StackPanel>
-                                                    <TextBlock Text="{Binding AfterLow}" Style="{StaticResource Readout}"/>
-                                                    <TextBlock Text="1% low" Style="{StaticResource Subtle}" FontSize="11.5"/>
-                                                </StackPanel>
-                                            </StackPanel>
-                                            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                                                <local:LimitGlyph Kind="{Binding AfterLimit}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                                <TextBlock Text="{Binding AfterLimitText}" Style="{StaticResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
-                                            </StackPanel>
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                            <local:FrameStrip Frames="{Binding AfterStripFrames}" SlowFromMs="{Binding AfterSlowFromMs}"
-                                                              DurationMs="{Binding StripDurationMs}" BlockBrushKey="Accent"
-                                                              Visibility="{Binding HasAfterStrip, Converter={StaticResource BoolToVis}}"/>
-                                            <TextBlock Text="{Binding AfterStripLabel}" Style="{StaticResource Subtle}" FontSize="11.5" Margin="0,2,0,0"
-                                                       Visibility="{Binding HasAfterStrip, Converter={StaticResource BoolToVis}}"/>
-                                            <TextBlock Text="{Binding AfterStripProblem}" Style="{StaticResource Muted}" FontSize="12.5" VerticalAlignment="Center"
-                                                       Visibility="{Binding AfterStripProblem.Length, Converter={StaticResource CountToVis}}"/>
-                                        </StackPanel>
-                                    </Grid>
-                                </Border>
-                            </StackPanel>
-                        </Border>
-                        <TextBlock Text="{Binding StripCaption}" Style="{StaticResource Subtle}" FontSize="11.5" HorizontalAlignment="Right" Margin="0,5,0,0"
-                                   ToolTip="A wider, taller block is a stutter."
-                                   Visibility="{Binding ShowStripCaption, Converter={StaticResource BoolToVis}}"/>
-
-                        <!-- Frame rate over time -->
-                        <DockPanel Margin="0,9,0,4">
-                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                <Line X2="16" Stroke="{DynamicResource ChartCompareA}" StrokeThickness="2" StrokeDashArray="2.5 1.5" VerticalAlignment="Center"/>
-                                <TextBlock Text="Before" Style="{StaticResource Legend}"/>
-                                <Rectangle Width="16" Height="2.5" Fill="{DynamicResource Accent}" VerticalAlignment="Center"/>
-                                <TextBlock Text="After" Style="{StaticResource Legend}" Margin="6,0,0,0"/>
-                            </StackPanel>
-                            <TextBlock Text="Frame rate over time" Style="{StaticResource Section}" VerticalAlignment="Center"/>
+                <TextBlock Text="Stutters" Style="{StaticResource Heading}"/>
+                <ItemsControl ItemsSource="{Binding StutterStats}" ItemTemplate="{StaticResource Metric}" IsTabStop="False"/>
+                <Border x:Name="FrameTimes" Style="{StaticResource Card}" Margin="0,12,0,0" Padding="16,12">
+                    <StackPanel>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding StripCaption}" Style="{StaticResource Subtle}" VerticalAlignment="Center"
+                                       Visibility="{Binding ShowStripCaption, Converter={StaticResource BoolToVis}}"/>
+                            <TextBlock DockPanel.Dock="Left" Text="Frame times" Style="{StaticResource Section}" Margin="0,0,12,0" ToolTip="Lower is better."/>
+                            <TextBlock Text="Select a spike to see its frames." Style="{StaticResource Subtle}" VerticalAlignment="Center"
+                                       Visibility="{Binding DuringStutters.Count, Converter={StaticResource CountToVis}}"/>
                         </DockPanel>
-                        <local:TimeChart x:Name="CompareChart" Height="162" MinHeight="162" Data="{Binding Chart}" AutomationProperties.Name="{Binding Headline, StringFormat=Frame rate over time for both recordings. {0}}"/>
-
-                        <!-- Bottom two columns: What changed in the game | Your PC and stutters -->
-                        <Grid x:Name="BottomGrid" Margin="0,12,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition x:Name="LeftCol" Width="1.15*"/>
-                                <ColumnDefinition x:Name="GapCol" Width="32"/>
-                                <ColumnDefinition x:Name="RightCol" Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                            </Grid.RowDefinitions>
-
-                            <!-- What changed -->
-                            <StackPanel x:Name="SettingsPanel" Grid.IsSharedSizeScope="True">
-                                <DockPanel Margin="0,0,0,6">
-                                    <Button DockPanel.Dock="Right" Style="{StaticResource ShowAllLink}" Content="{Binding ShowAllText}" Command="{Binding ShowAllCommand}"
-                                            Visibility="{Binding HasMore, Converter={StaticResource BoolToVis}}"/>
-                                    <TextBlock Text="What changed" Style="{StaticResource Section}" VerticalAlignment="Center" ToolTip="{Binding WhatChangedTip}"/>
-                                </DockPanel>
-
-                                <TextBlock Text="{Binding OutcomeText}" Style="{StaticResource Muted}" FontSize="13" Margin="0,0,0,6"
-                                           AutomationProperties.LiveSetting="Polite" Visibility="{Binding ShowOutcome, Converter={StaticResource BoolToVis}}"/>
-
-                                <StackPanel Visibility="{Binding HasChanges, Converter={StaticResource BoolToVis}}">
-                                    <ItemsControl ItemsSource="{Binding Changes}" IsTabStop="False">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <StackPanel>
-                                                    <TextBlock Text="{Binding Group}" Style="{StaticResource Strong}" FontSize="12" Margin="0,10,0,2"
-                                                               Visibility="{Binding HasGroup, Converter={StaticResource BoolToVis}}"/>
-                                                    <Border Style="{StaticResource Hairline}" Padding="0,5.5">
-                                                        <Grid>
-                                                            <Grid.ColumnDefinitions>
-                                                                <ColumnDefinition Width="Auto" SharedSizeGroup="CfgName"/>
-                                                                <ColumnDefinition Width="Auto" SharedSizeGroup="CfgBefore"/>
-                                                                <ColumnDefinition Width="Auto"/>
-                                                                <ColumnDefinition Width="Auto" SharedSizeGroup="CfgAfter"/>
-                                                                <ColumnDefinition Width="*"/>
-                                                            </Grid.ColumnDefinitions>
-                                                            <TextBlock Text="{Binding Name}" Style="{StaticResource Muted}" FontSize="13" MaxWidth="220" Margin="0,0,18,0" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                                                            <TextBlock Grid.Column="1" Text="{Binding Before}" Style="{StaticResource Muted}" FontSize="13" MaxWidth="140" VerticalAlignment="Center" TextAlignment="Right" TextWrapping="Wrap"/>
-                                                            <TextBlock Grid.Column="2" Text="→" Style="{StaticResource ArrowMark}"/>
-                                                            <TextBlock Grid.Column="3" Text="{Binding After}" Style="{StaticResource Strong}" FontSize="13" MaxWidth="140" VerticalAlignment="Center" TextAlignment="Left" TextWrapping="Wrap"/>
-                                                        </Grid>
-                                                    </Border>
-                                                </StackPanel>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </StackPanel>
-
-                                <ItemsControl ItemsSource="{Binding Notices}" IsTabStop="False" Margin="0,4,0,0">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <TextBlock Text="{Binding}" Style="{StaticResource Muted}" FontSize="12" Margin="0,2,0,0"/>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-
-                                <StackPanel Visibility="{Binding AskPlayer, Converter={StaticResource BoolToVis}}" Margin="0,10,0,0" MaxWidth="520" HorizontalAlignment="Left">
-                                    <TextBlock Text="Other changes (saved to After notes)" Style="{StaticResource Subtle}" Margin="0,0,0,6"/>
-                                    <TextBox Text="{Binding PlayerNote, UpdateSourceTrigger=LostFocus}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="56" Height="Auto"
-                                             AutomationProperties.Name="What did you change?" VerticalContentAlignment="Top"/>
-                                </StackPanel>
-
-                                <StackPanel Visibility="{Binding HasSystemChanges, Converter={StaticResource BoolToVis}}" Margin="0,12,0,0">
-                                    <TextBlock Text="Your PC" Style="{StaticResource Strong}" FontSize="12.5" Margin="0,0,0,2"/>
-                                    <ItemsControl ItemsSource="{Binding SystemChanges}" IsTabStop="False" ItemTemplate="{StaticResource PcChangeLine}"/>
-                                </StackPanel>
-                                <ItemsControl ItemsSource="{Binding Notes}" IsTabStop="False" ItemTemplate="{StaticResource NoteChangeLine}" Margin="0,10,0,0"
-                                              Visibility="{Binding HasNotes, Converter={StaticResource BoolToVis}}"/>
-                            </StackPanel>
-
-                            <!-- PC & stutters -->
-                            <StackPanel x:Name="PcPanel" Grid.Column="2" Grid.IsSharedSizeScope="True" ToolTip="Averages. Memory counts every program, not only the game.">
-                                <DockPanel Margin="0,0,0,6">
-                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Border Width="12" Height="5" CornerRadius="2.5" Background="{DynamicResource ChartCompareA}" VerticalAlignment="Center"/>
-                                        <TextBlock Text="Before" Style="{StaticResource Legend}" FontSize="11.5" Margin="5,0,12,0"/>
-                                        <Border Width="12" Height="5" CornerRadius="2.5" Background="{DynamicResource Accent}" VerticalAlignment="Center"/>
-                                        <TextBlock Text="After" Style="{StaticResource Legend}" FontSize="11.5" Margin="5,0,0,0"/>
-                                    </StackPanel>
-                                    <TextBlock Text="PC &amp; stutters" Style="{StaticResource Section}" VerticalAlignment="Center"/>
-                                </DockPanel>
-                                <ItemsControl ItemsSource="{Binding PcAndStutters}" IsTabStop="False" ItemTemplate="{StaticResource StatLine}"/>
-                            </StackPanel>
+                        <Grid Margin="0,6,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="24"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                            <ContentPresenter Content="{Binding Before}" ContentTemplate="{StaticResource Moments}"/>
+                            <ContentPresenter Grid.Column="2" Content="{Binding After}" ContentTemplate="{StaticResource Moments}"/>
                         </Grid>
                     </StackPanel>
+                </Border>
+                <StackPanel Visibility="{Binding DuringStutters.Count, Converter={StaticResource CountToVis}}" Margin="0,16,0,0">
+                    <DockPanel Margin="0,0,0,6">
+                        <TextBlock DockPanel.Dock="Left" Text="During stutters" Style="{StaticResource Section}" Margin="0,0,12,0"/>
+                        <TextBlock Text="What the PC was doing, not proof of the cause." Style="{StaticResource Subtle}" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <ItemsControl ItemsSource="{Binding DuringStutters}" ItemTemplate="{StaticResource Metric}" IsTabStop="False"/>
                 </StackPanel>
+
+                <TextBlock Text="Hardware" Style="{StaticResource Heading}"/>
+                <TextBlock Text="Averages for the measured part of each run. Hover to compare readings at the same time." Style="{StaticResource Muted}" Margin="0,0,0,10"
+                           Visibility="{Binding Hardware.Count, Converter={StaticResource CountToVis}}"/>
+                <ItemsControl ItemsSource="{Binding Hardware}" ItemTemplate="{StaticResource HardwareLine}" IsTabStop="False"/>
+                <local:CompareColumns>
+                    <TextBlock Grid.Column="1" Text="{Binding Before.Unread}" Style="{StaticResource Subtle}" Margin="0,0,16,0" Visibility="{Binding Before.Unread.Length, Converter={StaticResource CountToVis}}"/>
+                    <TextBlock Grid.Column="2" Text="{Binding After.Unread}" Style="{StaticResource Subtle}" Margin="0,0,16,0" Visibility="{Binding After.Unread.Length, Converter={StaticResource CountToVis}}"/>
+                </local:CompareColumns>
+
+                <TextBlock Text="Settings" Style="{StaticResource Heading}"/>
+                <ItemsControl ItemsSource="{Binding RunDetails}" ItemTemplate="{StaticResource TextRow}" IsTabStop="False"/>
+                <Border Style="{StaticResource Hairline}" Padding="0,10">
+                    <local:CompareColumns>
+                        <TextBlock Text="Notes" Style="{StaticResource Label}" VerticalAlignment="Top"/>
+                        <TextBlock Grid.Column="1" Text="{Binding BeforeNote}" Style="{StaticResource Body}" Margin="0,0,16,0"/>
+                        <TextBlock Grid.Column="2" Text="{Binding AfterNote}" Style="{StaticResource Body}" Margin="0,0,16,0"
+                                   Visibility="{Binding AskPlayer, Converter={StaticResource InvBoolToVis}}"/>
+                        <StackPanel Grid.Column="2" Margin="0,0,16,0" Visibility="{Binding AskPlayer, Converter={StaticResource BoolToVis}}">
+                            <TextBox Text="{Binding PlayerNote, UpdateSourceTrigger=LostFocus}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64"
+                                     AutomationProperties.Name="After notes" VerticalContentAlignment="Top"/>
+                            <TextBlock Text="Edits go in the After recording's notes." Style="{StaticResource Subtle}" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </local:CompareColumns>
+                </Border>
+                <StackPanel Margin="0,8,0,0" Visibility="{Binding HasSystemChanges, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="PC changes" Style="{StaticResource Section}" Margin="0,0,0,6"/>
+                    <ItemsControl ItemsSource="{Binding SystemChanges}" ItemTemplate="{StaticResource TextRow}" IsTabStop="False"/>
+                </StackPanel>
+                <local:CompareColumns Margin="0,16,0,6">
+                    <TextBlock Text="Game settings" Style="{StaticResource Section}" ToolTip="{Binding WhatChangedTip}"/>
+                    <TextBlock Grid.Column="1" Text="{Binding BeforeSettingsNote}" ToolTip="{Binding BeforeSettingsNote}" Style="{StaticResource Subtle}" Margin="0,0,16,0"
+                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="2" Text="{Binding AfterSettingsNote}" ToolTip="{Binding AfterSettingsNote}" Style="{StaticResource Subtle}" Margin="0,0,16,0"
+                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                </local:CompareColumns>
+                <TextBlock Text="{Binding OutcomeText}" Style="{StaticResource Muted}" AutomationProperties.LiveSetting="Polite"/>
+                <ItemsControl ItemsSource="{Binding Notices}" IsTabStop="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate><TextBlock Text="{Binding}" Style="{StaticResource Muted}" Margin="0,4,0,0"/></DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding AsWrittenNote}" Style="{StaticResource Subtle}" Margin="0,4,0,0" Visibility="{Binding HasAsWritten, Converter={StaticResource BoolToVis}}"/>
+                <ItemsControl ItemsSource="{Binding RecordedSettings}" ItemTemplate="{StaticResource Setting}" IsTabStop="False"/>
             </StackPanel>
-        </Grid>
-    </ScrollViewer>
+        </ScrollViewer>
+    </Grid>
 </UserControl>

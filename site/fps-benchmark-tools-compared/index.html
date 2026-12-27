@@ -6,7 +6,7 @@
 <title>CapFrameX vs MSI Afterburner vs PresentMon vs GameHitch</title>
 <meta name="description" content="Four free ways to measure FPS and frame times on Windows, and which one suits what you want to do. A CapFrameX, MSI Afterburner and PresentMon alternative comparison.">
 <link rel="canonical" href="https://gsnaeem.github.io/gamehitch/fps-benchmark-tools-compared/">
-<meta name="theme-color" content="#101215">
+<meta name="theme-color" content="#f7faf9">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="GameHitch">
 <meta property="og:title" content="CapFrameX vs MSI Afterburner vs PresentMon vs GameHitch">
@@ -16,27 +16,54 @@
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"CapFrameX vs MSI Afterburner vs PresentMon vs GameHitch","datePublished":"2026-12-26","dateModified":"2026-12-26","mainEntityOfPage":"https://gsnaeem.github.io/gamehitch/fps-benchmark-tools-compared/","image":"https://gsnaeem.github.io/gamehitch/images/report-dark-1280x800.png"}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23101215'/%3E%3Cpath d='M10 20h7v24h-7zM21 20h7v24h-7zM32 12h22v40H32z' fill='%23eab348'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<link rel="preload" href="../fonts/latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../fonts/font.css">
+<link rel="stylesheet" href="../site.css">
 <link rel="stylesheet" href="../guide.css">
+<script src="../menu.js" defer></script>
 </head>
 <body>
-<header class="wrap">
-  <strong><a href="../">GameHitch</a></strong>
-  <nav aria-label="Project"><a href="../">Home</a><a href="https://github.com/gsnaeem/gamehitch">GitHub</a></nav>
+<a class="skip" href="#main">Skip to content</a>
+<header class="masthead">
+  <div class="wrap">
+    <a class="brand" href="../" rel="home">GameHitch</a>
+    <button class="menu" type="button" hidden aria-controls="site-links" aria-expanded="false">Menu</button>
+    <nav id="site-links" aria-label="Main">
+      <a href="../#demo">How it works</a>
+      <a href="../#compare">Compare runs</a>
+      <a href="../#guides">Guides</a>
+      <a class="external" href="https://github.com/gsnaeem/gamehitch">GitHub</a>
+    </nav>
+  </div>
 </header>
 
-<main class="wrap">
-  <h1>CapFrameX, MSI Afterburner, PresentMon or GameHitch?</h1>
-  <p class="lede">All four are free ways to measure FPS and frame times in Windows games. They solve different problems, so the right one depends on whether you want a live display, raw data, deep analysis or a plain answer to "why does it stutter".</p>
+<main id="main">
+<header class="article-top sky">
+  <div class="wrap">
+    <div>
+      <h1 id="title">CapFrameX, <span>MSI Afterburner,</span> PresentMon or GameHitch?</h1>
+      <p class="lede">All four are free ways to measure FPS and frame times in Windows games. They solve different problems, so the right one depends on whether you want a live display, raw data, deep analysis or a plain answer to "why does it stutter".</p>
+    </div>
+    <img src="../art/tools.webp" width="832" height="640" alt="">
+  </div>
+</header>
+<div class="reading wrap">
+<details class="contents" open>
+  <summary>In this guide</summary>
+  <nav aria-label="In this guide">
+    <a href="#tools">The four tools</a>
+    <a href="#choose">Which one for what</a>
+    <a href="#limits">GameHitch&rsquo;s limits</a>
+    <a href="#together">Using tools together</a>
+  </nav>
+</details>
+<article class="prose" aria-labelledby="title">
   <p class="fine">This page is written by the GameHitch project, so weigh it accordingly. We describe the other tools from their public documentation and have not tested every feature. They change over time, so check each project's own page before you decide.</p>
-
   <div class="key">
     <p><strong>Short answer:</strong> want a live counter while you play, use MSI Afterburner with RivaTuner. Want raw per-frame data, use PresentMon. Want a detailed analysis workbench, use CapFrameX. Want a simple report that says whether the graphics card, the processor or a frame limit held you back, use GameHitch.</p>
   </div>
 
-  <h2>The four tools in one paragraph each</h2>
+  <h2 id="tools">The four tools in one paragraph each</h2>
   <h3>MSI Afterburner (with RivaTuner Statistics Server)</h3>
   <p>A long-established tool for monitoring and overclocking graphics cards. Paired with the RivaTuner Statistics Server (RTSS) it draws a live overlay with FPS, frame time graph, temperatures and usage, and it can log a benchmark run. It is the usual answer to "how do I show FPS in game". The overlay is drawn by hooking into the game, which some games and anti-cheat systems do not like.</p>
 
@@ -49,7 +76,7 @@
   <h3>GameHitch</h3>
   <p>A free, open-source Windows app that records with one hotkey and gives you a report afterwards. The report shows average FPS, the <a href="../1-percent-lows/">1% low</a>, every stutter on a timeline, and an estimate of whether the graphics card, the processor or a frame-rate limit held the game back, with a confidence level. It can compare two recordings and list the graphics settings that changed between them, for games whose settings files it can read. It also bundles PresentMon, and does not inject into the game.</p>
 
-  <h2>Which one for what</h2>
+  <h2 id="choose">Which one for what</h2>
   <table>
     <thead><tr><th>You want to</th><th>Start with</th></tr></thead>
     <tbody>
@@ -62,7 +89,7 @@
     </tbody>
   </table>
 
-  <h2>What GameHitch does not do</h2>
+  <h2 id="limits">What GameHitch does not do</h2>
   <p>It is better to know before you install it:</p>
   <ul>
     <li><strong>No live on-screen display.</strong> It records and reports afterwards. The only thing on screen is a short "Recording" notice, which you can turn off.</li>
@@ -73,14 +100,14 @@
     <li><strong>The installer is not code-signed yet,</strong> and the project is new, so expect rough edges.</li>
   </ul>
 
-  <h2>You can use more than one</h2>
+  <h2 id="together">You can use more than one</h2>
   <p>These tools are not exclusive. A common mix is an overlay for a live view while you tweak, and a recording tool when you want a report you can compare. Whichever you use, keep the same scene, the same recording length and the same tool when you compare runs, because tools calculate lows slightly differently.</p>
 
-  <div class="cta">
+  <div class="cta dark">
     <h2>Try GameHitch</h2>
     <p>Free, MIT-licensed and open source. Recordings stay on your PC, with no account and no usage tracking.</p>
-    <p><a class="button" href="https://github.com/gsnaeem/gamehitch/releases/latest">Download for Windows</a></p>
-    <p class="fine" style="color:var(--band2)">64-bit Windows 10 and 11. The installer is not code-signed yet, so SmartScreen may warn you.</p>
+    <p><a class="ts-button" href="https://github.com/gsnaeem/gamehitch/releases/latest">Download for Windows</a></p>
+    <p class="fine">64-bit Windows 10 and 11. The installer is not code-signed yet, so SmartScreen may warn you.</p>
   </div>
 
   <nav class="related" aria-label="More guides">
@@ -91,14 +118,20 @@
       <li><a href="../fix-game-stuttering/">Why your PC game stutters: graphics card, processor or frame cap?</a></li>
     </ul>
   </nav>
+</article>
+</div>
 </main>
 
-<footer class="wrap">
-  <p>MIT licence. Frame timing by Intel PresentMon.</p>
-  <a href="../">GameHitch</a>
-  <a href="https://github.com/gsnaeem/gamehitch/releases/latest">Download</a>
-  <a href="https://github.com/gsnaeem/gamehitch/blob/main/docs/GUIDE.md#limits">Limits</a>
-  <a href="https://github.com/gsnaeem/gamehitch/issues/new/choose">Report a problem</a>
+<footer class="site-footer">
+  <div class="wrap">
+    <a class="brand" href="../">GameHitch</a>
+    <p>MIT licence. Frame timing by Intel PresentMon.</p>
+    <nav aria-label="Project">
+      <a href="https://github.com/gsnaeem/gamehitch/releases/latest">Download</a>
+      <a href="https://github.com/gsnaeem/gamehitch/blob/main/docs/GUIDE.md#limits">Limits</a>
+      <a href="https://github.com/gsnaeem/gamehitch/issues/new/choose">Report a problem</a>
+    </nav>
+  </div>
 </footer>
 </body>
 </html>

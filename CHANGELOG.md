@@ -2,6 +2,14 @@
 
 All notable changes to GameHitch are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-12-27
+
+### Changed
+
+- Compare two runs in one scrolling report with pinned Before and After selectors, signed differences and the full list of recorded settings.
+- Zoom both runs together, inspect individual stutters and compare hardware charts on matching scales. Missing readings are marked "Not read" instead of counting as zero.
+- Redesigned the website and all four guides, with an interactive frame-time example and sample reports.
+
 ## [0.1.0] - 2026-12-26
 
 First public release. (Development builds were called GameBench; their recordings and settings are moved across on first start.)

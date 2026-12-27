@@ -1,13 +1,9 @@
-using System.Globalization;
-using System.IO;
 using System.Windows;
 using System.Windows.Input;
 using GameHitch.Core;
 using GameHitch.Core.Analysis;
-using GameHitch.Core.Settings;
 using GameHitch.Core.Summary;
 using GameHitch.Platform.Recording;
-using GameHitch.Platform.SettingsCapture;
 
 namespace GameHitch.App;
 
@@ -489,10 +485,11 @@ public sealed class ReportViewModel : Observable
                               $"{use} Frame timing: {char.ToLowerInvariant(frame[0])}{frame[1..]}.");
     }
 
-    private ChartData BuildFrameChart(Analysed d)
+    private ChartData BuildFrameChart(Analysed d) => BuildFrameChart(d, _range.From, _range.To, _stutter?.Time);
+
+    internal static ChartData BuildFrameChart(Analysed d, double from, double to, double? selectedTime)
     {
         var a = d.Analysis;
-        double from = _range.From, to = _range.To;
         var (average, max) = Buckets(a.Frames, from, to, 600);
         double p999 = a.Percentiles.FirstOrDefault(p => p.WorstPercent == 0.1).Fps is double fps and > 0 ? 1000 / fps : max;
         return new ChartData
@@ -500,7 +497,7 @@ public sealed class ReportViewModel : Observable
             XFrom = from, XTo = to, YMax = Math.Ceiling(Math.Max(20, Math.Min(Math.Max(max, 1), Math.Max(p999 * 2.5, 120))) / 10) * 10,
             Series = new[] { new ChartSeries("Average", average, "Accent", 2) },
             Shades = Shades(d), Stutters = a.Hitches.All.Select(s => (s.T, s.Ms)).ToList(),
-            ShowDiamonds = false, SelectedStutterTime = _stutter?.Time,
+            ShowDiamonds = false, SelectedStutterTime = selectedTime,
             ValueFormat = "0.0", ValueSuffix = " ms", AxisSuffix = " ms",
         };
     }
@@ -584,38 +581,10 @@ public sealed class ReportViewModel : Observable
 
     private void BuildSettings(RecordingMeta m)
     {
-        var captured = CapturedSettings.Read(Path.Combine(_s.Store.Root, m.Id), m.Process);
-        var snapshot = captured?.Primary;
-        var game = _s.Games.FirstOrDefault(g => g.Id == m.GameId);
-        var (items, differing) = SettingsDigest.Merge(snapshot, game is null ? null : _s.ProfileFor(game));
-        IReadOnlyList<SettingLine> lines = Array.Empty<SettingLine>();
-        NoSettingsTitle = snapshot is { Files.Count: > 0 } ? "GameHitch couldn't read this game's settings" : "GameHitch did not find this game's settings";
-        if (items.Count > 0)
-        {
-            lines = items.Select(i => new SettingLine(i.Group, i.Name, i.Value, i.AsWritten)).ToList();
-            var files = snapshot!.Files.Where(f => f.Status == SettingsFileStatus.Read && f.Entries.Count > 0).ToList();
-            var names = string.Join(", ", files.Take(3).Select(f => f.Label)) + (files.Count > 3 ? $" and {files.Count - 3} more" : "");
-            var saved = files.Max(f => f.ModifiedUtc) is { } t ? $", saved by the game {t.ToLocalTime().ToString("d MMM yyyy 'at' HH:mm", CultureInfo.InvariantCulture)}" : "";
-            var how = SettingsHistory.How(snapshot.Method) is { } h ? $" Found using {h}." : "";
-            var other = differing.Count == 0 ? "" : $" {string.Join(" and ", differing.Select(d => d.File))} held different values; the main file's are shown.";
-            SettingsNote = $"Read from {names}{saved}.{how}{other}";
-        }
-        else if ((captured?.Digest ?? m.Settings) is { Labels.Count: > 0 } old)
-        {
-            const string raw = " (raw)";
-            lines = old.Labels.Select(kv => kv.Value.EndsWith(raw, StringComparison.Ordinal)
-                    ? new SettingLine(SettingMeanings.Classify(kv.Key), kv.Key, kv.Value[..^raw.Length], true)
-                    : new SettingLine(SettingMeanings.Classify(kv.Key), kv.Key, kv.Value, false))
-                .OrderBy(x => x.Group).ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase).ToList();
-            SettingsNote = old.SourceFile is { } file ? $"Saved with this recording from {file}." : "Saved with this recording.";
-        }
-        else
-        {
-            SettingsNote = snapshot is { Files.Count: > 0 } ? "File found, but unreadable. Record what you used in Notes."
-                : game is null ? "Record what you used in Notes."
-                : "Change one setting in the game while GameHitch looks.";
-        }
-        SettingSections = SettingLines.Sections(lines);
+        var settings = SettingLines.Read(_s, m);
+        NoSettingsTitle = settings.EmptyTitle;
+        SettingsNote = settings.Note;
+        SettingSections = SettingLines.Sections(settings.Lines);
         RebuildUnchanged();
     }
 

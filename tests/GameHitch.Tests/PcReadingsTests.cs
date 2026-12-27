@@ -173,7 +173,7 @@ public class PcReadingsTests : IDisposable
     }
 
     [Fact]
-    public async Task CompareShowsOnlyWhatBothRecordingsHave()
+    public async Task CompareShowsAllReadingsButOnlySubtractsPairs()
     {
         var services = Services();
         var shell = Shell(services);
@@ -190,10 +190,21 @@ public class PcReadingsTests : IDisposable
         await shell.Compare.Pending;
         var row = Assert.Single(shell.Compare.PcUse);
         Assert.Equal((PcReadings.ProcessorUse, "40%", "30%"), (row.Name, row.A, row.B));
+        Assert.Contains(shell.Compare.PcAndStutters, r => r.Name == PcReadings.BusiestCoreName && r.Before == PcReadings.NotRead
+                                                         && r.After == "80%" && r.Change == "" && !r.HasBars);
+        Assert.Equal(7, shell.Compare.Hardware.Count);
+        var cpu = shell.Compare.Hardware.Single(r => r.Name == PcReadings.ProcessorUse);
+        Assert.Equal("−10 pts", cpu.Change);
+        var power = shell.Compare.Hardware.Single(r => r.Name == PcReadings.Power);
+        Assert.Null(power.Before);
+        Assert.Equal(("200 W", "of 350 W", ""), (power.After!.Average, power.After.Detail, power.Change));
 
         shell.Compare.First = Choice(none);
         await shell.Compare.Pending;
         Assert.True(shell.Compare.Ready);
         Assert.False(shell.Compare.HasPcUse);
+        Assert.All(shell.Compare.Hardware, pair => { Assert.Null(pair.Before); Assert.NotNull(pair.After); Assert.Empty(pair.Change); });
+        Assert.Contains(shell.Compare.Hardware, pair => pair.Name == PcReadings.ClockSpeed && pair.After!.Average == "1,800 MHz");
+        Assert.Contains(shell.Compare.Hardware, pair => pair.Name == PcReadings.Temperature && pair.After!.Average == "60 °C");
     }
 }

@@ -19,7 +19,11 @@
   - **Settings:** the game's settings at the time, with what changed since your last recording first, and your notes.
 
   Drag across a chart to zoom. Zooming changes only what the charts show; **Trim to this** makes the numbers use that part only.
-- **Compare.** One page with the two recordings side by side (the older run is **Before**): the change in FPS and stutters with any cautions, both runs' numbers next to real frame strips on the same time scale, frame rate over time in real minutes, what changed in the game's settings (first few, with **Show all** to expand the rest in place), and PC use and stutters before and after. For example: [docs/images/compare-light-1280x800.png](images/compare-light-1280x800.png) (made-up sample data).
+- **Compare.** Pick two recordings, then scroll through **Overview**, **Stutters**, **Hardware** and **Settings** on one page. The older run starts as **Before**. **Change** shows After minus Before, with changes in usage shown in percentage points. A missing reading says **Not read**, not zero.
+  - Drag across a chart to zoom both runs together. Select a stutter in either run to see its frames. The two frame strips always cover the same amount of time.
+  - **What changed** previews the first few settings changes. **Settings** shows the full list, including unchanged settings, notes, the measured app and any trim. Use **Open report** to edit either recording.
+
+  [Example comparison](images/compare-light-1280x800.png) (made-up sample data).
 - **Copy for AI.** Copies the report as text, ready to paste into a chat assistant.
 - **AI agents.** Connect Claude Code, Codex CLI, Gemini CLI, Cursor or Claude Desktop from **Settings > AI agents** (with **Copy setup** for other apps). They read and compare your recordings through a local, read-only MCP server. See [docs/MCP.md](MCP.md).
 - **Files.** Each recording is a folder in `%LOCALAPPDATA%\GameHitch\recordings\`, named by its start time:

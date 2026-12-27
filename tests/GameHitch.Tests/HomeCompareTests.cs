@@ -164,6 +164,51 @@ public class HomeCompareTests : IDisposable
     }
 
     [Fact]
+    public async Task CompareUsesEachReportsTrimAndLetsYouInspectEitherTimelineIndependently()
+    {
+        var services = Services();
+        var now = DateTime.UtcNow;
+        var first = SaveRun(services.Store, "Moments", now.AddMinutes(-10), gpuMs: 11, spikeEvery: 6, spikeMs: 75);
+        first.RangeFrom = 10;
+        first.RangeTo = 45;
+        services.Store.Save(first);
+        var second = SaveRun(services.Store, "Moments", now, gpuMs: 7);
+        var shell = new ShellViewModel(services, new NoNotice(), new FactsCache(_cache));
+        await shell.Library.ReloadAsync();
+        await shell.Report.Open(first);
+        await shell.Report.ChangesPending;
+        var c = shell.Compare;
+        c.Open(second.Id);
+        await c.Pending;
+
+        Assert.True(c.Ready, c.Error);
+        var before = c.Before!; var after = c.After!;
+        Assert.Equal(shell.Report.TryTitle, before.TryTitle);
+        Assert.Equal(shell.Report.LimitDetail, before.LimitDetail);
+        Assert.Equal(shell.Report.Stutters.Select(s => s.Time), before.FrameChart!.Stutters.Select(s => s.Time));
+        Assert.Equal(shell.Report.StutterCauses.Sum(g => g.Count), c.DuringStutters.Sum(r => int.Parse(r.Before)));
+        Assert.Equal(before.FrameChart.YMax, after.FrameChart!.YMax);
+        Assert.Contains(c.RunDetails, r => r.Name == "Trimmed to" && r.Before == "0:10 to 0:45" && r.After == "Whole recording");
+        Assert.Contains(c.FrameRates, r => r.Name == "1% low" && r.Better == true && r.Change.StartsWith('+'));
+        Assert.Contains(c.PcAndStutters, r => r.Name == "Stutters per minute" && r.Better == true);
+        Assert.Contains(c.StutterStats, r => r.Name == "Typical stutter" && r.Before == shell.Report.TypicalStutterText
+                                             && r.After == "No stutters" && r.Change == "");
+        Assert.Contains(c.Chart!.Series, s => s.Floor is not null);
+
+        var another = shell.Report.Stutters.First(s => s.Time != before.FrameChart.SelectedStutterTime);
+        var typical = after.StripFrames;
+        before.ChooseCommand.Execute(another.Time);
+        Assert.Equal(another.Time, before.FrameChart.SelectedStutterTime);
+        var capture = before.Data.Capture;
+        var window = CompareFrameWindow.Pick(before.Data.Analysis, c.StripDurationMs / 1000, before.Selected);
+        var slice = FrameSlice.Read(services.Store.CsvPath(first.Id), capture.Name, capture.Pid, capture.Swap, window.From, window.To);
+        Assert.Equal(slice.Frames.Select(f => f.Ms), before.StripFrames);
+        Assert.Contains(another.Ms, before.StripFrames);
+        Assert.Same(typical, after.StripFrames);
+        Assert.Null(after.FrameChart.SelectedStutterTime);
+    }
+
+    [Fact]
     public async Task CompareShowsAllCautionsWithoutClaimingCausation()
     {
         var services = Services();
@@ -247,5 +292,24 @@ public class HomeCompareTests : IDisposable
         var stutterRow = shell.Compare.PcAndStutters.Single(r => r.Name.StartsWith("Stutters"));
         Assert.Equal(1.0, Math.Max(stutterRow.BeforeShare, stutterRow.AfterShare), 3);
         Assert.True(stutterRow.BeforeShare > stutterRow.AfterShare);
+
+        var c = shell.Compare;
+        Assert.Equal("+30 pts", gpuRow.Change);
+        Assert.Null(gpuRow.Better);
+        Assert.Equal("+3.0 GB", vramRow.Change);
+        c.ZoomCommand.Execute((12d, 32d));
+        Assert.True(c.IsZoomed);
+        Assert.Equal((12d, 32d), (c.Chart!.XFrom, c.Chart.XTo));
+        Assert.Equal((12d, 32d), (c.Before!.FrameChart!.XFrom, c.After!.FrameChart!.XTo));
+        Assert.All(c.Hardware, pair =>
+        {
+            var x = pair.Before!.Chart; var y = pair.After!.Chart;
+            Assert.Equal((12d, 32d), (x.XFrom, x.XTo));
+            Assert.Equal((x.XFrom, x.XTo, x.YMin, x.YMax), (y.XFrom, y.XTo, y.YMin, y.YMax));
+        });
+        Assert.Equal(gpuRow, c.PcAndStutters.Single(r => r.Name == PcReadings.GraphicsUse));
+        c.ResetZoomCommand.Execute(null);
+        Assert.False(c.IsZoomed);
+        Assert.Equal(0, c.After.FrameChart.XFrom);
     }
 }

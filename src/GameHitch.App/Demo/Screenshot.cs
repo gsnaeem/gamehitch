@@ -230,9 +230,11 @@ internal static class Screenshot
                 return await Capture(menu, 0, 0, scale);
             }
             // pages that scroll are drawn whole only when expanded, so normal screenshots show what fits at the target window size
-            int tall = screen == "compare-all" ? 1600 : screen == "settings-advanced" ? 1320 : 0;
-            var view = new ShellView { DataContext = shell, Width = width, Height = Math.Max(height, tall) };
-            return await Capture(view, width, (int)view.Height, scale);
+            var view = new ShellView { DataContext = shell, Width = width, Height = screen == "settings-advanced" ? Math.Max(height, 1320) : height };
+            var compare = view.Pages.Children.OfType<CompareView>().Single();
+            if (screen == "compare-missingframes") view.Loaded += (_, _) => compare.FrameTimes.BringIntoView();
+            if (screen is "compare-nochange" or "compare-legacy") view.Loaded += (_, _) => compare.Scroll.ScrollToEnd();
+            return await Capture(view, width, (int)view.Height, scale, screen == "compare-all" ? compare.Scroll : null);
         }
         finally { try { File.Delete(cacheFile); } catch { } }
     }
@@ -266,7 +268,7 @@ internal static class Screenshot
     private static void SetEmpty(LibraryViewModel library) => library.ShowEmpty();
 
     /// <summary>Lays an element out in a window that is never shown and renders it. A width of 0 means "as big as it wants".</summary>
-    private static async Task<BitmapSource> Capture(FrameworkElement element, int width, int height, double scale)
+    private static async Task<BitmapSource> Capture(FrameworkElement element, int width, int height, double scale, ScrollViewer? expand = null)
     {
         var parameters = new HwndSourceParameters("GameHitchScreenshot")
         {
@@ -283,6 +285,11 @@ internal static class Screenshot
             element.UpdateLayout();
             await Idle();
             await Task.Delay(60);
+            if (pass < 2 && expand is { ScrollableHeight: > 0 })
+            {
+                height += (int)Math.Ceiling(expand.ScrollableHeight);
+                element.Height = height;
+            }
         }
         var bitmap = new RenderTargetBitmap((int)Math.Ceiling(element.ActualWidth * scale), (int)Math.Ceiling(element.ActualHeight * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
         bitmap.Render(element);

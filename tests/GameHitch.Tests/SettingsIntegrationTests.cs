@@ -316,7 +316,7 @@ public class SettingsViewModelTests : TempDirTest
     }
 
     [Fact]
-    public async Task CompareShowsTheChangesFirstTwelveThenAll()
+    public async Task CompareShowsAllRecordedSettingsEvenWhenThePreviewIsCollapsed()
     {
         var s = Services();
         var game = Settled.Game();
@@ -332,6 +332,8 @@ public class SettingsViewModelTests : TempDirTest
         var c = shell.Compare;
         Assert.Equal("15 graphics settings changed.", c.OutcomeText);
         Assert.Equal((CompareViewModel.CollapsedCount, true, "Show all 15"), (c.Changes.Count, c.HasMore, c.ShowAllText));
+        Assert.Equal(15, c.RecordedSettings.Count);
+        Assert.All(c.RecordedSettings, row => Assert.Equal(("1", "2", "Changed"), (row.Before, row.After, row.Change)));
         c.ShowAllCommand.Execute(null);
         Assert.Equal((15, false), (c.Changes.Count, c.HasMore));
         Assert.True(c.HasAsWritten);
@@ -354,8 +356,11 @@ public class SettingsViewModelTests : TempDirTest
         await shell.Compare.Pending;
         Assert.Equal(SettingsComparer.NoSavedChangeText, shell.Compare.OutcomeText);
         Assert.True(shell.Compare.AskPlayer);
+        Assert.Contains(shell.Compare.RecordedSettings, row => row.Name == "Frame rate limit value"
+            && row.Before == "144 FPS" && row.After == "144 FPS" && row.Change == "");
         shell.Compare.PlayerNote = "Closed the browser";
         Assert.Equal("Closed the browser", s.Store.List().Single(m => m.Id == second.Id).Notes);
+        Assert.Equal("Closed the browser", shell.Compare.AfterNote);
     }
 
     private const string Ini = "[Video]\nWidth=1920\nHeight=1080\nShadowQuality=2\nTextureQuality=2\nVSync=1\n";
