@@ -96,7 +96,15 @@ jobs:
         shell: pwsh
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: pwsh -NoProfile -File build/installer/smoke-test.ps1 -SetupExe "dist/GameHitch-Setup-$env:VERSION.exe" -Version $env:VERSION
+        run: |
+          # Isolate the runner's console when Windows closes test apps during upgrades.
+          $env:SMOKE_LOG = Join-Path $env:RUNNER_TEMP 'installer-smoke.log'
+          $cmd = '& .\build\installer\smoke-test.ps1 -SetupExe dist\GameHitch-Setup-$env:VERSION.exe -Version $env:VERSION *> $env:SMOKE_LOG; exit $LASTEXITCODE'
+          $test = Start-Process pwsh -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-NonInteractive', '-Command', $cmd
+          $finished = $test.WaitForExit(420000)
+          Get-Content -LiteralPath $env:SMOKE_LOG
+          if (-not $finished) { throw 'Installer smoke test timed out' }
+          if ($test.ExitCode -ne 0) { throw "Installer smoke test failed with exit code $($test.ExitCode)" }
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
