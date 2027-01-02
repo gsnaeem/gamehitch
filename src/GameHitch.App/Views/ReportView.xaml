@@ -125,6 +125,7 @@
         <TabControl x:Name="Tabs" Grid.Row="1" Style="{StaticResource Tabs}" SelectedIndex="{Binding SelectedTab, Mode=TwoWay}"
                     Visibility="{Binding Has, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Report sections">
             <TabItem Header="Overview"><local:OverviewTab x:Name="Overview"/></TabItem>
+            <TabItem Header="Limit"><local:LimitTab x:Name="LimitPage"/></TabItem>
             <TabItem Header="Stutters"><local:SmoothnessTab x:Name="Smoothness"/></TabItem>
             <TabItem Header="Hardware"><local:HardwareTab x:Name="HardwarePage"/></TabItem>
             <TabItem Header="Settings"><local:GameSettingsTab x:Name="GameSettings"/></TabItem>

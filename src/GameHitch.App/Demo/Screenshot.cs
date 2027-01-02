@@ -44,6 +44,7 @@ internal static class Screenshot
         "home-problem-declined", "home-problem-signout", "home-problem-helper", "home-problem-anticheat", "home-problem-hotkey",
         "home-empty", "recordings", "recordings-search", "recordings-empty", "report", "report-smoothness", "report-stutter", "report-hardware", "report-settings", "report-nosettings",
         "report-nosettings-overview", "report-nohardware", "report-trimmed",
+        "report-limit", "report-limit-low", "report-limit-cap", "report-limit-none",
         "compare", "compare-all", "compare-nochange", "compare-legacy", "compare-diffgames", "compare-missingframes", "compare-empty", "settings", "settings-advanced",
         "find-start", "find-forget", "find-change", "find-working", "find-results", "find-none", "find-file", "find-problem", "find-done", "find-recording",
         "settings-check", "dialog-delete", "dialog-quit", "dialog-tray", "tray", "overlay-recording", "overlay-saved", "overlay-error",
@@ -74,6 +75,7 @@ internal static class Screenshot
                 Direct = () => true, PendingSignOut = () => false,
                 Capture = _ => _ => throw new InvalidOperationException("No capture in screenshots."),
                 // settings: nothing of this PC's is read, downloaded or picked
+                Tuning = new DemoTuning(),
                 SettingsData = data, Folders = new UserFolders(null, null, null, null, null, null), PickFile = () => null,
                 CatalogueHandler = new Offline(), RunningPrograms = () => Array.Empty<string>(),
                 Agents = () => new AgentConnector(AgentRoots.Empty(), new RealProcessRunner(), @"C:\Program Files\GameHitch\GameHitch.exe"),
@@ -187,9 +189,17 @@ internal static class Screenshot
             case "recordings" or "recordings-empty": shell.Go(Page.Recordings); break;
             case "recordings-search": shell.Library.Search = "driver"; shell.Go(Page.Recordings); break;
             case "report" or "report-smoothness" or "report-stutter" or "report-hardware" or "report-settings"
-                 or "report-nosettings" or "report-nosettings-overview" or "report-nohardware" or "report-trimmed":
+                 or "report-nosettings" or "report-nosettings-overview" or "report-nohardware" or "report-trimmed"
+                 or "report-limit" or "report-limit-low" or "report-limit-cap" or "report-limit-none":
                 var report = shell.Report;
-                var opened = Row(screen is "report-nosettings" or "report-nosettings-overview" or "report-nohardware" ? "PlanetSide 2" : "Battlefield 6").Meta;
+                var opened = Row(screen switch
+                {
+                    "report-nosettings" or "report-nosettings-overview" or "report-nohardware" or "report-limit-none" => "PlanetSide 2",
+                    "report-limit-cap" => "Rocket League",
+                    _ => "Battlefield 6",
+                }).Meta;
+                // the older Battlefield run is the one the graphics card held back
+                if (screen is "report-limit") opened = shell.Library.Rows.Last(r => r.GameName == "Battlefield 6").Meta;
                 if (screen is "report-trimmed") { opened.RangeFrom = 30; opened.RangeTo = 0; }
                 shell.OpenReport(opened);
                 await report.Pending;
@@ -197,6 +207,7 @@ internal static class Screenshot
                 {
                     "report-smoothness" or "report-stutter" => ReportViewModel.StuttersTab, "report-hardware" or "report-nohardware" => ReportViewModel.HardwareTab,
                     "report-settings" or "report-nosettings" => ReportViewModel.SettingsTab,
+                    "report-limit" or "report-limit-low" or "report-limit-cap" or "report-limit-none" => ReportViewModel.LimitTab,
                     _ => ReportViewModel.OverviewTab,
                 };
                 if (screen is "report-smoothness" or "report-stutter")

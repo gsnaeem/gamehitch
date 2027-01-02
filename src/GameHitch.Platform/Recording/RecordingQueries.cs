@@ -6,6 +6,7 @@ using System.Text.Json.Serialization;
 using GameHitch.Core;
 using GameHitch.Core.Analysis;
 using GameHitch.Core.Settings;
+using GameHitch.Core.Settings.Tuning;
 using GameHitch.Core.Summary;
 
 namespace GameHitch.Platform.Recording;
@@ -42,14 +43,16 @@ public sealed class RecordingQueries
         public IReadOnlyList<HitchSummary>? Longest;
     }
 
+    private readonly ITuningTable _tuning;
     private readonly RecordingStore _store;
     private readonly Action<string> _log;
     private readonly Dictionary<string, Cached> _cache = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _gate = new();
 
     /// <param name="root">The recordings folder. It need not exist, and is not created.</param>
-    public RecordingQueries(string? root = null, Action<string>? log = null)
+    public RecordingQueries(string? root = null, Action<string>? log = null, ITuningTable? tuning = null)
     {
+        _tuning = tuning ?? DefaultTuning.Table;
         _store = RecordingStore.ReadOnly(root ?? Path.Combine(AppPaths.Root, "recordings"));
         _log = log ?? (_ => { });
     }
@@ -185,6 +188,7 @@ public sealed class RecordingQueries
             {
                 File = Clip(f.Label, 200), Status = f.Status.ToString(), ModifiedUtc = f.ModifiedUtc is { } t ? Utc(t) : null, SettingsStored = f.Entries.Count,
             }).ToList();
+            var limit = Limit(m.Id, captured);
             return Out(new
             {
                 m.Id, Game = Game(m), StartedUtc = Utc(m.CreatedUtc),
@@ -193,6 +197,18 @@ public sealed class RecordingQueries
                 view.Settings, view.SourceFile, view.SourceModifiedUtc, view.NamesVerified,
                 FoundUsing = captured?.Primary is { Files.Count: > 0 } p ? SettingsHistory.How(p.Method) : null,
                 view.DifferingFiles, Files = files,
+                Limit = limit is var (summary, report) ? new
+                {
+                    summary.Limiter.Verdict, summary.Limiter.Confidence, report.Why,
+                    Evidence = report.Evidence.Select(x => $"{x.Label}: {x.Value}").ToList(), report.Advice,
+                    WouldEase = report.Easing.Count == 0 ? null : report.Easing.Select(x => new { Name = Clip(x.Entry.Name), Current = Clip(x.Current), Try = Clip(x.Next) }).ToList(),
+                } : null,
+                SettingTags = limit?.Report.Known is { Count: > 0 } known ? known.Take(MaxSettings).Select(x => new
+                {
+                    Name = Clip(x.Entry.Name), Current = Clip(x.Current), Affects = AffectsNames(x.Entry.Affects),
+                    Cost = x.Entry.Cost.ToString().ToLowerInvariant(), VisualCost = x.Entry.VisualCost.ToString().ToLowerInvariant(),
+                    Source = Clip(x.Entry.Source, 200), x.EasesLimit,
+                }).ToList() : null,
                 PlayerNote = Note(m),
                 Notes = view.Settings is null
                     ? new[] { "No graphics settings were captured for this recording. That does not mean they were at their defaults. Ask the player." }
@@ -201,6 +217,28 @@ public sealed class RecordingQueries
             });
         }
     }
+
+    /// <summary>The verdict, the numbers behind it and what the table knows. Null when the capture can't be analysed: the
+    /// settings themselves can still be read.</summary>
+    private (RecordingSummary Summary, LimitReport Report)? Limit(string id, CapturedSettings? captured)
+    {
+        try
+        {
+            var s = Summary(id);
+            static T Of<T>(string name, T fallback) where T : struct, Enum => Enum.TryParse<T>(name, true, out var v) ? v : fallback;
+            var l = s.Limiter;
+            var result = new LimiterResult(Of(l.Verdict, LimiterKind.Unknown), Of(l.Confidence, Confidence.Low), l.GpuBusyPct / 100, l.GpuWaitPct / 100,
+                l.CpuBusyPct / 100, new(l.Shares.Gpu / 100, l.Shares.Cpu / 100, l.Shares.Capped / 100, l.Shares.Unclear / 100),
+                s.Presentation.Vsync, s.Presentation.Cap.Fps) { RefreshHz = s.System.MaxHz ?? s.System.Hz ?? 0 };
+            return (s, LimitReport.Assess(result, s.Telemetry, captured?.Primary, _tuning));
+        }
+        catch (QueryException) { return null; }
+        catch (Exception ex) { _log($"Recording {id}: {ex.Message}"); return null; }
+    }
+
+    private static string[] AffectsNames(Affects affects) => Enum.GetValues<Affects>()
+        .Where(a => a != Affects.None && affects.HasFlag(a))
+        .Select(a => a switch { Affects.Graphics => "graphics card", Affects.Processor => "processor", _ => "video memory" }).ToArray();
 
     public string Timeline(string id, double? fromSec = null, double? toSec = null, string? game = null)
     {

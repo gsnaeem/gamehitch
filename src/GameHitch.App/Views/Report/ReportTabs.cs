@@ -47,6 +47,33 @@ public partial class OverviewTab : UserControl
     }
 }
 
+public partial class LimitTab : UserControl
+{
+    private bool _narrow;
+
+    public LimitTab()
+    {
+        InitializeComponent();
+        SizeChanged += (_, e) => Arrange(e.NewSize.Width);
+    }
+
+    public void ScrollToTop() => Scroll.ScrollToTop();
+
+    private void Arrange(double width)
+    {
+        bool narrow = width < 760;
+        if (narrow == _narrow) return;
+        _narrow = narrow;
+        // narrow: the settings go under the numbers
+        Grid.SetRow(EasingPanel, narrow ? 1 : 0);
+        Grid.SetColumn(EasingPanel, narrow ? 0 : 1);
+        Grid.SetColumnSpan(EasingPanel, narrow ? 2 : 1);
+        Grid.SetColumnSpan(EvidencePanel, narrow ? 2 : 1);
+        EvidencePanel.Margin = new Thickness(0, 0, narrow ? 0 : 24, 0);
+        EasingPanel.Margin = new Thickness(0, narrow ? 16 : 0, 0, 0);
+    }
+}
+
 public partial class SmoothnessTab : UserControl
 {
     private bool _narrow;

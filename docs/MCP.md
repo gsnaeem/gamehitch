@@ -9,11 +9,21 @@ GameHitch includes a small server for AI agents that speak the [Model Context Pr
 | `list_recordings` | Your recordings, newest first: game, time, length, whether it is a timed test (and completed or incomplete), average FPS, 1% low, stutters per minute, what limited the frame rate, your note |
 | `get_recording` | The full summary of one recording, the same as `summary.json` (including `testSeconds`, `testCompleted` and `timerShown`) |
 | `compare_recordings` | Two runs side by side: FPS, 1% low, stutters, limiter, hardware use, the settings and PC changes, and what to be careful about (including incomplete tests or differing test lengths). With `before: "previous"`, a timed test picks the previous completed test of the same game and length when one exists. |
-| `get_settings` | The game's graphics settings captured for a recording, the file they came from, and timed test metadata |
+| `get_settings` | The game's graphics settings captured for a recording, the file they came from, timed test metadata, the limit with the numbers behind it, what known settings usually affect and cost, and which would ease the limit |
 | `get_timeline` | FPS, worst frame time and hardware use over time, in at most 200 points |
 | `get_stutters` | The longest stutters and what was measured during each |
 
 Ask it things like "Did my last change help?" or "When does this game stutter?".
+
+### Limit and setting tags in `get_settings`
+
+| Field | Meaning |
+|---|---|
+| `limit` | `verdict`, `confidence`, `why`, `evidence` (the numbers as short lines) and `advice` |
+| `limit.wouldEase` | Settings that would ease this limit and are not already at their cheapest, biggest likely gain first: `name`, `current`, and `try` (one step lower). Left out for a frame cap, a mixed or unknown limit, or when there is nothing to list |
+| `settingTags` | Every captured setting GameHitch knows about: `name`, `current`, `affects` (`graphics card`, `processor`, `video memory`), `cost` and `visualCost` (`low`, `medium`, `high`), `source` and `easesLimit` |
+
+A setting with no tag is unknown, not free. The costs are rough ratings, not measurements. `limit` is left out when the recording's frames cannot be read; `settingTags` is left out when GameHitch knows none of the settings.
 
 ## What it cannot do
 

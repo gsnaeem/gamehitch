@@ -21,6 +21,10 @@ public static class McpHost
         Reading the numbers: FPS are frames per second (higher is smoother). The 1% low is the frame rate over the slowest 1% of
         frames; a low one next to a good average means uneven play. A stutter is a frame much slower than its neighbours. Times are
         seconds from the start of a recording; frame times are milliseconds.
+        get_settings also gives the limit with the numbers behind it, and settingTags for the settings GameHitch knows: what each
+        usually affects and a rough cost. limit.wouldEase lists the ones that would ease this limit, biggest likely gain first;
+        suggest one at a time. A setting without a tag is unknown, not free. With a cap, suggest only raising or removing it;
+        with a mixed or unknown limit, recommend no setting.
         The limiter (gpu, cpu, cap, mixed, unknown) is an estimate from how busy the graphics card was, with a confidence. 'cap'
         means a frame limit or V-Sync held the frame rate. Say it is an estimate.
         Recordings can include menus, loading and different scenes. Two runs are only comparable if the play was similar.
@@ -98,7 +102,7 @@ public sealed class McpTools(RecordingQueries queries)
         [Description("Part of a game's name, used by \"latest\".")] string? game = null) => Run(() => queries.Compare(before, after, game));
 
     [McpServerTool(Name = "get_settings", Title = "Read the game settings", ReadOnly = true, Idempotent = true, OpenWorld = false, Destructive = false)]
-    [Description("Use before suggesting a settings change. Returns the game's graphics settings captured for a recording, the file they came from, and files that hold different values. Not every game's settings can be read.")]
+    [Description("Use before suggesting a settings change. Returns the game's graphics settings captured for a recording, the file they came from, and files that hold different values. Also gives the limit with its evidence, what known settings usually affect and cost, and which would ease the limit. Not every game's settings can be read.")]
     public string GetSettings(
         [Description(IdText)] string id = "latest",
         [Description(GameText)] string? game = null) => Run(() => queries.Settings(id, game));

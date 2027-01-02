@@ -4,6 +4,7 @@ using GameHitch.App;
 using GameHitch.Core;
 using GameHitch.Core.Analysis;
 using GameHitch.Core.Settings;
+using GameHitch.Core.Settings.Tuning;
 using GameHitch.Platform.Config;
 using GameHitch.Platform.Recording;
 using GameHitch.Platform.SettingsCapture;
@@ -12,7 +13,7 @@ using GameHitch.Platform.Telemetry;
 
 namespace GameHitch.Tests;
 
-/// <summary>The report's header and four tabs: default longest stutter, lazy strip, prev/next, zoom against trim, settings dedupe.</summary>
+/// <summary>The report's header and five tabs: default longest stutter, lazy strip, prev/next, zoom against trim, settings dedupe.</summary>
 [Collection("Shared settings file")]   // one at a time: they load and save the same file
 public class ReportTabsTests : IDisposable
 {
@@ -29,12 +30,20 @@ public class ReportTabsTests : IDisposable
 
     private readonly List<string> _ids = new();
     private readonly string _cache = Path.Combine(Path.GetTempPath(), "gb-tabs-" + Guid.NewGuid().ToString("N")[..8] + ".json");
-    private readonly AppServices _services = new(new Outside
+    private ITuningTable _tuning = DefaultTuning.Table;
+    private AppServices? _made;
+    private AppServices _services => _made ??= new(new Outside
     {
         Hotkey = () => new FakeKeys(), Sounds = () => new Silent(), Startup = () => new NoStartup(),
         Hardware = () => new HardwareInfo(new GpuInfo("GPU", "NVIDIA", 1, ""), "CPU", 16, new DisplayInfo(1920, 1080, 144, 144, "d")),
-        Direct = () => true, PendingSignOut = () => false,
+        Direct = () => true, PendingSignOut = () => false, Tuning = new Later(() => _tuning),
     });
+
+    /// <summary>Lets a test choose the table after the recording is saved.</summary>
+    private sealed class Later(Func<ITuningTable> table) : ITuningTable
+    {
+        public TuningEntry? Find(string engine, string section, string key) => table().Find(engine, section, key);
+    }
 
     public void Dispose()
     {
@@ -80,6 +89,30 @@ public class ReportTabsTests : IDisposable
         Assert.NotEqual("", report.SettingsNote);
         Assert.All(report.Stutters, s => Assert.Equal((PcReadings.NotRead, PcReadings.NotRead), (s.Gpu, s.Cpu)));
         Assert.All(report.Stutters, s => { Assert.Null(s.GpuPct); Assert.Null(s.CpuPct); });
+    }
+
+    [Fact]
+    public async Task TheLimitTabShowsTheNumbersAndTheSettingsThatWouldEaseIt()
+    {
+        var meta = Saved(spikeEvery: 0);
+        var folder = Path.Combine(_services.Store.Root, meta.Id);
+        var settings = Settled.Snapshot(("GstRender.ShadowQuality", "3"));
+        new CapturedSettings("bf6.exe", settings, settings, null, SettingsDigest.Digest(settings, null)).Write(folder);
+        _tuning = new FakeTuning();
+        var report = await Open(meta);
+
+        Assert.Equal(LimiterKind.Gpu, report.Limit);
+        Assert.NotEqual("", report.LimitWhy);
+        Assert.Contains(report.Evidence, e => e.Label == "Busiest core" && e.Value == "Not read");
+        var row = Assert.Single(report.Easing);
+        Assert.Equal(("Shadow quality", "Epic → High"), (row.Name, row.Change));
+        Assert.Contains("graphics card", row.Tags);
+        Assert.True(report.HasSettings);                       // the full list is still there
+
+        report.ShowLimitCommand.Execute(null);
+        Assert.Equal(ReportViewModel.LimitTab, report.SelectedTab);
+        report.ShowSettingsCommand.Execute(null);
+        Assert.Equal(ReportViewModel.SettingsTab, report.SelectedTab);
     }
 
     [Fact]

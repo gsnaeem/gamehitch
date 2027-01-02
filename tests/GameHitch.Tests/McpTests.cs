@@ -169,6 +169,29 @@ public sealed class McpTests : TempDirTest, IAsyncLifetime
     }
 
     [Fact]
+    public async Task SettingsCarryTheLimitAndTheTagsOfWhatTheTableKnows()
+    {
+        var plain = await Ask("get_settings", ("id", _before.Id));
+        Assert.Equal("gpu", Str(plain.GetProperty("limit"), "verdict"));
+        Assert.Contains(Strings(plain.GetProperty("limit"), "evidence"), x => x.StartsWith("Graphics card busy"));
+        Assert.False(plain.TryGetProperty("settingTags", out _));                  // nothing known, nothing tagged
+
+        var (client, server) = await Connect(new RecordingQueries(Root, tuning: new FakeTuning()));
+        await using (client)
+        await using (server)
+        {
+            var result = await client.CallToolAsync("get_settings", new Dictionary<string, object?> { ["id"] = _before.Id }, cancellationToken: _stop.Token);
+            var s = JsonDocument.Parse(((TextContentBlock)result.Content[0]).Text).RootElement;
+            var tag = s.GetProperty("settingTags").EnumerateArray().Single();
+            Assert.Equal(("Shadow quality", "Epic", "medium"), (Str(tag, "name"), Str(tag, "current"), Str(tag, "cost")));
+            Assert.Equal(new[] { "graphics card" }, Strings(tag, "affects"));
+            Assert.True(tag.GetProperty("easesLimit").GetBoolean());
+            var ease = s.GetProperty("limit").GetProperty("wouldEase").EnumerateArray().Single();
+            Assert.Equal(("Epic", "High"), (Str(ease, "current"), Str(ease, "try")));
+        }
+    }
+
+    [Fact]
     public async Task TimelineStaysSmallAndCanBeNarrowed()
     {
         var all = await Ask("get_timeline", ("id", _after.Id));
