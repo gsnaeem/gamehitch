@@ -13,8 +13,19 @@ namespace GameHitch.Core.Solver;
 public static class TargetPlanner
 {
     public const double Margin = 0.05, TableUncertainty = 0.30, MeasuredUncertainty = 0.15;
-    /// <summary>One or two pairs of tests can be off by as much as the table, so the narrower range needs this many.</summary>
-    public const int PairsForNarrowRange = 3;
+    /// <summary>
+    /// One or two pairs of tests can be off by as much as the table, because play differs between tests. So until there
+    /// are this many, a measured saving is blended half and half with the table's and keeps the wider range.
+    /// </summary>
+    public const int PairsToTrust = 3;
+    /// <summary>Below that many pairs a measurement counts as at most this many times the table's figure before blending.</summary>
+    public const double UntrustedMeasureLimit = 2;
+    /// <summary>
+    /// The most any plan claims to save on one part, all settings together. Savings of settings overlap, so multiplying
+    /// many of them promises far more than a game gives. A judgement, not a measurement: it means at most 2.5 times the frame rate.
+    /// </summary>
+    public const double MaxTotalSaving = 0.6;
+    private static readonly double MaxTotal = -Math.Log(1 - MaxTotalSaving);
     private const double MinSeconds = 5, MinFrames = 100, MetShare = 0.99, MaxStepSaving = 0.9, Eps = 1e-9;
 
     // A graphics-limited frame is a little longer than its graphics-busy time; the margin covers that gap.
@@ -83,12 +94,15 @@ public static class TargetPlanner
         var candidates = known.Select(s => Candidate.From(s, request.Measured, cpuLimited)).Where(c => c.Options.Count > 0).ToList();
         var notUnderstood = known.Where(s => !s.Understood).Select(s => s.Entry.Name).ToList();
 
-        var chosen = Search(candidates, needCpu, needGpu);
+        bool beyondCap = needCpu > MaxTotal + Eps || needGpu > MaxTotal + Eps;
+        var chosen = beyondCap ? null : Search(candidates, needCpu, needGpu);
         bool reachable = chosen is not null;
         if (!reachable)
         {
             // Aim for the best the settings can do instead, and take the least visual cost that gets there.
             var (allCpu, allGpu) = Lowest(candidates);
+            beyondCap |= allCpu > MaxTotal || allGpu > MaxTotal;
+            (allCpu, allGpu) = (Math.Min(allCpu, MaxTotal), Math.Min(allGpu, MaxTotal));
             double best = Time(frame, gpu, allCpu, allGpu, cpuLimited);
             chosen = Search(candidates,
                 cpuLimited ? Math.Min(allCpu, Need(frame, best)) : 0,
@@ -105,9 +119,10 @@ public static class TargetPlanner
         bool stale = Stale(request, known);
         var notes = new List<string>();
         if (!cpuLimited)
-            notes.Add("The graphics card was the limit, so how much faster the processor can go is unknown. The estimate holds only if it keeps up.");
+            notes.Add("Processor headroom is unknown, because the graphics card was the limit in this run.");
         if (reachable && estimate.FpsLow < target * MetShare)
             notes.Add($"If the savings are weaker than estimated, the result could be about {Fps(estimate.FpsLow)} FPS.");
+        if (beyondCap) notes.Add($"Savings of settings overlap, so GameHitch never counts on more than {MaxTotalSaving * 100:0}% less time in all.");
         if (changes.Count > 0) notes.Add("These are estimates. Record a timed test after changing to see the real result.");
         if (l.Confidence == Confidence.Low) notes.Add("What limited this run is not certain, so the plan may aim at the wrong part.");
         if (l.Shares.Capped >= 0.2) notes.Add("A frame limit held part of this run, which makes these figures less reliable.");
@@ -117,8 +132,10 @@ public static class TargetPlanner
             notes.Add($"The game's settings have a frame limit of {Fps(limit)} FPS. Raise it too, or the target can't be reached.");
         if (l.RefreshHz > 0 && target > l.RefreshHz * 1.03) notes.Add($"The screen shows at most {Fps(l.RefreshHz)} frames a second.");
 
+        // the caveat is part of the sentence, so that "reaches" is never shown without it
+        string unless = cpuLimited ? "" : ", if the processor keeps up";
         string headline = reachable
-            ? $"Estimate: {(changes.Count == 1 ? "1 change reaches" : $"{changes.Count} changes reach")} {Fps(target)} FPS."
+            ? $"Estimate: {(changes.Count == 1 ? "1 change reaches" : $"{changes.Count} changes reach")} {Fps(target)} FPS{unless}."
             : changes.Count == 0
                 ? $"Out of reach: no setting GameHitch knows for this game can be lowered to ease the {(cpuLimited ? "processor" : "graphics card")}."
                 : $"Out of reach: with the settings GameHitch knows, the estimate is about {Fps(estimate.Fps)} FPS, not {Fps(target)}.";
@@ -160,9 +177,13 @@ public static class TargetPlanner
     private static double Need(double have, double want) => have > want ? Math.Log(have / want) : 0;
 
     /// <summary>The estimated frame time after savings given as -ln of the share of each part that is left.</summary>
-    private static double Time(double frame, double gpu, double cpuSaved, double gpuSaved, bool cpuLimited) => cpuLimited
-        ? Math.Min(frame, Math.Max(frame * Math.Exp(-cpuSaved), gpu * Math.Exp(-gpuSaved) / BusyShareWhenLimiting))
-        : frame * Math.Exp(-gpuSaved);
+    private static double Time(double frame, double gpu, double cpuSaved, double gpuSaved, bool cpuLimited)
+    {
+        (cpuSaved, gpuSaved) = (Math.Min(cpuSaved, MaxTotal), Math.Min(gpuSaved, MaxTotal));
+        return cpuLimited
+            ? Math.Min(frame, Math.Max(frame * Math.Exp(-cpuSaved), gpu * Math.Exp(-gpuSaved) / BusyShareWhenLimiting))
+            : frame * Math.Exp(-gpuSaved);
+    }
 
     // ---------------------------------------------------------------- candidates
 
@@ -177,7 +198,9 @@ public static class TargetPlanner
                 if ((s.Entry.Affects & flag) == 0) return (0, 0);
                 var m = measured.FirstOrDefault(x => x.Part == part && x.Engine == s.Engine
                     && x.Key.Equals(s.Key, StringComparison.OrdinalIgnoreCase) && x.Section.Equals(s.Section, StringComparison.OrdinalIgnoreCase));
-                double v = m?.StepSaving ?? s.Entry.StepSaving;
+                double v = m is null ? s.Entry.StepSaving
+                    : m.Pairs >= PairsToTrust ? m.StepSaving
+                    : (Math.Min(m.StepSaving, UntrustedMeasureLimit * s.Entry.StepSaving) + s.Entry.StepSaving) / 2;
                 return (v > 0 ? Math.Min(v, MaxStepSaving) : 0, m?.Pairs ?? 0);
             }
             var (gpu, gpuPairs) = Per(CostPart.Graphics, Affects.Graphics);
@@ -207,7 +230,7 @@ public static class TargetPlanner
         var (c, o) = x;
         bool graphics = part == CostPart.Graphics;
         double step = graphics ? c.GpuStep : c.CpuStep;
-        double off = (graphics ? c.GpuPairs : c.CpuPairs) >= PairsForNarrowRange ? MeasuredUncertainty : TableUncertainty;
+        double off = (graphics ? c.GpuPairs : c.CpuPairs) >= PairsToTrust ? MeasuredUncertainty : TableUncertainty;
         return -o.Steps * Math.Log(1 - Math.Min(MaxStepSaving, step * (1 + direction * off)));
     });
 

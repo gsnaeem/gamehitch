@@ -1,5 +1,6 @@
 using System.Net;
 using System.Security.Principal;
+using GameHitch.Core.Settings.Tuning;
 using GameHitch.App;
 using GameHitch.Core;
 using GameHitch.Core.Settings;
@@ -208,7 +209,7 @@ public class SettingsSummaryTests : TempDirTest
         Assert.Contains("Shadow quality", report);
         Assert.Contains("2 graphics settings changed.", report);
         Assert.Equal(144, after.Settings?.FrameLimitFps ?? CapturedSettings.Read(Path.Combine(store.Root, after.Id))!.Digest!.FrameLimitFps);
-        Assert.Equal(Sharing.AiInstruction + "\n\n" + report, Sharing.ForAi(store, after.Id, _ => { }));
+        Assert.Equal(Sharing.AiInstruction + "\n\n" + report, Sharing.ForAi(store, after.Id, DefaultTuning.Table, _ => { }));
     }
 
     [Fact]

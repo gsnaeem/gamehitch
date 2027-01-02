@@ -225,12 +225,7 @@ public sealed class RecordingQueries
         try
         {
             var s = Summary(id);
-            static T Of<T>(string name, T fallback) where T : struct, Enum => Enum.TryParse<T>(name, true, out var v) ? v : fallback;
-            var l = s.Limiter;
-            var result = new LimiterResult(Of(l.Verdict, LimiterKind.Unknown), Of(l.Confidence, Confidence.Low), l.GpuBusyPct / 100, l.GpuWaitPct / 100,
-                l.CpuBusyPct / 100, new(l.Shares.Gpu / 100, l.Shares.Cpu / 100, l.Shares.Capped / 100, l.Shares.Unclear / 100),
-                s.Presentation.Vsync, s.Presentation.Cap.Fps) { RefreshHz = s.System.MaxHz ?? s.System.Hz ?? 0 };
-            return (s, LimitReport.Assess(result, s.Telemetry, captured?.Primary, _tuning));
+            return (s, LimitReport.Assess(s, captured?.Primary, _tuning));
         }
         catch (QueryException) { return null; }
         catch (Exception ex) { _log($"Recording {id}: {ex.Message}"); return null; }

@@ -84,6 +84,9 @@ public sealed record HitchesSummary(int Count, double PerMin, double MsLost, IRe
 /// <summary>The machine-readable form of a recording (summary.json). Times are seconds from the start of the recording.</summary>
 public sealed record RecordingSummary
 {
+    /// <summary>Stutters this often are the first thing to look at, ahead of the frame rate.</summary>
+    public const double ManyHitchesPerMin = 3;
+
     public const int CurrentSchema = 1, MaxBytes = 8 * 1024;
     public const string FpsMethod = "avg = 1000 / mean frame time; p1 = 1000 / 99th-percentile frame time; p01 = 1000 / 99.9th-percentile frame time";
 

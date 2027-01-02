@@ -60,8 +60,11 @@ allowed values (ordered from cheapest to most expensive), what it affects, perfo
   Pick the set that reaches the target at the least visual cost.
 - Processor limit: base the cut on frame time, and check the graphics card also fits the budget.
 - Say when the target is out of reach, and that processor headroom is unknown while the graphics card is the limit.
-- All figures are labelled estimates. Two comparable timed tests that differ in one known setting replace that
-  setting's estimate for that game on this PC.
+- All figures are labelled estimates. All savings together never count for more than 60% of either part's time
+  (2.5 times the frame rate), because savings of settings overlap.
+- Two comparable timed tests (same length, PC, resolution and overlay level) that differ in one known setting measure
+  that setting for that game on this PC. With fewer than three such pairs the measurement counts as at most twice the
+  table's figure and is blended half and half with it; from three pairs the median measurement is used.
 
 ## 5. Changes through MCP
 

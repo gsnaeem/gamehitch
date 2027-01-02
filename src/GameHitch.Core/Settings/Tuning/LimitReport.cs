@@ -55,6 +55,17 @@ public sealed record LimitReport(string Why, IReadOnlyList<EvidenceLine> Evidenc
                                full, easing, known);
     }
 
+    /// <summary>The same report worked out from a saved summary, for report.md and the MCP server.</summary>
+    public static LimitReport Assess(RecordingSummary s, GameSettingsSnapshot? settings, ITuningTable table)
+    {
+        static T Of<T>(string name, T fallback) where T : struct, Enum => Enum.TryParse<T>(name, true, out var v) ? v : fallback;
+        var l = s.Limiter;
+        var result = new LimiterResult(Of(l.Verdict, LimiterKind.Unknown), Of(l.Confidence, Confidence.Low), l.GpuBusyPct / 100, l.GpuWaitPct / 100,
+            l.CpuBusyPct / 100, new(l.Shares.Gpu / 100, l.Shares.Cpu / 100, l.Shares.Capped / 100, l.Shares.Unclear / 100),
+            s.Presentation.Vsync, s.Presentation.Cap.Fps) { RefreshHz = s.System.MaxHz ?? s.System.Hz ?? 0 };
+        return Assess(result, s.Telemetry, settings, table);
+    }
+
     private static KnownSetting Know(TuningEntry entry, string raw, Affects limited, Affects wanted)
     {
         string current = raw.Trim();

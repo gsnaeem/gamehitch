@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using GameHitch.Core.Settings.Tuning;
 
 namespace GameHitch.Core.Summary;
 
@@ -8,13 +9,15 @@ public static class ReportBuilder
 {
     public const int MaxBytes = 4 * 1024;
 
-    public static string Markdown(RecordingSummary s)
+    /// <param name="tab">What the report's Limit tab lists for this recording, so that the suggested tests name the same
+    /// settings; null when it was not worked out.</param>
+    public static string Markdown(RecordingSummary s, LimitReport? tab = null)
     {
         // over the limit: list fewer settings first, then fewer changes, so the next tests survive
         int changes = Math.Min(MaxChangesShown, s.ChangedSincePrevious?.Settings.Count ?? 0);
         for (int settings = s.Settings?.Count ?? 0; ;)
         {
-            var text = Compose(s, settings, changes);
+            var text = Compose(s, tab, settings, changes);
             if (Encoding.UTF8.GetByteCount(text) <= MaxBytes || settings == 0 && changes <= 3) return Fit(text);
             if (settings > 0) settings = settings * 3 / 4;
             else changes = Math.Max(3, changes * 3 / 4);
@@ -23,7 +26,7 @@ public static class ReportBuilder
 
     private const int MaxChangesShown = 12;
 
-    private static string Compose(RecordingSummary s, int settingsShown, int changesShown)
+    private static string Compose(RecordingSummary s, LimitReport? tab, int settingsShown, int changesShown)
     {
         var b = new StringBuilder();
         void Line(string text = "") => b.Append(text).Append('\n');
@@ -132,8 +135,23 @@ public static class ReportBuilder
         Line("## Next tests (change one thing, record the same scene, compare)");
         int n = 0;
         void Test(string text) => Line($"{++n}. {text}");
+        const string hitchTest = "For hitches: close background programs and overlays, change nothing else, and compare hitches per minute.";
+        // frequent stutters come first, as in the app's "Next"
+        bool hitchesFirst = h.PerMin >= RecordingSummary.ManyHitchesPerMin;
+        if (hitchesFirst) Test(hitchTest);
         switch (l.Verdict)
         {
+            // the same settings, in the same order, as the report's Limit tab
+            case "gpu" or "cpu" when tab is { Easing.Count: > 0 }:
+                var first = tab.Easing[0];
+                Test($"Lower only {first.Entry.Name} one step ({first.Current} to {first.Next}), record the same scene and compare. " +
+                     "It is first on the Limit tab's list of settings that would ease this limit (rough ratings, not measurements).");
+                if (tab.Easing.Count > 1)
+                    Test($"Then try the next one on that list: {tab.Easing[1].Entry.Name} ({tab.Easing[1].Current} to {tab.Easing[1].Next}). Change one at a time.");
+                break;
+            case "gpu" or "cpu" when tab is { Known.Count: > 0 }:
+                Test("None of the settings GameHitch knows here can be lowered to ease this limit. Try one other graphics setting, record the same scene and compare.");
+                break;
             case "gpu":
                 Test("Lower only the resolution scale (or turn on upscaling). Average FPS should rise if the GPU is the limit.");
                 Test("Then lower one heavy effect (shadows, global illumination, reflections) and compare.");
@@ -149,14 +167,13 @@ public static class ReportBuilder
                 Test("Raise or remove the frame cap / V-Sync to see the uncapped frame rate and limiter.");
                 break;
             case "mixed":
-                Test("Lower only the resolution scale and compare.");
-                Test("Restore it, lower only view distance or density, and compare.");
+                Test("Neither side clearly held this run back, so no setting is suggested. Record again in one kind of play; a timed test helps.");
                 break;
             default:
                 Test("Record again and check that GPU Busy data is present.");
                 break;
         }
-        if (h.Count > 0) Test("For hitches: close background programs and overlays, change nothing else, and compare hitches per minute.");
+        if (h.Count > 0 && !hitchesFirst) Test(hitchTest);
 
         return b.ToString();
     }

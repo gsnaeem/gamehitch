@@ -25,11 +25,20 @@
 
 A number GameHitch can't work out shows as a dash, and the limit and comparison lines stay empty rather than guess. The numbers change once a second. **Full** may affect frame pacing a little more than **Simple**, and GameHitch does a little more work while you play, so compare runs made with the same level. Each recording stores its level, and **Compare** says when two differ.
 
+## Target frame rate
+
+On the report's **Limit** tab, pick a frame rate. GameHitch shows which settings to lower, from what to what, choosing the set that changes the picture least, and what average you might get. **All of it is an estimate.** Pick **No target** to go back to the list of settings that ease the limit.
+
+- While the graphics card is the limit, nothing shows how fast your processor can go. The plan then says **if the processor keeps up**.
+- Savings of settings overlap, so a plan never counts on more than 60% less time in all, which is at most 2.5 times the frame rate.
+- A frame rate cap, a mixed or unknown limit, a very short recording, or a game whose settings GameHitch does not know gets a reason instead of a plan.
+- Timed tests make it better. Record two of the same length that differ in one setting, with the same overlay level. GameHitch counts half of what they measured and half of its general figure (a measurement counts as at most twice that figure) until there are three such pairs, and then uses the measurement. The play can differ between two runs, so one pair proves little.
+
 ## What you get
 
 - **The report.** The top of every report says what held the frame rate back (graphics card, processor, a frame-rate limit, or unclear) and how sure GameHitch is, with the average FPS, the 1% low (the frame rate over the slowest 1% of the time) and the number of stutters. Below it are five tabs:
   - **Overview:** frame rate over time, how busy your PC was, and one thing to try next.
-  - **Limit:** why GameHitch names that limit (how busy the graphics card was on each frame and overall, processor use and the busiest core, video memory, and the share of time at each limit), and which of the game's settings would ease it, biggest likely gain first, with what each usually affects and a rough cost. A frame rate cap gets one piece of advice instead: raise or remove it. A mixed or unknown limit gets no list. Only settings GameHitch knows about are listed, and the ratings are estimates, so change one thing and record again.
+  - **Limit:** why GameHitch names that limit (how busy the graphics card was on each frame and overall, processor use and the busiest core, video memory, and the share of time at each limit), and which of the game's settings would ease it, biggest likely gain first, with what each usually affects and a rough cost. A frame rate cap gets one piece of advice instead: raise or remove it. A mixed or unknown limit gets no list. Only settings GameHitch knows about are listed, and the ratings are estimates, so change one thing and record again. Pick a **Target frame rate** on the same tab for an estimated plan (see [Target frame rate](#target-frame-rate)).
   - **Stutters:** every stutter on a timeline, the chosen one frame by frame, and what the PC was waiting on during them.
   - **Hardware:** graphics card and processor use, temperature, power, clock speed and memory on one shared timeline.
   - **Settings:** the game's settings at the time, with what changed since your last recording first, and your notes.

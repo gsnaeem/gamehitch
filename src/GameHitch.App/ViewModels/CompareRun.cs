@@ -1,6 +1,7 @@
 using System.Windows.Input;
 using GameHitch.Core;
 using GameHitch.Core.Analysis;
+using GameHitch.Core.Settings.Tuning;
 using GameHitch.Core.Summary;
 
 namespace GameHitch.App;
@@ -13,7 +14,7 @@ public sealed class CompareRun : Observable
     private int _index;
     private MomentPick? _moment;
 
-    internal CompareRun(Analysed data, bool before, double duration, Action selectionChanged)
+    internal CompareRun(Analysed data, bool before, double duration, Action selectionChanged, LimitReport limit)
     {
         Data = data;
         _selectionChanged = selectionChanged;
@@ -22,7 +23,7 @@ public sealed class CompareRun : Observable
         var a = data.Analysis;
         (LimitName, LimitDetail) = ReportViewModel.LimitWords(a.Limiter);
         Verdict = Words.Headline(a.Limiter, a.Hitches, a.Summary.AvgFps, a.Summary.P1Fps);
-        (TryTitle, TryWhy) = Words.TryNext(a.Limiter, a.Hitches, a.Summary.AvgFps);
+        (TryTitle, TryWhy) = Words.TryNext(a.Limiter, a.Hitches, a.Summary.AvgFps, limit);
         var fps = ReportViewModel.BuildFpsChart(data);
         Fps = fps with
         {

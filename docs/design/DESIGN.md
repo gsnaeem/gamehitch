@@ -60,6 +60,7 @@ Use `Segoe UI Variable Text` (UI) and `Segoe UI Variable Display` (headings), fa
 - **Report:** a header on every tab (game and time, average, 1% low, stutters, what held it back with its confidence;
   actions Compare, Copy for AI and Delete) over five tabs: Overview, Limit, Stutters, Hardware and Settings.
   Limit shows the verdict and its numbers beside the settings that would ease it; Overview's "Next" links to it.
+  A target frame rate picker above that list swaps it for an estimated plan, so only one list shows at a time.
   At `1280x800` Overview fits without scrolling. Below `760px` of tab width, side panels move under the main
   column. Charts grow with the window height.
 

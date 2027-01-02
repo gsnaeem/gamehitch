@@ -44,6 +44,15 @@ public class CalibrationTests
     }
 
     [Fact]
+    public void RunsWithTheSameOverlayLevelArePaired()
+    {
+        var (high, low) = GoodPair();
+        CalibrationRun At(CalibrationRun r, OverlayLevel level) => r with { Test = r.Test with { Overlay = level } };
+        Assert.Single(Calibration.Measure(new[] { At(high, OverlayLevel.Full), At(low, OverlayLevel.Full) }, Table));
+        Assert.Empty(Calibration.Measure(new[] { At(high, OverlayLevel.Full), At(low, OverlayLevel.Off) }, Table));
+    }
+
+    [Fact]
     public void ANumericSettingIsMeasuredPerTenPoints()
     {
         var runs = new[] { Run("a", Table.Top(), 20, 20), Run("b", With("RenderScale", "70"), 14, 13.5, minutes: 5) };
@@ -87,6 +96,7 @@ public class CalibrationTests
     {
         { "manual recording", r => r with { Test = r.Test with { TestSeconds = null, TestCompleted = null } } },
         { "incomplete", r => r with { Test = r.Test with { TestCompleted = false } } },
+        { "other overlay level", r => r with { Test = r.Test with { Overlay = OverlayLevel.Full } } },
         { "other length", r => r with { Test = r.Test with { TestSeconds = 30 } } },
         { "other game", r => r with { Test = r.Test with { GameId = "fake:2" } } },
         { "weeks apart", r => r with { Test = r.Test with { CreatedUtc = Day.AddDays(30) } } },

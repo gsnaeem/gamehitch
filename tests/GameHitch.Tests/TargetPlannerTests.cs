@@ -81,7 +81,8 @@ public class TargetPlannerTests
         Assert.DoesNotContain(p.Changes, c => c.Key is "ViewDistance" or "Crowds" or "Textures");
         Assert.True(p.Estimate!.Fps >= 60);
         Assert.True(p.Estimate.FpsLow < p.Estimate.Fps && p.Estimate.Fps < p.Estimate.FpsHigh);
-        Assert.Contains(p.Notes, n => n.Contains("processor"));
+        Assert.Contains(p.Notes, n => n.Contains("Processor headroom is unknown"));
+        Assert.EndsWith("if the processor keeps up.", p.Headline);
         Assert.All(p.Changes, c => Assert.Equal((0, "made up for tests"), (c.MeasuredPairs, c.Source)));
     }
 
@@ -118,15 +119,15 @@ public class TargetPlannerTests
         var gpu = TargetPlanner.Plan(Fakes.Request(Table, 500, 30, 29, LimiterKind.Gpu));
         Assert.Equal(TargetStatus.OutOfReach, gpu.Status);
         Assert.True(gpu.Estimate!.Fps < 500);
-        // every setting that eases the card goes to its lowest
-        Assert.Equal(new[] { "AntiAliasing", "Effects", "Foliage", "Lighting", "Reflections", "RenderScale", "Shadows" },
-            gpu.Changes.Select(c => c.Key).Order());
+        // the best that is claimed is the cap on all savings together, and nothing is lowered beyond what that takes
+        Assert.Equal(1000.0 / 30 / (1 - TargetPlanner.MaxTotalSaving), gpu.Estimate.Fps, 6);
+        Assert.All(gpu.Changes, c => Assert.True(c.GraphicsSaving > 0));
         Assert.Contains("Out of reach", gpu.Headline);
 
         // processor limit that settings can only partly ease: graphics settings are not lowered further than that needs
         var cpu = TargetPlanner.Plan(Fakes.Request(Table, 240, 30, 16, LimiterKind.Cpu));
         Assert.Equal(TargetStatus.OutOfReach, cpu.Status);
-        Assert.Equal(1000 / (30 * Product(cpu, c => c.ProcessorSaving)), cpu.Estimate!.Fps, 6);
+        Assert.Equal(1000 / (30 * Math.Max(Product(cpu, c => c.ProcessorSaving), 1 - TargetPlanner.MaxTotalSaving)), cpu.Estimate!.Fps, 6);
         Assert.DoesNotContain(cpu.Changes, c => c.Key is "RenderScale" or "Lighting" or "Reflections" or "Effects" or "AntiAliasing");
     }
 
@@ -215,14 +216,21 @@ public class TargetPlannerTests
     }
 
     [Fact]
-    public void AMeasuredSavingReplacesTheTablesEstimate()
+    public void AMeasuredSavingIsBlendedWithTheTableUntilThreePairs()
     {
         var table = new FakeTable(FakeTable.Choice("A", "First", Affects.Graphics, Rating.Low, 0.2),
             FakeTable.Choice("B", "Second", Affects.Graphics, Rating.Medium, 0.2));
         var r = Fakes.Request(table, 60, 18, 17.9, LimiterKind.Gpu);
         Assert.Equal("A", Assert.Single(TargetPlanner.Plan(r).Changes).Key);
-        var p = TargetPlanner.Plan(r with { Measured = new[] { new MeasuredSaving(FakeTable.Engine, "graphics", "a", CostPart.Graphics, 0.0, 2) } });
+        var p = TargetPlanner.Plan(r with { Measured = new[] { new MeasuredSaving(FakeTable.Engine, "graphics", "a", CostPart.Graphics, 0.0, 3) } });
         Assert.Equal("B", Assert.Single(p.Changes).Key);
+
+        // one or two pairs: half the table's 0.2 and half the measurement
+        foreach (var pairs in new[] { 1, 2 })
+        {
+            var blended = TargetPlanner.Plan(r with { Measured = new[] { new MeasuredSaving(FakeTable.Engine, "Graphics", "A", CostPart.Graphics, 0.3, pairs) } });
+            Assert.Equal((0.25, pairs), (Math.Round(Assert.Single(blended.Changes).GraphicsSaving, 9), blended.Changes[0].MeasuredPairs));
+        }
 
         var strong = TargetPlanner.Plan(r with { Measured = new[] { new MeasuredSaving(FakeTable.Engine, "Graphics", "A", CostPart.Graphics, 0.3, 3) } });
         var c = Assert.Single(strong.Changes);
@@ -307,15 +315,15 @@ public class TargetPlannerTests
             (Rating)(1 + rng.Next(3)), 0.005 + 0.03 * rng.NextDouble(), values: 6)).ToArray();
         var table = new FakeTable(entries);
         var clock = Stopwatch.StartNew();
-        var p = TargetPlanner.Plan(Fakes.Request(table, 120, 20, 19, LimiterKind.Cpu));
+        var p = TargetPlanner.Plan(Fakes.Request(table, 100, 20, 19, LimiterKind.Cpu));
         Assert.True(clock.Elapsed.TotalSeconds < 10, $"took {clock.Elapsed.TotalSeconds:0.0} s");
         Assert.Equal(TargetStatus.Reachable, p.Status);
-        Assert.True(p.Estimate!.Fps >= 120);
+        Assert.True(p.Estimate!.Fps >= 100);
 
         // the most all of them can do is still found reachable, and a step beyond it still lists what to lower
         var most = TargetPlanner.Plan(Fakes.Request(table, 1e6, 20, 19, LimiterKind.Cpu));
         Assert.Equal(TargetStatus.OutOfReach, most.Status);
-        Assert.Equal(60, most.Changes.Count);
+        Assert.NotEmpty(most.Changes);
         var nearly = TargetPlanner.Plan(Fakes.Request(table, most.Estimate!.Fps * 0.949, 20, 19, LimiterKind.Cpu));
         Assert.Equal(TargetStatus.Reachable, nearly.Status);
     }

@@ -2,6 +2,7 @@ using System.IO;
 using System.Text.Json;
 using GameHitch.Core;
 using GameHitch.Core.Analysis;
+using GameHitch.Core.Settings.Tuning;
 using GameHitch.Core.Summary;
 using GameHitch.Platform;
 using GameHitch.Platform.Recording;
@@ -147,6 +148,6 @@ public static class Sharing
         "Here is a performance report for a PC game from GameHitch. In plain words, explain what limits it and suggest what to try next, one change at a time, without promising a frame rate gain.";
 
     /// <summary>The same content as report.md, with one line telling an assistant what to do with it.</summary>
-    public static string ForAi(RecordingStore store, string id, Action<string> log) =>
-        AiInstruction + "\n\n" + ReportBuilder.Markdown(RecordingFiles.Summarize(store, id, log));
+    public static string ForAi(RecordingStore store, string id, ITuningTable table, Action<string> log) =>
+        AiInstruction + "\n\n" + RecordingFiles.Report(store, id, table, log);
 }

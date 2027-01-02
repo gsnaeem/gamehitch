@@ -210,7 +210,9 @@ public static class Calibration
     private static bool Comparable(CalibrationRun a, CalibrationRun b) =>
         TimedTestRules.SameGame(a.Test, b.Test) && a.Test.TestSeconds == b.Test.TestSeconds
         && Math.Abs((a.Test.CreatedUtc - b.Test.CreatedUtc).TotalDays) <= MaxDaysApart
-        && a.Gpu == b.Gpu && a.Cpu == b.Cpu && a.Driver == b.Driver && a.Resolution == b.Resolution;
+        && a.Gpu == b.Gpu && a.Cpu == b.Cpu && a.Driver == b.Driver && a.Resolution == b.Resolution
+        // the overlay is drawn over the game and can affect frame pacing, as Compare warns
+        && a.Test.Overlay == b.Test.Overlay;
 
     private sealed record Difference(string Section, string Key, string Before, string After);
 
