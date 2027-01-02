@@ -172,7 +172,7 @@
                             <Button DockPanel.Dock="Right" Content="Copy setup" Command="{Binding CopyAgentSetupCommand}" VerticalAlignment="Center" AutomationProperties.Name="Copy the AI agent setup"/>
                             <StackPanel Style="{StaticResource Words}">
                                 <TextBlock Text="AI agents" Style="{StaticResource Strong}"/>
-                                <TextBlock Text="Local read-only. Data read goes to that AI app." Style="{StaticResource Hint}"/>
+                                <TextBlock Text="Runs on this PC. Reads your recordings; it can't change a game. Data read goes to that AI app." Style="{StaticResource Hint}"/>
                             </StackPanel>
                         </DockPanel>
 
@@ -245,6 +245,19 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Row}">
+                    <DockPanel>
+                        <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding AllowSettingChanges}" AutomationProperties.Name="Change game settings" VerticalAlignment="Top"/>
+                        <StackPanel Style="{StaticResource Words}">
+                            <TextBlock Text="Change game settings" Style="{StaticResource Strong}"/>
+                            <TextBlock Style="{StaticResource Hint}"
+                                       Text="Lets a connected AI app suggest one change at a time. If you click Apply in GameHitch, with the game closed, that one value in the game's settings file is changed. A copy is kept so you can undo."/>
+                            <TextBlock Style="{StaticResource Subtle}" FontSize="11.5" Margin="0,4,0,0"
+                                       Text="A game may overwrite the change, and no anti-cheat company has approved editing its files."/>
+                        </StackPanel>
+                    </DockPanel>
                 </Border>
 
                 <Border Style="{StaticResource Row}">

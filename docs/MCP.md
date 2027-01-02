@@ -1,6 +1,6 @@
 # Connect an AI agent (MCP)
 
-GameHitch includes a small server for AI agents that speak the [Model Context Protocol](https://modelcontextprotocol.io) (MCP). The agent can then read your recordings and help you work out what to change.
+GameHitch includes a small server for AI agents that speak the [Model Context Protocol](https://modelcontextprotocol.io) (MCP). The agent can then read your recordings, help you work out what to change and, if you allow it, suggest one setting change for you to apply.
 
 ## What it can do
 
@@ -12,6 +12,7 @@ GameHitch includes a small server for AI agents that speak the [Model Context Pr
 | `get_settings` | The game's graphics settings captured for a recording, the file they came from, timed test metadata, the limit with the numbers behind it, what known settings usually affect and cost, and which would ease the limit |
 | `get_timeline` | FPS, worst frame time and hardware use over time, in at most 200 points |
 | `get_stutters` | The longest stutters and what was measured during each |
+| `propose_setting_change` | Saves one suggested setting change for you to apply or dismiss in GameHitch. It writes no game file |
 
 Ask it things like "Did my last change help?" or "When does this game stutter?".
 
@@ -25,9 +26,18 @@ Ask it things like "Did my last change help?" or "When does this game stutter?".
 
 A setting with no tag is unknown, not free. The costs are rough ratings, not measurements. `limit` is left out when the recording's frames cannot be read; `settingTags` is left out when GameHitch knows none of the settings.
 
+## Suggesting a setting change
+
+Off until you turn on **Settings > Change game settings** in GameHitch. While it is off, `propose_setting_change` saves nothing.
+
+`get_settings` lists under `changeable` what can be suggested: `section`, `key`, `file`, the current `value` and the `allowed` values. The agent passes those to `propose_setting_change`, which checks them and saves the suggestion in `%LOCALAPPDATA%\GameHitch\changes`. Only one suggestion can wait at a time, and it expires after 24 hours.
+
+Nothing changes until you click **Apply** on GameHitch's **Changes** page, with the game closed. See [Changing a game setting](GUIDE.md#changing-a-game-setting).
+
 ## What it cannot do
 
-- It is **read-only**. It cannot change, delete or add recordings, or change game or Windows settings.
+- All tools but `propose_setting_change` are **read-only**. None can change, delete or add recordings, or change a game's files, a game's settings or Windows. The agent cannot apply, dismiss or undo a change, and never receives the copies of your settings files.
+- This limits what the GameHitch server does. An agent that has its own access to your files is not limited by it.
 - It cannot record, press your hotkey or start a game. It does not start PresentMon and never asks for administrator approval.
 - It cannot see why a stutter happened. The limiter is an estimate.
 - It cannot promise a frame rate gain. Change one thing, record again, and compare.

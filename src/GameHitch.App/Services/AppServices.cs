@@ -4,6 +4,7 @@ using System.Text;
 using GameHitch.Core;
 using GameHitch.Core.Settings.Tuning;
 using GameHitch.Platform;
+using GameHitch.Platform.Changes;
 using GameHitch.Platform.Config;
 using GameHitch.Platform.Discovery;
 using GameHitch.Platform.Engine;
@@ -49,6 +50,8 @@ public sealed record Outside
     public Func<IAgentConnector>? Agents { get; init; }
     /// <summary>What is known about game settings: what they affect and cost.</summary>
     public ITuningTable Tuning { get; init; } = DefaultTuning.Table;
+    /// <summary>The installed games; null looks through this PC's stores.</summary>
+    public Func<List<GameRecord>>? Games { get; init; }
 }
 
 /// <summary>Everything the view models share: settings, hardware, the game library, the recorder, the logs.</summary>
@@ -64,7 +67,7 @@ public sealed class AppServices
     public Outside Outside { get; }
     public ITuningTable Tuning => Outside.Tuning;
     public AppSettings Settings { get; } = AppSettings.Load();
-    public ProfileRepository Profiles { get; } = new(AppPaths.BundledProfiles, AppPaths.UserProfiles);
+    public ProfileRepository Profiles { get; } = ProfileRepository.Installed();
     public RecordingStore Store { get; } = new();
     public IHotkey Hotkey { get; }
     public IHotkey TimedTestHotkey { get; }
@@ -84,6 +87,8 @@ public sealed class AppServices
     public LudusaviCatalogue Catalogue { get; }
     public UserChoiceStore Choices { get; }
     public SettingsRecorder SettingsRecorder { get; }
+    /// <summary>Suggested setting changes, and the only way one is written.</summary>
+    public SettingChanges Changes { get; }
     /// <summary>True while a recording is being made or saved: no scanning and no downloading then.</summary>
     public bool Measuring => Recorder.State is RecorderState.Starting or RecorderState.Recording or RecorderState.Saving or RecorderState.Testing;
 
@@ -111,6 +116,7 @@ public sealed class AppServices
         Recorder = new Recorder((Outside.Capture ?? Recorder.DefaultConnector)(Log), () => Games, () => _hardware.GetAwaiter().GetResult(), Store,
                                 SettingsRecorder);
         Recorder.Log += Log;
+        Changes = new SettingChanges(new ChangeStore(data), Tuning, Capturer, () => Settings.AllowSettingChanges, ProfileFor, Outside.RunningPrograms);
     }
 
     public void Log(string message)
@@ -126,13 +132,8 @@ public sealed class AppServices
     public GameHitch.Core.Profiles.GameProfile? ProfileFor(GameRecord game) => SettingsDigest.ProfileFor(game, Profiles.Profiles);
 
     /// <summary>A reader for one game's settings: the built-in places, those its profile names, and the list if allowed.</summary>
-    public SettingsCapturer Capturer(GameRecord game)
-    {
-        var rules = LocationRules.BuiltIn();
-        rules.Games.AddRange(SettingsDigest.Rules(game, Profiles.Profiles));
-        return new SettingsCapturer(rules, Outside.Folders, Outside.Registry, choices: Choices,
-                                    catalogue: Settings.LookUpSettingsLocations ? Catalogue : null);
-    }
+    public SettingsCapturer Capturer(GameRecord game) =>
+        GameCapturer.For(game, Profiles.Profiles, Choices, Settings.LookUpSettingsLocations ? Catalogue : null, Outside.Folders, Outside.Registry);
 
     // ---- the public list of settings locations ---------------------------------------------------------------------
     private CancellationTokenSource _listCancel = new();
@@ -177,7 +178,7 @@ public sealed class AppServices
     {
         var (games, bound) = await Task.Run(() =>
         {
-            var found = _scanner.Scan(m => Log(m));
+            var found = Outside.Games?.Invoke() ?? _scanner.Scan(m => Log(m));
             var bind = new List<(GameRecord, ProfileBinding)>();
             foreach (var g in found)
             {
@@ -189,7 +190,7 @@ public sealed class AppServices
         });
         Games = games; Bound = bound;
         Log($"Found {games.Count} game(s): {string.Join(", ", games.Select(g => g.Name))}");
-        _watcher ??= StartWatcher();
+        if (Outside.Games is null) _watcher ??= StartWatcher();
         GamesChanged?.Invoke();
     }
 

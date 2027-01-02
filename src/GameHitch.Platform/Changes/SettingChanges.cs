@@ -20,6 +20,10 @@ public sealed record ChangePreview(ChangeProposal Proposal, string Name, string 
     public bool CanApply => Blocker == ChangeProblem.None;
 }
 
+/// <summary>A past change described from the table and the files as they are now, for the history list.</summary>
+/// <param name="FilePath">The real file, to show to the player only; null when it is no longer found.</param>
+public sealed record ChangeDescription(string Name, string OldLabel, string NewLabel, string? FoundLabel, string? FilePath);
+
 /// <summary>
 /// Changes to games' settings: one suggested change at a time, written only when the player approves it, only while the
 /// game is closed, with a backup, a read-back and an undo. Nothing here throws, and no message holds a path.
@@ -61,6 +65,27 @@ public sealed class SettingChanges
     public ChangeProposal? Pending() =>
         Enabled ? _store.All().FirstOrDefault(r => r.State == ChangeState.Pending && !Expired(r.Proposal))?.Proposal : null;
 
+    /// <summary>One game's changes in the words of the table, in the order given. Reads only.</summary>
+    public IReadOnlyList<ChangeDescription> Describe(IReadOnlyList<ChangeRecord> records, GameRecord game)
+    {
+        var sources = Locate(game);
+        return records.Select(record =>
+        {
+            var p = record.Proposal;
+            try
+            {
+                var source = sources.FirstOrDefault(s => Fingerprint(s.Path) == p.FileKey);
+                var entry = source is null ? null : _table.Find(source.Engine, p.Section, p.Key);
+                return new ChangeDescription(entry?.Name ?? record.Name, Label(entry, p.OldValue), Label(entry, p.NewValue),
+                    record.FoundValue is { } found ? Label(entry, found) : null, source?.Path);
+            }
+            catch (Exception) { return new ChangeDescription(record.Name, p.OldValue, p.NewValue, record.FoundValue, null); }
+        }).ToList();
+    }
+
+    private static string Label(TuningEntry? entry, string raw) =>
+        entry?.Values.FirstOrDefault(v => v.Raw.Equals(raw, StringComparison.OrdinalIgnoreCase))?.Label ?? raw;
+
     /// <summary>Applied, dismissed, undone and failed changes, newest first.</summary>
     public IReadOnlyList<ChangeRecord> History() => _store.All().Where(r => r.State != ChangeState.Pending).ToList();
 
@@ -72,9 +97,10 @@ public sealed class SettingChanges
     /// Saves a suggestion for the player. Writes no game file. <paramref name="file"/> is a file label from the settings
     /// list, needed only when several files hold the setting.
     /// </summary>
-    public ChangeResult Propose(GameRecord game, string section, string key, string value, string? file = null) => Locked(() =>
+    public ChangeResult Propose(GameRecord game, string section, string key, string value, string? file = null) => !Enabled
+        ? ChangeResult.Fail(ChangeProblem.Off)                          // before anything is created or read
+        : Locked(() =>
     {
-        if (!Enabled) return ChangeResult.Fail(ChangeProblem.Off);
         if (Pending() is not null) return ChangeResult.Fail(ChangeProblem.AlreadyWaiting);
         if (section is null || string.IsNullOrEmpty(key) || !SettingEdit.IsSimple(value, quoted: true)) return ChangeResult.Fail(ChangeProblem.ValueNotAllowed);
 
@@ -127,8 +153,8 @@ public sealed class SettingChanges
         {
             var target = Resolve(proposal, game);
             var blocker = !Enabled ? ChangeProblem.Off : target.Problem;
-            return new ChangePreview(proposal, target.Entry?.Name ?? proposal.Key, target.Check?.OldLabel is { Length: > 0 } a ? a : proposal.OldValue,
-                target.Check?.NewLabel is { Length: > 0 } b ? b : proposal.NewValue, target.Source?.Path, target.Entry,
+            return new ChangePreview(proposal, target.Entry?.Name ?? proposal.Key, Label(target.Entry, proposal.OldValue),
+                Label(target.Entry, proposal.NewValue), target.Source?.Path, target.Entry,
                 blocker, blocker == ChangeProblem.None ? "" : ChangeResult.Text(blocker));
         }
         catch (Exception)

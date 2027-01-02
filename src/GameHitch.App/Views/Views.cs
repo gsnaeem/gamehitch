@@ -28,3 +28,8 @@ public partial class RecordingsView : UserControl
 {
     public RecordingsView() => InitializeComponent();
 }
+
+public partial class ChangesView : UserControl
+{
+    public ChangesView() => InitializeComponent();
+}

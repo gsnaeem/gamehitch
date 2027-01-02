@@ -7,6 +7,8 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using GameHitch.Core;
 using GameHitch.Core.Analysis;
+using GameHitch.Core.Settings.Changes;
+using GameHitch.Platform.Changes;
 using GameHitch.Platform.Recording;
 using GameHitch.Platform.SettingsCapture;
 using GameHitch.Platform.Sys;
@@ -48,6 +50,7 @@ internal static class Screenshot
         "report-nosettings-overview", "report-nohardware", "report-trimmed",
         "report-limit", "report-limit-low", "report-limit-cap", "report-limit-none",
         "compare", "compare-all", "compare-nochange", "compare-legacy", "compare-diffgames", "compare-missingframes", "compare-empty", "settings", "settings-advanced",
+        "changes-pending", "changes-blocked", "changes-history", "changes-empty", "changes-off",
         "find-start", "find-forget", "find-change", "find-working", "find-results", "find-none", "find-file", "find-problem", "find-done", "find-recording",
         "settings-check", "dialog-delete", "dialog-quit", "dialog-tray", "tray", "overlay-recording", "overlay-saved", "overlay-error",
         "overlay-countdown", "overlay-timed-running", "overlay-manual-elapsed", "overlay-timed-done", "overlay-timed-incomplete",
@@ -275,6 +278,10 @@ internal static class Screenshot
                     shell.Settings.Show("Recording works. GameHitch saw frames from apps on your screen. If something else is wrong, copy the report and paste it where you ask for help.",
                                         attention: false, report: "GameHitch report");
                 break;
+            case var _ when screen.StartsWith("changes-"):
+                PreviewChanges(shell.Changes, screen);
+                shell.Go(Page.Changes);
+                break;
             case var _ when screen.StartsWith("find-"):
                 shell.OpenReport(Row("PlanetSide 2").Meta);
                 await shell.Report.Pending;
@@ -303,6 +310,37 @@ internal static class Screenshot
             return await Capture(view, width, (int)view.Height, scale, screen == "compare-all" ? compare.Scroll : null);
         }
         finally { try { File.Delete(cacheFile); } catch { } }
+    }
+
+    /// <summary>A made-up suggestion and history, worded by the same code as the real ones. No file is read or written.</summary>
+    private static void PreviewChanges(ChangesViewModel changes, string screen)
+    {
+        var game = new GameRecord { Id = "demo:invented-racer", Name = "Invented Racer", Store = Store.Manual, InstallDir = "" };
+        const string Label = "{LocalAppData}/Invented Racer/Saved/Config/Windows/GameUserSettings.ini";
+        const string Path = @"C:\Users\Alex\AppData\Local\Invented Racer\Saved\Config\Windows\GameUserSettings.ini";
+        var now = DateTime.UtcNow;
+        ChangeProposal Proposal(char id, string key, string from, string to, double hoursAgo) =>
+            new(new string(id, 32), now.AddHours(-hoursAgo), game.Id, Label, new string('0', 32), "ScalabilityGroups", key, from, to);
+        PastChange Past(ChangeProposal p, ChangeState state, string name, string from, string to, KeptState kept = KeptState.NotChecked, string? found = null) =>
+            ChangesViewModel.Row(new ChangeRecord(p, state, game.Name, name, state == ChangeState.Dismissed ? null : p.CreatedUtc.AddMinutes(4),
+                state == ChangeState.Undone ? p.CreatedUtc.AddHours(1) : null, kept, found), new ChangeDescription(name, from, to, found, Path), game);
+
+        var pending = Proposal('a', "sg.ShadowQuality", "3", "2", 0.1);
+        bool blocked = screen == "changes-blocked";
+        var card = screen is "changes-pending" or "changes-blocked"
+            ? ChangesViewModel.Card(new ChangePreview(pending, "Shadows", "Epic", "High", Path, null,
+                blocked ? ChangeProblem.GameRunning : ChangeProblem.None, blocked ? ChangeResult.Text(ChangeProblem.GameRunning) : ""), pending, game)
+            : null;
+        var history = screen is "changes-empty" or "changes-pending" or "changes-blocked" ? Array.Empty<PastChange>() : new[]
+        {
+            Past(Proposal('b', "sg.EffectsQuality", "3", "1", 2), ChangeState.Applied, "Effects", "Epic", "Medium"),
+            Past(Proposal('c', "sg.ViewDistanceQuality", "3", "2", 26), ChangeState.Applied, "View distance", "Epic", "High", KeptState.Kept, "2"),
+            Past(Proposal('d', "sg.GlobalIlluminationQuality", "3", "2", 50), ChangeState.Applied, "Global illumination", "Epic", "High", KeptState.NotKept, "Epic"),
+            Past(Proposal('e', "sg.AntiAliasingQuality", "3", "1", 74), ChangeState.Undone, "Anti-aliasing", "Epic", "Medium"),
+            Past(Proposal('f', "sg.ResolutionQuality", "100", "75", 98), ChangeState.Dismissed, "Resolution scale", "100", "75"),
+        };
+        changes.Preview(enabled: screen != "changes-off", card, history,
+            screen == "changes-history" ? "Changed. GameHitch saved a copy of the file first. Record again to see whether the game keeps it." : "");
     }
 
     private static OverlayFrame Overlay(string time, string caption, LiveReading reading) => new(time, caption, OverlayText.From(reading));

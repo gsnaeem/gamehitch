@@ -19,6 +19,8 @@ Screenshots show made-up sample data.
 - One thing to try next.
 - A comparison of two recordings, so you can tell whether a settings change helped.
 - The graphics settings that changed between recordings, for games whose settings files GameHitch can read. It cannot read every game.
+- An optional [live overlay](docs/GUIDE.md#live-overlay) with FPS, 1% low, frame time and the likely limit while you record. It is off the game's process: an ordinary window on top.
+- If you turn it on, an AI app can suggest [one settings change at a time](docs/GUIDE.md#changing-a-game-setting) for you to apply or dismiss.
 - Graphics card, processor and memory use. NVIDIA cards also report temperature, power and clock speed. There is no CPU temperature.
 
 ![Frame time chart with each stutter marked, and the frames around an 86 ms stutter](docs/images/report-smoothness-dark-1280x800.png)
@@ -42,11 +44,12 @@ Screenshots show made-up sample data.
 
 ## AI assistants
 
-GameHitch has no AI built in. **Copy for AI** copies a report to paste into a chat assistant. You can also connect Claude Code, Codex CLI, Gemini CLI, Cursor or Claude Desktop through a local, read-only [MCP server](docs/MCP.md).
+GameHitch has no AI built in. **Copy for AI** copies a report to paste into a chat assistant. You can also connect Claude Code, Codex CLI, Gemini CLI, Cursor or Claude Desktop through a local [MCP server](docs/MCP.md). It reads your recordings; the one thing it can save is a suggested setting change for you to decide on.
 
 ## Anti-cheat and privacy
 
-- GameHitch reads frame timing from Windows event tracing with Intel PresentMon, running as a separate program. It does not inject into or hook a game, change game files or install a driver.
+- GameHitch reads frame timing from Windows event tracing with Intel PresentMon, running as a separate program. It does not inject into or hook a game or install a driver.
+- Recording changes no game files. The one exception is [changing a game setting](docs/GUIDE.md#changing-a-game-setting): off by default, and GameHitch writes only when you click **Apply** or **Undo**.
 - **No anti-cheat company has reviewed or approved GameHitch.** Do not treat it as guaranteed safe; if unsure, ask the game's publisher.
 - Recordings stay on your PC. There is no account or usage tracking. The only network request is a weekly download of a public [list of game settings locations](https://github.com/mtkennerly/ludusavi-manifest), which you can turn off.
 - If you paste a report into an AI assistant or connect one, what it reads goes wherever that assistant sends it.

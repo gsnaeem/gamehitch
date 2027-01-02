@@ -41,7 +41,7 @@ A number GameHitch can't work out shows as a dash, and the limit and comparison 
 
   [Example comparison](images/compare-light-1280x800.png) (made-up sample data).
 - **Copy for AI.** Copies the report as text, ready to paste into a chat assistant.
-- **AI agents.** Connect Claude Code, Codex CLI, Gemini CLI, Cursor or Claude Desktop from **Settings > AI agents** (with **Copy setup** for other apps). They read and compare your recordings through a local, read-only MCP server. See [docs/MCP.md](MCP.md).
+- **AI agents.** Connect Claude Code, Codex CLI, Gemini CLI, Cursor or Claude Desktop from **Settings > AI agents** (with **Copy setup** for other apps). They read and compare your recordings through a local MCP server, and, if you allow it, can suggest a setting change. See [docs/MCP.md](MCP.md).
 - **Files.** Each recording is a folder in `%LOCALAPPDATA%\GameHitch\recordings\`, named by its start time:
 
   | File | What it is |
@@ -56,13 +56,33 @@ A number GameHitch can't work out shows as a dash, and the limit and comparison 
 
   The `recordings` folder also holds `README.md`, which explains every file, unit and definition, and `index.json`, which lists the recordings. AI agents can read these files directly. Not every recording has every file.
 
+## Changing a game setting
+
+A connected AI app can suggest a change to a game's graphics settings. This is off until you turn on **Settings > Change game settings**.
+
+1. Ask the AI app for a change. It saves one suggestion, and no game file changes. A **Changes** page appears in GameHitch.
+2. **Changes** shows the setting, the old and new value, the full path of the file, and why it can't be applied right now, if it can't.
+3. Close the game, then click **Apply** or **Dismiss**. A suggestion expires after 24 hours.
+4. To go back, click **Undo**. It puts only that one value back, and keeps whatever else was saved since. It works even after you turn changes off.
+5. Record the game again. After the game closes, GameHitch says whether the file still holds the new value.
+
+What it will change:
+
+- Only one value at a time, only for settings GameHitch knows about, only to a value it knows the setting accepts, and only where the setting already appears exactly once in the file.
+- Never while the game is running, and never if GameHitch can't tell.
+- Never `Engine.ini`, the registry, read-only files, or files in the install folder of a game with anti-cheat.
+
+Before writing, GameHitch saves a copy of the whole settings file in `%LOCALAPPDATA%\GameHitch\changes`. It reads the file back after writing and restores the copy if anything else differs. The copies are unfiltered and stay on your PC; the MCP server never reads them out.
+
+A game may overwrite the change, or keep the setting somewhere else too. **No anti-cheat company has approved editing its files.** If you are unsure, change the setting in the game's own menu.
+
 ## Anti-cheat and privacy
 
 GameHitch reads frame timing from Windows' own event tracing (ETW), through Intel **PresentMon** 2.6.0, which is bundled with it and runs as a separate program.
 
-- GameHitch does not inject code into a game or hook it. It does not change game files, and it installs no driver.
+- GameHitch does not inject code into a game or hook it. It installs no driver. Recording changes no game files; the only write to one is [a change you apply or undo](#changing-a-game-setting).
 - The "Recording" and "Saved" notice is an ordinary small window of GameHitch's own (clicks pass through it and it never takes focus). It is not drawn by the game. In Settings you can set it to **Off**, **Briefly** (default, about a second and a half), or **While recording** (stays up until you stop, which may slightly affect frame pacing on some games). **Live overlay** sets what that notice shows while recording: see [Live overlay](#live-overlay).
-- GameHitch reads the game's settings files, read-only, when a recording starts, when it stops, and after the game closes. It keeps the graphics values.
+- For recordings, GameHitch reads the game's settings files, without writing to them, when a recording starts, when it stops, and after the game closes. It keeps the graphics values.
 - To know where games keep their settings, GameHitch downloads a public list from GitHub about once a week: the [Ludusavi Manifest](https://github.com/mtkennerly/ludusavi-manifest). Your games are looked up in it on your PC. The request says nothing about you or your games, though GitHub sees your IP address, as with any download. You can turn this off in Settings, under Advanced, which also deletes the downloaded copy.
 - No anti-cheat company has reviewed or approved GameHitch, and we have not verified how PresentMon behaves alongside anti-cheat software. Do not treat GameHitch as guaranteed safe. If you are unsure whether a game's anti-cheat allows it, check with the game's publisher before you use it.
 - **Recordings stay on your PC.** GameHitch has no account and no usage tracking, and it does not send your recordings, your settings or anything about you or your games anywhere. A recording holds frame times, hardware readings, and the names (not the paths) of the busiest running programs. If you paste a report into an AI assistant, or [connect one](MCP.md), that is your choice, and what it reads then goes where that assistant sends it.
