@@ -58,7 +58,8 @@ Use `Segoe UI Variable Text` (UI) and `Segoe UI Variable Display` (headings), fa
 - **Radii:** `4px` segments/badges, `6px` buttons/inputs/nav, `8px` keycaps/cards, `12px` modals/latest-result bar, `999px` pills and overlay.
 - **Shell:** `208px` left rail (`184px` below `1020px`; the window cannot be narrower than `900px`), fluid main pane with content capped at `1080px`. Centred content at `2560x1440`, zero horizontal scroll from `900x600` and at `150%` scaling.
 - **Report:** a header on every tab (game and time, average, 1% low, stutters, what held it back with its confidence;
-  actions Compare, Copy for AI and Delete) over four tabs: Overview, Stutters, Hardware and Settings.
+  actions Compare, Copy for AI and Delete) over five tabs: Overview, Limit, Stutters, Hardware and Settings.
+  Limit shows the verdict and its numbers beside the settings that would ease it; Overview's "Next" links to it.
   At `1280x800` Overview fits without scrolling. Below `760px` of tab width, side panels move under the main
   column. Charts grow with the window height.
 

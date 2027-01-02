@@ -6,6 +6,7 @@ All notable changes to GameHitch are listed here. The format follows [Keep a Cha
 
 ### Added
 
+- A **Limit** tab in the report shows why GameHitch names a limit (graphics card busy time and use, processor use and the busiest core, video memory, time at each limit) and lists the captured settings that would ease it, biggest likely gain first. The AI agent tool `get_settings` carries the same evidence and tags.
 - Timed test mode with a second global shortcut (**Ctrl+Shift+F10**, changeable in Settings) and selectable lengths of 30, 60 (default) or 120 seconds.
 - 5 second countdown notice before recording starts, sounds at the start and end, and a live countdown (or elapsed time for manual recordings when the notice stays up). One toggle in Settings (**Timer on notice**) turns the timer off.
 - Pressing either shortcut during the countdown cancels; pressing either during the run keeps the data and marks it **incomplete**.

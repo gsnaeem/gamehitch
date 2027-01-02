@@ -2,6 +2,7 @@ using System.IO;
 using System.Net.Http;
 using System.Text;
 using GameHitch.Core;
+using GameHitch.Core.Settings.Tuning;
 using GameHitch.Platform;
 using GameHitch.Platform.Config;
 using GameHitch.Platform.Discovery;
@@ -46,6 +47,8 @@ public sealed record Outside
     };
     /// <summary>AI agent detection and MCP setup; null uses this PC's real agent folders and commands.</summary>
     public Func<IAgentConnector>? Agents { get; init; }
+    /// <summary>What is known about game settings: what they affect and cost.</summary>
+    public ITuningTable Tuning { get; init; } = DefaultTuning.Table;
 }
 
 /// <summary>Everything the view models share: settings, hardware, the game library, the recorder, the logs.</summary>
@@ -59,6 +62,7 @@ public sealed class AppServices
     private LibraryWatcher? _watcher;
 
     public Outside Outside { get; }
+    public ITuningTable Tuning => Outside.Tuning;
     public AppSettings Settings { get; } = AppSettings.Load();
     public ProfileRepository Profiles { get; } = new(AppPaths.BundledProfiles, AppPaths.UserProfiles);
     public RecordingStore Store { get; } = new();

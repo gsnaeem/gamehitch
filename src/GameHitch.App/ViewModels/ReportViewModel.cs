@@ -2,6 +2,8 @@ using System.Windows;
 using System.Windows.Input;
 using GameHitch.Core;
 using GameHitch.Core.Analysis;
+using GameHitch.Core.Settings;
+using GameHitch.Core.Settings.Tuning;
 using GameHitch.Core.Summary;
 using GameHitch.Platform.Recording;
 
@@ -20,6 +22,11 @@ public sealed record StutterRow(double Time, double Ms, string When, string Took
 public sealed record StutterCauseBar(string Label, int Count, double Share, string BrushKey);
 
 public sealed record SettingRow(string Name, string A, string B);
+/// <summary>A setting that would ease the limit: what to lower it to, and what it usually affects.</summary>
+public sealed record EasingRow(string Name, string Change, string Tags, string Source)
+{
+    public override string ToString() => $"{Name}, {Change.Replace("→", "to")}. {Tags}";
+}
 public sealed record ChangedSetting(string Name, string Before, string After);
 public sealed record AppChoice(ProcessInfo Info, string Label) { public override string ToString() => Label; }
 
@@ -62,10 +69,10 @@ public static class StutterInsights
     };
 }
 
-/// <summary>One recording's report: a header with the answers, and four tabs with the evidence.</summary>
+/// <summary>One recording's report: a header with the answers, and five tabs with the evidence.</summary>
 public sealed class ReportViewModel : Observable
 {
-    public const int OverviewTab = 0, StuttersTab = 1, HardwareTab = 2, SettingsTab = 3;
+    public const int OverviewTab = 0, LimitTab = 1, StuttersTab = 2, HardwareTab = 3, SettingsTab = 4;
 
     private readonly AppServices _s;
     private readonly Analyser _analyser;
@@ -83,6 +90,8 @@ public sealed class ReportViewModel : Observable
         TrimToZoomCommand = new RelayCommand(TrimToZoom);
         ZoomCommand = new RelayCommand(p => { if (p is ValueTuple<double, double> range) Zoom(range.Item1, range.Item2); });
         ShowAllCommand = new RelayCommand(ShowAll);
+        ShowLimitCommand = new RelayCommand(() => SelectedTab = LimitTab);
+        ShowSettingsCommand = new RelayCommand(() => SelectedTab = SettingsTab);
         ChooseStutterCommand = new RelayCommand(p => { if (p is double time) ChooseStutter(time); });
         PreviousStutterCommand = new RelayCommand(PreviousStutter, () => CanPreviousStutter);
         NextStutterCommand = new RelayCommand(NextStutter, () => CanNextStutter);
@@ -96,6 +105,8 @@ public sealed class ReportViewModel : Observable
     public ICommand TrimToZoomCommand { get; }
     public ICommand ZoomCommand { get; }
     public ICommand ShowAllCommand { get; }
+    public ICommand ShowLimitCommand { get; }
+    public ICommand ShowSettingsCommand { get; }
     public ICommand ChooseStutterCommand { get; }
     public ICommand PreviousStutterCommand { get; }
     public ICommand NextStutterCommand { get; }
@@ -349,6 +360,34 @@ public sealed class ReportViewModel : Observable
         foreach (var n in new[] { nameof(ViewFrom), nameof(ViewTo), nameof(IsZoomed), nameof(RangeText), nameof(FpsChart), nameof(FrameChart), nameof(Hardware) }) Raise(n);
     }
 
+    // ---- the limit: why this verdict, and what would ease it -------------------------------------------------------------
+    public string LimitWhy { get; private set; } = "";
+    public IReadOnlyList<EvidenceLine> Evidence { get; private set; } = Array.Empty<EvidenceLine>();
+    /// <summary>A cap, a mixed verdict and an unknown one have something to say, not a list of settings.</summary>
+    public string EasingHeading { get; private set; } = "";
+    public string LimitAdvice { get; private set; } = "";
+    public IReadOnlyList<EasingRow> Easing { get; private set; } = Array.Empty<EasingRow>();
+    public bool HasEasing => Easing.Count > 0;
+
+    private void BuildLimit(GameSettingsSnapshot? settings)
+    {
+        if (Data is not { } d) return;
+        var report = LimitReport.Assess(d.Analysis.Limiter, _pc, settings, _s.Tuning);
+        LimitWhy = report.Why;
+        Evidence = report.Evidence;
+        LimitAdvice = report.Advice;
+        EasingHeading = d.Analysis.Limiter.Verdict is LimiterKind.Gpu or LimiterKind.Cpu ? "Settings that would ease it" : "What to do";
+        Easing = report.Easing.Select(Row).ToList();
+
+        static EasingRow Row(KnownSetting k)
+        {
+            var e = k.Entry;
+            var visual = e.VisualCost switch { Rating.Low => "small", Rating.Medium => "some", _ => "big" };
+            var tags = $"Affects {LimitReport.Loads(e.Affects)} · {e.Cost.ToString().ToLowerInvariant()} speed cost · {visual} change to the picture";
+            return new EasingRow(e.Name, $"{k.Current} → {k.Next}", tags, "Source: " + e.Source);
+        }
+    }
+
     // ---- stutters ------------------------------------------------------------------------------------------------------
     public ChartData? FrameChart { get; private set; }
     public IReadOnlyList<StutterRow> Stutters { get; private set; } = Array.Empty<StutterRow>();
@@ -589,6 +628,7 @@ public sealed class ReportViewModel : Observable
         SettingsNote = settings.Note;
         SettingSections = SettingLines.Sections(settings.Lines);
         RebuildUnchanged();
+        BuildLimit(settings.Captured?.Primary);
     }
 
     /// <summary>What changed since the last recording of this game. Reads other recordings, so it runs off the UI thread.</summary>

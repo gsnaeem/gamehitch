@@ -98,7 +98,11 @@
 
                 <Border x:Name="TryPanel" Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource Card}" Margin="0,12,0,0"
                         ToolTip="{Binding TryWhy}" AutomationProperties.HelpText="{Binding TryWhy}">
-                    <TextBlock Style="{StaticResource Strong}" FontSize="14" TextWrapping="Wrap"><Run Text="Next: " Foreground="{DynamicResource Text3}"/><Run Text="{Binding TryTitle, Mode=OneWay}"/></TextBlock>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Ghost}" Content="See why" Height="24" Padding="8,0" Margin="12,-3,-6,-3" FontSize="12.5"
+                                Command="{Binding ShowLimitCommand}" AutomationProperties.Name="See why this limit, and which settings ease it"/>
+                        <TextBlock Style="{StaticResource Strong}" FontSize="14" TextWrapping="Wrap" VerticalAlignment="Center"><Run Text="Next: " Foreground="{DynamicResource Text3}"/><Run Text="{Binding TryTitle, Mode=OneWay}"/></TextBlock>
+                    </DockPanel>
                 </Border>
             </Grid>
         </local:FillViewport>

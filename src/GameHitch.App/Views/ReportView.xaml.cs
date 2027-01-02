@@ -18,7 +18,7 @@ public partial class ReportView : UserControl
         {
             if (e.NewValue is ShellViewModel shell) shell.Report.Opened += () =>
             {
-                Overview.ScrollToTop(); Smoothness.ScrollToTop(); HardwarePage.ScrollToTop(); GameSettings.ScrollToTop();
+                Overview.ScrollToTop(); LimitPage.ScrollToTop(); Smoothness.ScrollToTop(); HardwarePage.ScrollToTop(); GameSettings.ScrollToTop();
             };
         };
         PreviewKeyDown += TabKey;

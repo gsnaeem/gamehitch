@@ -13,8 +13,9 @@
 
 ## What you get
 
-- **The report.** The top of every report says what held the frame rate back (graphics card, processor, a frame-rate limit, or unclear) and how sure GameHitch is, with the average FPS, the 1% low (the frame rate over the slowest 1% of the time) and the number of stutters. Below it are four tabs:
+- **The report.** The top of every report says what held the frame rate back (graphics card, processor, a frame-rate limit, or unclear) and how sure GameHitch is, with the average FPS, the 1% low (the frame rate over the slowest 1% of the time) and the number of stutters. Below it are five tabs:
   - **Overview:** frame rate over time, how busy your PC was, and one thing to try next.
+  - **Limit:** why GameHitch names that limit (how busy the graphics card was on each frame and overall, processor use and the busiest core, video memory, and the share of time at each limit), and which of the game's settings would ease it, biggest likely gain first, with what each usually affects and a rough cost. A frame rate cap gets one piece of advice instead: raise or remove it. A mixed or unknown limit gets no list. Only settings GameHitch knows about are listed, and the ratings are estimates, so change one thing and record again.
   - **Stutters:** every stutter on a timeline, the chosen one frame by frame, and what the PC was waiting on during them.
   - **Hardware:** graphics card and processor use, temperature, power, clock speed and memory on one shared timeline.
   - **Settings:** the game's settings at the time, with what changed since your last recording first, and your notes.
