@@ -5,6 +5,8 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using GameHitch.Core;
+using GameHitch.Core.Analysis;
 using GameHitch.Platform.Recording;
 using GameHitch.Platform.SettingsCapture;
 using GameHitch.Platform.Sys;
@@ -48,6 +50,7 @@ internal static class Screenshot
         "find-start", "find-forget", "find-change", "find-working", "find-results", "find-none", "find-file", "find-problem", "find-done", "find-recording",
         "settings-check", "dialog-delete", "dialog-quit", "dialog-tray", "tray", "overlay-recording", "overlay-saved", "overlay-error",
         "overlay-countdown", "overlay-timed-running", "overlay-manual-elapsed", "overlay-timed-done", "overlay-timed-incomplete",
+        "overlay-full-timed", "overlay-full-starting", "overlay-full-manual", "overlay-full-cap",
     };
 
     public static async Task RunAsync(string outDir, string[] args)
@@ -129,10 +132,25 @@ internal static class Screenshot
                     pill.Set(NoticeKind.Countdown, GameHitch.Core.TimedTestRules.FormatCountdown(4, 60));
                     break;
                 case "overlay-timed-running":
-                    pill.Set(NoticeKind.Recording, GameHitch.Core.TimedTestRules.FormatTimeLeft(42));
+                    pill.Set(NoticeKind.Timer, GameHitch.Core.TimedTestRules.FormatTimeLeft(42));
                     break;
                 case "overlay-manual-elapsed":
-                    pill.Set(NoticeKind.Recording, "1:23 · Ctrl+Shift+F9 to stop");
+                    pill.Set(NoticeKind.Timer, GameHitch.Core.TimedTestRules.FormatElapsed(83));
+                    break;
+                case "overlay-full-timed":
+                    pill.SetOverlay(Overlay("0:42 left", "60 s test", new() { Fps = 142, P1Fps = 96, FrameMs = 7.04,
+                        Limit = LimiterKind.Gpu, LimitConfidence = Confidence.High, AvgDiff = 6, P1Diff = -3 }));
+                    break;
+                case "overlay-full-starting":
+                    pill.SetOverlay(Overlay("1:00 left", "60 s test", LiveReading.None));
+                    break;
+                case "overlay-full-manual":
+                    pill.SetOverlay(Overlay("12:07", "Recording", new() { Fps = 58, P1Fps = 41, FrameMs = 17.2,
+                        Limit = LimiterKind.Cpu, LimitConfidence = Confidence.Medium }));
+                    break;
+                case "overlay-full-cap":
+                    pill.SetOverlay(Overlay("0:08 left", "120 s test", new() { Fps = 1000, P1Fps = 987, FrameMs = 1.0,
+                        Limit = LimiterKind.Cap, LimitConfidence = Confidence.High, AvgDiff = 0, P1Diff = 112 }));
                     break;
                 case "overlay-timed-done":
                 {
@@ -153,7 +171,7 @@ internal static class Screenshot
                     break;
             }
             var game = new Border { Background = new SolidColorBrush(Color.FromRgb(0x5B, 0x66, 0x72)), Child = pill };
-            return await Capture(game, canvasWidth, 100, scale);
+            return await Capture(game, canvasWidth, screen.StartsWith("overlay-full") ? 180 : 100, scale);
         }
 
         var cacheFile = Path.Combine(Path.GetTempPath(), "gb-cache-" + Guid.NewGuid().ToString("N")[..8] + ".json");
@@ -275,6 +293,8 @@ internal static class Screenshot
         }
         finally { try { File.Delete(cacheFile); } catch { } }
     }
+
+    private static OverlayFrame Overlay(string time, string caption, LiveReading reading) => new(time, caption, OverlayText.From(reading));
 
     private static void PreviewFind(FindViewModel find, string screen)
     {

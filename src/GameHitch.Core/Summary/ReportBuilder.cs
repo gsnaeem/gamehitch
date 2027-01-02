@@ -45,6 +45,7 @@ public static class ReportBuilder
         if (s.TestSeconds is int testSec)
             Line($"Timed test: {testSec} s, {(s.TestCompleted == true ? "completed" : "incomplete")}"
                  + (s.TimerShown is bool shown ? $" (timer {(shown ? "shown" : "hidden")})." : "."));
+        if (s.OverlayLevel is { } overlay) Line($"Live overlay: {overlay}.");
         Line();
         if (s.Notes is { } notes) { Line($"User's notes: {notes}"); Line(); }
         Line("## Evidence");

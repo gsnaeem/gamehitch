@@ -97,7 +97,7 @@ public sealed class RecordingQueries
                     m.Id, Game = Game(m), StartedUtc = Utc(m.CreatedUtc), StartedLocal = Local(m.CreatedUtc),
                     DurationSec = s?.DurationSec ?? Math.Round(m.DurationSec, 1),
                     RecordingType = TimedTestRules.TypeLabel(m.TestSeconds, m.TestCompleted),
-                    m.TestSeconds, m.TestCompleted, m.TimerShown,
+                    m.TestSeconds, m.TestCompleted, m.TimerShown, m.OverlayLevel,
                     AvgFps = s?.Fps.Avg, P1LowFps = s?.Fps.P1, StuttersPerMin = s?.Hitches.PerMin,
                     Limiter = s?.Limiter.Verdict, LimiterConfidence = s?.Limiter.Confidence,
                     Note = Note(m), Problem = problem,
@@ -189,7 +189,7 @@ public sealed class RecordingQueries
             {
                 m.Id, Game = Game(m), StartedUtc = Utc(m.CreatedUtc),
                 RecordingType = TimedTestRules.TypeLabel(m.TestSeconds, m.TestCompleted),
-                m.TestSeconds, m.TestCompleted, m.TimerShown,
+                m.TestSeconds, m.TestCompleted, m.TimerShown, m.OverlayLevel,
                 view.Settings, view.SourceFile, view.SourceModifiedUtc, view.NamesVerified,
                 FoundUsing = captured?.Primary is { Files.Count: > 0 } p ? SettingsHistory.How(p.Method) : null,
                 view.DifferingFiles, Files = files,
@@ -453,7 +453,7 @@ public sealed class RecordingQueries
         {
             m.Id, Game = Game(m), s.StartedUtc, s.DurationSec,
             RecordingType = TimedTestRules.TypeLabel(m.TestSeconds, m.TestCompleted),
-            m.TestSeconds, m.TestCompleted, m.TimerShown,
+            m.TestSeconds, m.TestCompleted, m.TimerShown, m.OverlayLevel,
             AnalysedSec = Math.Round(s.AnalysedRange.To - s.AnalysedRange.From - s.Excluded.Sum(x => x.To - x.From), 1),
             AvgFps = s.Fps.Avg, P1LowFps = s.Fps.P1, P01LowFps = s.Fps.P01, Stutters = s.Hitches.Count, StuttersPerMin = s.Hitches.PerMin,
             Limiter = s.Limiter.Verdict, LimiterConfidence = s.Limiter.Confidence, CappedAtFps = s.Presentation.Cap.Fps,

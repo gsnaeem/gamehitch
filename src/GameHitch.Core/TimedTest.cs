@@ -45,7 +45,8 @@ public sealed record TimedTestRecord(
     string Process,
     double DurationSec,
     int? TestSeconds,
-    bool? TestCompleted)
+    bool? TestCompleted,
+    OverlayLevel? Overlay = null)
 {
     public bool IsTimedTest => TestSeconds is not null;
     public bool IsCompletedTest => TestSeconds is not null && TestCompleted == true;
@@ -247,10 +248,12 @@ public static class TimedTestRules
         ? testCompleted == true ? $"{s} s test" : $"{s} s test, incomplete"
         : "";
 
-    public static bool SameGame(TimedTestRecord a, TimedTestRecord b) =>
-        a.GameId.Length > 0 || b.GameId.Length > 0
-            ? string.Equals(a.GameId, b.GameId, StringComparison.Ordinal)
-            : string.Equals(a.Process, b.Process, StringComparison.OrdinalIgnoreCase);
+    public static bool SameGame(TimedTestRecord a, TimedTestRecord b) => SameGame(a.GameId, a.Process, b.GameId, b.Process);
+
+    public static bool SameGame(string gameA, string processA, string gameB, string processB) =>
+        gameA.Length > 0 || gameB.Length > 0
+            ? string.Equals(gameA, gameB, StringComparison.Ordinal)
+            : string.Equals(processA, processB, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Returns the newest earlier completed timed test of the same game and planned length, or null.</summary>
     public static TimedTestRecord? FindPreviousCompletedSameLength(TimedTestRecord current, IEnumerable<TimedTestRecord> all)
@@ -291,6 +294,8 @@ public static class TimedTestRules
             list.Add($"Different test lengths ({a} s vs {b} s)");
         else if (before.IsTimedTest != after.IsTimedTest)
             list.Add("Timed test vs manual recording");
+        if (before.Overlay is { } x && after.Overlay is { } y && x != y)
+            list.Add($"Different live overlay ({x} vs {y})");
         return list;
     }
 
@@ -306,6 +311,8 @@ public static class TimedTestRules
             list.Add($"The timed tests have different planned lengths ({a} s and {b} s), so they may not cover the same play.");
         else if (before.IsTimedTest != after.IsTimedTest)
             list.Add("One run is a timed test and the other is a manual recording.");
+        if (before.Overlay is { } o && after.Overlay is { } n && o != n)
+            list.Add($"The runs used different live overlay levels ({OverlayLevels.Key(o)} and {OverlayLevels.Key(n)}). The overlay is drawn over the game and can affect frame pacing.");
         return list;
     }
 

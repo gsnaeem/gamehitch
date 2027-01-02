@@ -3,14 +3,83 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" UseLayoutRounding="True">
     <!-- always dark: it sits on top of a game, not inside the app -->
-    <Border x:Name="Shell" Background="#F214171C" BorderBrush="#FF333A46" BorderThickness="1" CornerRadius="21" MinHeight="42" Padding="16,0,18,0">
-        <StackPanel VerticalAlignment="Center">
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Ellipse x:Name="Dot" Width="9" Height="9" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                <TextBlock x:Name="Title" Foreground="#FFF2F4F7" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular"/>
-                <TextBlock x:Name="Detail" Foreground="#FFB4BCC8" Margin="11,0,0,0" MaxWidth="300" TextTrimming="CharacterEllipsis" Typography.NumeralAlignment="Tabular"/>
+    <UserControl.Resources>
+        <Style x:Key="Value" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#FFF2F4F7"/>
+            <Setter Property="FontFamily" Value="Segoe UI Variable Display, Segoe UI"/>
+            <Setter Property="FontSize" Value="22"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
+        </Style>
+        <Style x:Key="Label" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#FF8F99A8"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
+        </Style>
+    </UserControl.Resources>
+    <Grid>
+        <Border x:Name="Shell" Background="#F214171C" BorderBrush="#FF333A46" BorderThickness="1" CornerRadius="21" MinHeight="42" Padding="16,0,18,0">
+            <StackPanel VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse x:Name="Dot" Width="9" Height="9" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="Title" Foreground="#FFF2F4F7" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular"/>
+                    <TextBlock x:Name="Detail" Foreground="#FFB4BCC8" Margin="11,0,0,0" MaxWidth="300" TextTrimming="CharacterEllipsis" Typography.NumeralAlignment="Tabular"/>
+                </StackPanel>
+                <TextBlock x:Name="SubDetail" Foreground="#FF8F99A8" FontSize="12" Margin="19,2,0,0" MaxWidth="420" TextTrimming="CharacterEllipsis" Visibility="Collapsed" Typography.NumeralAlignment="Tabular"/>
             </StackPanel>
-            <TextBlock x:Name="SubDetail" Foreground="#FF8F99A8" FontSize="12" Margin="19,2,0,0" MaxWidth="420" TextTrimming="CharacterEllipsis" Visibility="Collapsed" Typography.NumeralAlignment="Tabular"/>
-        </StackPanel>
-    </Border>
+        </Border>
+
+        <!-- the full overlay: a fixed width and fixed columns, so nothing moves as the numbers change -->
+        <Border x:Name="Card" Width="236" Background="#F214171C" BorderBrush="#FF333A46" BorderThickness="1" CornerRadius="12" Padding="14,10,14,11" Visibility="Collapsed">
+            <StackPanel>
+                <DockPanel>
+                    <Ellipse Width="9" Height="9" Fill="#FFF06A6A" Margin="0,1,9,0" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="Caption" DockPanel.Dock="Right" Style="{StaticResource Label}" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="Time" Foreground="#FFF2F4F7" FontWeight="SemiBold" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular"/>
+                </DockPanel>
+
+                <Grid Margin="0,7,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="66"/>
+                        <ColumnDefinition Width="62"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock x:Name="Fps" Style="{StaticResource Value}"/>
+                        <TextBlock Text="FPS" Style="{StaticResource Label}"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock x:Name="Low" Style="{StaticResource Value}"/>
+                        <TextBlock Text="1% low" Style="{StaticResource Label}"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Style="{StaticResource Value}"><Run x:Name="FrameMs"/><Run x:Name="FrameUnit" Text=" ms" FontSize="12" Foreground="#FF8F99A8" FontWeight="Normal"/></TextBlock>
+                        <TextBlock Text="Frame time" Style="{StaticResource Label}"/>
+                    </StackPanel>
+                </Grid>
+
+                <Border x:Name="Footer" BorderBrush="#FF2A303A" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="0,7,0,0" Visibility="Collapsed">
+                    <StackPanel>
+                        <DockPanel x:Name="LimitRow" Visibility="Collapsed">
+                            <!-- shape as well as colour: square = graphics card, ring = processor, bar = frame rate cap -->
+                            <Grid Width="9" Height="9" Margin="0,1,9,0" VerticalAlignment="Center">
+                                <Rectangle x:Name="GpuMark" Fill="#FFF09C42"/>
+                                <Ellipse x:Name="CpuMark" Stroke="#FF5EA8FA" StrokeThickness="2"/>
+                                <Rectangle x:Name="CapMark" Fill="#FF9AA3B2" Height="3" VerticalAlignment="Center"/>
+                            </Grid>
+                            <TextBlock x:Name="LimitSure" DockPanel.Dock="Right" Style="{StaticResource Label}" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="LimitName" Foreground="#FFECEEF2" FontSize="12.5" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <DockPanel x:Name="DiffRow" Margin="0,4,0,0" Visibility="Collapsed">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Label}" VerticalAlignment="Bottom"><Run Text="FPS "/><Run x:Name="AvgDiff" FontSize="12.5" FontWeight="SemiBold"/></TextBlock>
+                                <TextBlock x:Name="LowDiffBlock" Style="{StaticResource Label}" Margin="9,0,0,0" VerticalAlignment="Bottom"><Run Text="1% low "/><Run x:Name="LowDiff" FontSize="12.5" FontWeight="SemiBold"/></TextBlock>
+                            </StackPanel>
+                            <TextBlock Text="vs last test" Style="{StaticResource Label}" Margin="0,0,0,1" VerticalAlignment="Bottom"/>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Border>
+    </Grid>
 </UserControl>

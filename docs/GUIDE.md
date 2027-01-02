@@ -11,6 +11,20 @@
 
 **Games with strict anti-cheat** (Battlefield 6, for example): start GameHitch and wait for **Ready to record** *before* you start the game. Some anti-cheat systems stop Windows from starting a frame-timing session once the game is running. If the game opened before GameHitch was ready, GameHitch shows a message saying so.
 
+## Live overlay
+
+**Settings > Live overlay** chooses what stays over the game while you record. It needs the on-screen notice to be on. It shows during timed tests, and during manual recordings when the notice is set to **While recording**.
+
+- **Off:** no timer or numbers.
+- **Simple** (default): a red dot and the time left in a timed test, or the time elapsed.
+- **Full:** also shows:
+  - **FPS** and **frame time** over the last second.
+  - **1% low** over the last 10 seconds.
+  - The likely limit (graphics card, processor or frame rate cap) and how sure GameHitch is. It uses the same rules as the report, over the last 10 seconds.
+  - During a timed test, **vs last test**: how the average FPS and 1% low so far differ from your last completed test of the same game and length, at the same point in that run. Play may differ between runs, so this is not proof that a change helped.
+
+A number GameHitch can't work out shows as a dash, and the limit and comparison lines stay empty rather than guess. The numbers change once a second. **Full** may affect frame pacing a little more than **Simple**, and GameHitch does a little more work while you play, so compare runs made with the same level. Each recording stores its level, and **Compare** says when two differ.
+
 ## What you get
 
 - **The report.** The top of every report says what held the frame rate back (graphics card, processor, a frame-rate limit, or unclear) and how sure GameHitch is, with the average FPS, the 1% low (the frame rate over the slowest 1% of the time) and the number of stutters. Below it are four tabs:
@@ -46,7 +60,7 @@
 GameHitch reads frame timing from Windows' own event tracing (ETW), through Intel **PresentMon** 2.6.0, which is bundled with it and runs as a separate program.
 
 - GameHitch does not inject code into a game or hook it. It does not change game files, and it installs no driver.
-- The "Recording" and "Saved" notice is an ordinary small window of GameHitch's own (clicks pass through it and it never takes focus). It is not drawn by the game. In Settings you can set it to **Off**, **Briefly** (default, about a second and a half), or **While recording** (stays up until you stop, which may slightly affect frame pacing on some games). **Timer on notice** shows the time left during timed tests, or the time elapsed during manual recordings when the notice stays up; turn it off to hide both timers.
+- The "Recording" and "Saved" notice is an ordinary small window of GameHitch's own (clicks pass through it and it never takes focus). It is not drawn by the game. In Settings you can set it to **Off**, **Briefly** (default, about a second and a half), or **While recording** (stays up until you stop, which may slightly affect frame pacing on some games). **Live overlay** sets what that notice shows while recording: see [Live overlay](#live-overlay).
 - GameHitch reads the game's settings files, read-only, when a recording starts, when it stops, and after the game closes. It keeps the graphics values.
 - To know where games keep their settings, GameHitch downloads a public list from GitHub about once a week: the [Ludusavi Manifest](https://github.com/mtkennerly/ludusavi-manifest). Your games are looked up in it on your PC. The request says nothing about you or your games, though GitHub sees your IP address, as with any download. You can turn this off in Settings, under Advanced, which also deletes the downloaded copy.
 - No anti-cheat company has reviewed or approved GameHitch, and we have not verified how PresentMon behaves alongside anti-cheat software. Do not treat GameHitch as guaranteed safe. If you are unsure whether a game's anti-cheat allows it, check with the game's publisher before you use it.

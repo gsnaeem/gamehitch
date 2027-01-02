@@ -26,7 +26,11 @@ public sealed class CsvColumns
 }
 
 /// <summary>Live numbers while a recording is running (read from the growing CSV).</summary>
-public sealed record LiveStats(string Process, int Frames, double ElapsedSec, double Fps, int Processes);
+public sealed record LiveStats(string Process, int Frames, double ElapsedSec, double Fps, int Processes)
+{
+    /// <summary>The numbers for the full overlay; null unless it is on.</summary>
+    public LiveReading? Overlay { get; init; }
+}
 
 /// <summary>Incrementally turns CSV rows into per-process frame lists. Used for whole-file reads and for the live tail.</summary>
 public sealed class CsvAccumulator
@@ -117,6 +121,23 @@ public sealed class CsvAccumulator
         // PresentMode id 0 means "none"; ids are 1-based, so the table is shifted by one
         var modes = new List<string> { "unknown" }; modes.AddRange(_modes);
         return new CaptureSet { Processes = kept, PresentModes = modes, Header = Header, GeneratedFramesSkipped = Skipped };
+    }
+
+    /// <summary>
+    /// The process with the most frames so far and those frames (the live list, still growing). A preferred process (a
+    /// known game) wins over a busier one when it has at least 15 % as many frames, as when the recording is saved.
+    /// </summary>
+    public (string Name, IReadOnlyList<FrameRow> Frames)? Busiest(Func<string, bool> preferred)
+    {
+        Group? top = null, known = null;
+        foreach (var g in _groups.Values)
+        {
+            if (top is null || g.Cap.Frames.Count > top.Cap.Frames.Count) top = g;
+            if (preferred(g.Cap.Name) && (known is null || g.Cap.Frames.Count > known.Cap.Frames.Count)) known = g;
+        }
+        if (top is null) return null;
+        var best = known is not null && known.Cap.Frames.Count >= 0.15 * top.Cap.Frames.Count ? known : top;
+        return (best.Cap.Name, best.Cap.Frames);
     }
 
     /// <summary>Busiest process so far and its current FPS (last second), for the live recording display.</summary>

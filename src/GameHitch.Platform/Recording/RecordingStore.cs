@@ -49,9 +49,12 @@ public sealed class RecordingMeta
     public bool? TestCompleted { get; set; }
     /// <summary>Whether the on-screen timer was shown during the recording; null for older recordings.</summary>
     public bool? TimerShown { get; set; }
+    /// <summary>The live overlay over the game: "off", "simple" or "full"; null for older recordings.</summary>
+    public string? OverlayLevel { get; set; }
 
     public string DisplayName => string.IsNullOrWhiteSpace(Title) ? $"{(GameName.Length > 0 ? GameName : Process)} · {CreatedUtc.ToLocalTime():MMM d, HH:mm}" : Title;
-    public TimedTestRecord ToTimedTestRecord() => new(Id, CreatedUtc, GameId, Process, DurationSec, TestSeconds, TestCompleted);
+    public TimedTestRecord ToTimedTestRecord() => new(Id, CreatedUtc, GameId, Process, DurationSec, TestSeconds, TestCompleted,
+                                                       OverlayLevels.OfRecording(OverlayLevel, TimerShown));
 }
 
 public sealed class RecordingStore
@@ -105,7 +108,7 @@ public sealed class RecordingStore
     /// Marks a recording as started. The returned handle is held while recording: Windows releases it if the app dies, which is
     /// how recovery tells an unfinished recording from one in progress. Close it, then call <see cref="DeleteMarker"/> once saved.
     /// </summary>
-    public FileStream WriteMarker(string id, DateTime createdUtc, int? testSeconds = null, bool? timerShown = null)
+    public FileStream WriteMarker(string id, DateTime createdUtc, int? testSeconds = null, bool? timerShown = null, string? overlayLevel = null)
     {
         Dir(id);
         var fs = new FileStream(MarkerPath(id), FileMode.Create, FileAccess.Write, FileShare.Read);
@@ -114,7 +117,7 @@ public sealed class RecordingStore
             var marker = new RecordingMeta
             {
                 Id = id, CreatedUtc = createdUtc, TestSeconds = testSeconds,
-                TestCompleted = testSeconds is null ? null : false, TimerShown = timerShown,
+                TestCompleted = testSeconds is null ? null : false, TimerShown = timerShown, OverlayLevel = overlayLevel,
             };
             JsonSerializer.Serialize(fs, marker, Json);
             fs.Flush(flushToDisk: true);

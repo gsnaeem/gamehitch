@@ -88,7 +88,8 @@ Very little, on purpose: the progress bar while starting and saving is the only 
   one `Copy report` button; the report holds no account name and no personal paths. It never runs during a recording.
 - **Recordings:** search, and a `More` button on each row (Rename, Show files, Delete).
 - **Tray menu:** Start or Stop recording, Latest result, Open GameHitch, Quit.
-- **Overlay pill:** compact `Recording`, `Saved`, `Couldn't record` capsule, always dark, `42px` high, `24px` from the chosen corner; never an FPS counter.
+- **Overlay pill:** compact `Recording`, `Saved`, `Couldn't record` capsule, always dark, `42px` high, `24px` from the chosen corner.
+- **Live overlay:** the Simple level is the pill with only the recording dot and time. Full is a `236px` card with fixed columns: time, three large tabular numbers (FPS, 1% low, frame time), then the limit (shape, words, confidence) and the difference from the last test. It changes once a second, its rows appear once and never collapse, and it is only shown when the player chooses it.
 - **Dialogs and toast:** questions are asked inside the window over a scrim. "Copy for AI" copies straight away and confirms
   with a toast. "Save as image" opens the Windows save dialog and writes a 1200x630 PNG (game name, numbers, verdict, PC parts only).
 - **Stutter marks:** diamonds in their own lane above the plot, at the time they happened; marks closer than `16px`

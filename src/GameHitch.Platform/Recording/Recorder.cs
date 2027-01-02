@@ -9,7 +9,13 @@ namespace GameHitch.Platform.Recording;
 public enum RecorderState { NotArmed, Arming, Ready, Starting, Recording, Saving, Testing }
 
 /// <summary>Optional metadata recorded with a capture run.</summary>
-public sealed record RecordingOptions(int? TestSeconds = null, bool? TimerShown = null);
+public sealed record RecordingOptions(int? TestSeconds = null, bool? TimerShown = null)
+{
+    /// <summary>The live overlay shown over the game during this recording.</summary>
+    public OverlayLevel? Overlay { get; init; }
+    /// <summary>Works out the numbers for the full overlay; null when it is not shown.</summary>
+    public LiveFeed? Live { get; init; }
+}
 
 /// <summary>
 /// Records PresentMon frame data for ALL processes from one hotkey press until the next (or a safety timeout), then picks the game's
@@ -40,6 +46,8 @@ public sealed class Recorder : IAsyncDisposable
     private string? _writeError;                    // the recording's file could not be written completely
     private int? _testSeconds;                      // planned timed test length; null for a manual recording
     private bool? _timerShown;                      // whether the on-screen timer was shown during this recording
+    private string? _overlayLevel;                  // the live overlay shown during this recording
+    private LiveFeed? _feed;                        // the full overlay's numbers
     private bool _testCompletedRequested;           // true only when the timed test stopped at full length
     private bool _standbyLost;                      // true when the always-on capture died during the recording
     private TaskCompletionSource? _starting;
@@ -327,6 +335,8 @@ public sealed class Recorder : IAsyncDisposable
             _captureLost = _endedEarly = null;
             _testSeconds = options?.TestSeconds;
             _timerShown = options?.TimerShown;
+            _overlayLevel = options?.Overlay is { } level ? OverlayLevels.Key(level) : null;
+            _feed = options?.Live;
             _testCompletedRequested = false;
             _standbyLost = false;
         }
@@ -340,7 +350,7 @@ public sealed class Recorder : IAsyncDisposable
                 _session = null;
                 Settings(() => _session = _settings?.Begin());                             // reads in the background
                 _writeError = null;
-                try { _marker = _store.WriteMarker(_id, _startedUtc, _testSeconds, _timerShown); }
+                try { _marker = _store.WriteMarker(_id, _startedUtc, _testSeconds, _timerShown, _overlayLevel); }
                 catch (Exception ex) { Log?.Invoke("Could not write the recording marker: " + ex.Message); }
                 maxMinutes = Math.Clamp(settings.MaxRecordMinutes, 1, 360);
                 if (_testSeconds is int testSec)
@@ -461,7 +471,7 @@ public sealed class Recorder : IAsyncDisposable
                 if (_tail?.Poll() is { } live)
                 {
                     Settings(() => _session?.Observe(live.Process));
-                    Live?.Invoke(live, (DateTime.UtcNow - _startedUtc).TotalSeconds);
+                    Live?.Invoke(WithOverlay(live), (DateTime.UtcNow - _startedUtc).TotalSeconds);
                 }
                 if (_segment && _host is { StandbyAlive: false })
                 {
@@ -506,6 +516,19 @@ public sealed class Recorder : IAsyncDisposable
             }
         }
         catch (OperationCanceledException) { }
+    }
+
+    /// <summary>The overlay is extra: whatever goes wrong with its numbers, the recording carries on without them.</summary>
+    private LiveStats WithOverlay(LiveStats live)
+    {
+        if (_feed is not { } feed || _tail?.Accumulator is not { } frames) return live;
+        try { return live with { Overlay = feed.Read(frames, _games()) }; }
+        catch (Exception ex)
+        {
+            _feed = null;
+            Log?.Invoke("Carrying on without the live numbers: " + ex.Message);
+            return live;
+        }
     }
 
     /// <summary>Stops the recording and returns it once saved (or null if nothing was recorded).</summary>
@@ -592,7 +615,8 @@ public sealed class Recorder : IAsyncDisposable
             bool? testCompleted = _testSeconds is null ? null
                 : (_testCompletedRequested && _endedEarly is null && _writeError is null && _captureLost is null && !_standbyLost);
             var built = RecordingBuilder.Build(_id, _startedUtc, set, _games, _hardware, m => Log?.Invoke(m), captureMachine: true,
-                                               testSeconds: _testSeconds, testCompleted: testCompleted, timerShown: _timerShown);
+                                               testSeconds: _testSeconds, testCompleted: testCompleted, timerShown: _timerShown,
+                                               overlayLevel: _overlayLevel);
             _store.Save(built);
             meta = built;
             ReleaseMarker();
@@ -619,6 +643,7 @@ public sealed class Recorder : IAsyncDisposable
         {
             ReleaseMarker();
             _tail = null;
+            _feed = null;                                               // lets go of the earlier tests' frames
             if (_host is { Connected: false }) Disarm();                // helper connection died
             else Set(RecorderState.Ready);
             _done?.TrySetResult(meta);
