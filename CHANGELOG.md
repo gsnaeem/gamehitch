@@ -6,6 +6,7 @@ All notable changes to GameHitch are listed here. The format follows [Keep a Cha
 
 ### Added
 
+- A settings table for Unreal Engine 4/5 and 3 games: what each known setting usually loads, rough performance and visual cost, and the source for each entry. The figures are rules of thumb, not measurements of your PC.
 - Timed test mode with a second global shortcut (**Ctrl+Shift+F10**, changeable in Settings) and selectable lengths of 30, 60 (default) or 120 seconds.
 - 5 second countdown notice before recording starts, sounds at the start and end, and a live countdown (or elapsed time for manual recordings when the notice stays up). One toggle in Settings (**Timer on notice**) turns the timer off.
 - Pressing either shortcut during the countdown cancels; pressing either during the run keeps the data and marks it **incomplete**.

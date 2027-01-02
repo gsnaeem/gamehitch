@@ -1,0 +1,151 @@
+// The settings table: what each known setting usually loads, and roughly what one step down saves.
+// Add an entry only with a source that supports it. The loader ignores "why"; it records how the numbers were chosen.
+//
+// values       Cheapest first, raw text exactly as the file holds it. A number setting has "min" and "max" instead.
+// affects      "Processor", "Graphics", "GraphicsMemory", or several separated by commas. Only what a source supports.
+// cost         Rule of thumb for the performance cost of the whole setting: Low, Medium or High.
+// visualCost   Rule of thumb for how much the picture loses on the way to the cheapest value.
+// stepSaving   Rule of thumb for the share of the affected part's frame time saved by one step down. Not a measurement
+//              of any game or PC. The bands are: High cost 0.08 to 0.10, Medium 0.03 to 0.05, Low 0.01 to 0.02, and 0
+//              where the saving is memory rather than time. They are set low on purpose.
+//
+// Left out on purpose: frame rate limits and V-Sync (a cap is not a load setting), resolution width and height (they
+// only make sense changed together), and settings with no source for what they cost.
+//
+// Sources:
+//   UE scalability  https://dev.epicgames.com/documentation/en-us/unreal-engine/scalability-reference-for-unreal-engine
+//   UE levels       https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/GameUserSettings
+//   UE Lumen        https://dev.epicgames.com/documentation/en-us/unreal-engine/lumen-performance-guide-for-unreal-engine
+//   UE TSR          https://dev.epicgames.com/documentation/en-us/unreal-engine/temporal-super-resolution-in-unreal-engine
+//   UE culling      https://dev.epicgames.com/documentation/en-us/unreal-engine/visibility-and-occlusion-culling-in-unreal-engine
+//   UE VSM          https://dev.epicgames.com/documentation/en-us/unreal-engine/virtual-shadow-maps-in-unreal-engine
+//   NVIDIA BL2      https://www.nvidia.com/en-gb/geforce/news/borderlands-2-borderlands-the-pre-sequel-tweak-guide
+//                   (an Unreal Engine 3 game; the performance remarks come from that game on a GeForce GTX 770)
+[
+  {
+    "engine": "unreal", "section": "ScalabilityGroups", "key": "sg.ResolutionQuality", "name": "Resolution scale",
+    "min": 50, "max": 100,
+    "affects": "Graphics", "cost": "High", "visualCost": "High", "stepSaving": 0.10,
+    "source": "https://dev.epicgames.com/documentation/en-us/unreal-engine/scalability-reference-for-unreal-engine https://dev.epicgames.com/documentation/en-us/unreal-engine/temporal-super-resolution-in-unreal-engine",
+    "why": "100 to 90 percent draws 19 percent fewer pixels; about half of that is claimed, as not all work follows the pixel count. The floor of 50 is our choice: Epic calls less than 50 extreme upscaling. A 0 (the game's default) gets no suggestion."
+  },
+  {
+    "engine": "unreal", "section": "ScalabilityGroups", "key": "sg.ViewDistanceQuality", "name": "View distance",
+    "values": [ {"raw":"0","label":"Low"}, {"raw":"1","label":"Medium"}, {"raw":"2","label":"High"}, {"raw":"3","label":"Epic"}, {"raw":"4","label":"Cinematic"} ],
+    "affects": "Processor, Graphics", "cost": "Medium", "visualCost": "Medium", "stepSaving": 0.03,
+    "source": "https://dev.epicgames.com/documentation/en-us/unreal-engine/scalability-reference-for-unreal-engine https://dev.epicgames.com/documentation/en-us/unreal-engine/visibility-and-occlusion-culling-in-unreal-engine https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/GameUserSettings",
+    "why": "Scales the distance at which objects are culled, and culled objects cost neither the render thread nor the graphics card. How much depends heavily on the scene."
+  },
+  {
+    "engine": "unreal", "section": "ScalabilityGroups", "key": "sg.AntiAliasingQuality", "name": "Anti-aliasing",
+    "values": [ {"raw":"0","label":"Low"}, {"raw":"1","label":"Medium"}, {"raw":"2","label":"High"}, {"raw":"3","label":"Epic"}, {"raw":"4","label":"Cinematic"} ],
+    "affects": "Graphics", "cost": "Low", "visualCost": "Medium", "stepSaving": 0.02,
+    "source": "https://dev.epicgames.com/documentation/en-us/unreal-engine/temporal-super-resolution-in-unreal-engine https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/GameUserSettings",
+    "why": "Epic quotes about 1.5 ms for TSR in one console game, a small part of a frame, and one level changes only some of it."
+  },
+  {
+    "engine": "unreal", "section": "ScalabilityGroups", "key": "sg.ShadowQuality", "name": "Shadows",
+    "values": [ {"raw":"0","label":"Low"}, {"raw":"1","label":"Medium"}, {"raw":"2","label":"High"}, {"raw":"3","label":"Epic"}, {"raw":"4","label":"Cinematic"} ],
+    "affects": "Processor, Graphics, GraphicsMemory", "cost": "High", "visualCost": "High", "stepSaving": 0.08,
+    "source": "https://dev.epicgames.com/documentation/en-us/unreal-engine/scalability-reference-for-unreal-engine https://dev.epicgames.com/documentation/en-us/unreal-engine/virtual-shadow-maps-in-unreal-engine https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/GameUserSettings",
+    "why": "Levels change shadow resolution (memory), the number of cascades and the size below which objects cast no shadow (draw calls, which the processor prepares). Low turns dynamic shadows off."
+  },
+  {
+    "engine": "unreal", "section": "ScalabilityGroups", "key": "sg.GlobalIlluminationQuality", "name": "Global illumination",
+    "values": [ {"raw":"0","label":"Low"}, {"raw":"1","label":"Medium"}, {"raw":"2","label":"High"}, {"raw":"3","label":"Epic"}, {"raw":"4","label":"Cinematic"} ],
+    "affects": "Graphics", "cost": "High", "visualCost": "High", "stepSaving": 0.08,
+    "source": "https://dev.epicgames.com/documentation/en-us/unreal-engine/lumen-performance-guide-for-unreal-engine https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/GameUserSettings",
+    "why": "With Lumen, reflections and this together are budgeted at about a quarter of an Epic frame, and each level down costs about half. Games without Lumen may save much less."
+  },
+  {
+    "engine": "unreal", "section": "ScalabilityGroups", "key": "sg.ReflectionQuality", "name": "Reflections",
+    "values": [ {"raw":"0","label":"Low"}, {"raw":"1","label":"Medium"}, {"raw":"2","label":"High"}, {"raw":"3","label":"Epic"}, {"raw":"4","label":"Cinematic"} ],
+    "affects": "Graphics", "cost": "Medium", "visualCost": "Medium", "stepSaving": 0.05,
+    "source": "https://dev.epicgames.com/documentation/en-us/unreal-engine/lumen-performance-guide-for-unreal-engine https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/GameUserSettings",
+    "why": "The smaller part of the Lumen budget; each level down costs about half. Games without Lumen may save much less."
+  },
+  {
+    "engine": "unreal", "section": "ScalabilityGroups", "key": "sg.PostProcessQuality", "name": "Post-processing",
+    "values": [ {"raw":"0","label":"Low"}, {"raw":"1","label":"Medium"}, {"raw":"2","label":"High"}, {"raw":"3","label":"Epic"}, {"raw":"4","label":"Cinematic"} ],
+    "affects": "Graphics", "cost": "Medium", "visualCost": "Medium", "stepSaving": 0.03,
+    "source": "https://dev.epicgames.com/documentation/en-us/unreal-engine/scalability-reference-for-unreal-engine https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/GameUserSettings",
+    "why": "Levels change motion blur, ambient occlusion and depth of field, all screen passes on the graphics card."
+  },
+  {
+    "engine": "unreal", "section": "ScalabilityGroups", "key": "sg.TextureQuality", "name": "Textures",
+    "values": [ {"raw":"0","label":"Low"}, {"raw":"1","label":"Medium"}, {"raw":"2","label":"High"}, {"raw":"3","label":"Epic"}, {"raw":"4","label":"Cinematic"} ],
+    "affects": "GraphicsMemory", "cost": "Low", "visualCost": "High", "stepSaving": 0,
+    "source": "https://dev.epicgames.com/documentation/en-us/unreal-engine/scalability-reference-for-unreal-engine https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/GameUserSettings",
+    "why": "Levels change the texture pool size, the detail level loaded and anisotropic filtering. It helps when graphics memory is full, so no frame time saving is claimed."
+  },
+  {
+    "engine": "unreal", "section": "ScalabilityGroups", "key": "sg.EffectsQuality", "name": "Effects",
+    "values": [ {"raw":"0","label":"Low"}, {"raw":"1","label":"Medium"}, {"raw":"2","label":"High"}, {"raw":"3","label":"Epic"}, {"raw":"4","label":"Cinematic"} ],
+    "affects": "Graphics", "cost": "Medium", "visualCost": "Medium", "stepSaving": 0.03,
+    "source": "https://dev.epicgames.com/documentation/en-us/unreal-engine/scalability-reference-for-unreal-engine https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/GameUserSettings",
+    "why": "Levels change translucency lighting, refraction, screen-space reflections and which detail objects are drawn."
+  },
+  {
+    "engine": "unreal", "section": "ScalabilityGroups", "key": "sg.FoliageQuality", "name": "Foliage",
+    "values": [ {"raw":"0","label":"Low"}, {"raw":"1","label":"Medium"}, {"raw":"2","label":"High"}, {"raw":"3","label":"Epic"}, {"raw":"4","label":"Cinematic"} ],
+    "affects": "Graphics", "cost": "Medium", "visualCost": "High", "stepSaving": 0.03,
+    "source": "https://dev.epicgames.com/documentation/en-us/unreal-engine/scalability-reference-for-unreal-engine https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/GameUserSettings",
+    "why": "Levels change foliage and grass density, down to none at Low. It does nothing in a game that did not turn density scaling on."
+  },
+  {
+    "engine": "unreal3", "section": "SystemSettings", "key": "DynamicShadows", "name": "Dynamic shadows",
+    "values": [ {"raw":"False","label":"Off"}, {"raw":"True","label":"On"} ],
+    "affects": "Graphics", "cost": "High", "visualCost": "High", "stepSaving": 0.10,
+    "source": "https://www.nvidia.com/en-gb/geforce/news/borderlands-2-borderlands-the-pre-sequel-tweak-guide",
+    "why": "NVIDIA: turning it off noticeably boosts performance and removes character and vehicle shadows."
+  },
+  {
+    "engine": "unreal3", "section": "SystemSettings", "key": "DynamicLights", "name": "Dynamic lights",
+    "values": [ {"raw":"False","label":"Off"}, {"raw":"True","label":"On"} ],
+    "affects": "Graphics", "cost": "High", "visualCost": "High", "stepSaving": 0.10,
+    "source": "https://www.nvidia.com/en-gb/geforce/news/borderlands-2-borderlands-the-pre-sequel-tweak-guide",
+    "why": "NVIDIA: a larger boost than turning off dynamic shadows, with a blander, darker world."
+  },
+  {
+    "engine": "unreal3", "section": "SystemSettings", "key": "MaxWholeSceneDominantShadowResolution", "name": "Shadow resolution",
+    "values": [ {"raw":"512","label":"512"}, {"raw":"1024","label":"1024"}, {"raw":"2048","label":"2048"}, {"raw":"4096","label":"4096"} ],
+    "affects": "Graphics", "cost": "Medium", "visualCost": "Medium", "stepSaving": 0.04,
+    "source": "https://www.nvidia.com/en-gb/geforce/news/borderlands-2-borderlands-the-pre-sequel-tweak-guide",
+    "why": "NVIDIA: lower is faster and blurrier, shown at 128, 2048 and 4096. The steps between are the usual sizes; nothing under 512 is offered."
+  },
+  {
+    "engine": "unreal3", "section": "SystemSettings", "key": "bAllowLightShafts", "name": "Light shafts",
+    "values": [ {"raw":"False","label":"Off"}, {"raw":"True","label":"On"} ],
+    "affects": "Graphics", "cost": "Medium", "visualCost": "Medium", "stepSaving": 0.05,
+    "source": "https://www.nvidia.com/en-gb/geforce/news/borderlands-2-borderlands-the-pre-sequel-tweak-guide",
+    "why": "NVIDIA: off gives a substantial increase in outdoor areas; less indoors."
+  },
+  {
+    "engine": "unreal3", "section": "SystemSettings", "key": "Distortion", "name": "Distortion effects",
+    "values": [ {"raw":"False","label":"Off"}, {"raw":"True","label":"On"} ],
+    "affects": "Graphics", "cost": "Low", "visualCost": "Low", "stepSaving": 0.02,
+    "source": "https://www.nvidia.com/en-gb/geforce/news/borderlands-2-borderlands-the-pre-sequel-tweak-guide",
+    "why": "NVIDIA: off can prevent slowdowns in heavy combat without a huge loss in image quality."
+  },
+  {
+    "engine": "unreal3", "section": "SystemSettings", "key": "DetailMode", "name": "Detail level",
+    "values": [ {"raw":"0","label":"Low"}, {"raw":"1","label":"Medium"}, {"raw":"2","label":"High"} ],
+    "affects": "Graphics", "cost": "Low", "visualCost": "Low", "stepSaving": 0.01,
+    "source": "https://www.nvidia.com/en-gb/geforce/news/borderlands-2-borderlands-the-pre-sequel-tweak-guide",
+    "why": "NVIDIA: removes very minor detail and may help low-end PCs."
+  },
+  {
+    "engine": "unreal3", "section": "SystemSettings", "key": "FoliageDrawRadiusMultiplier", "name": "Foliage distance",
+    "values": [ {"raw":"0.000000","label":"Off"}, {"raw":"0.500000","label":"Near"}, {"raw":"1.000000","label":"Far"} ],
+    "affects": "Graphics", "cost": "Low", "visualCost": "Medium", "stepSaving": 0.02,
+    "source": "https://www.nvidia.com/en-gb/geforce/news/borderlands-2-borderlands-the-pre-sequel-tweak-guide",
+    "why": "NVIDIA: Near and Far differ little in performance; 0 removes grass and can help outdoors."
+  },
+  {
+    "engine": "unreal3", "section": "SystemSettings", "key": "MaxAnisotropy", "name": "Anisotropic filtering",
+    "values": [ {"raw":"1","label":"Off"}, {"raw":"2","label":"2x"}, {"raw":"4","label":"4x"}, {"raw":"8","label":"8x"}, {"raw":"16","label":"16x"} ],
+    "affects": "Graphics", "cost": "Low", "visualCost": "Low", "stepSaving": 0.01,
+    "source": "https://www.nvidia.com/en-gb/geforce/news/borderlands-2-borderlands-the-pre-sequel-tweak-guide https://docs.unrealengine.com/udk/Three/SystemSettings.html",
+    "why": "NVIDIA: minimal performance impact. The key name is from Epic's UDK page, as SettingMeanings.cs cites it."
+  }
+]
