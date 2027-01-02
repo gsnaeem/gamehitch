@@ -10,6 +10,7 @@ All notable changes to GameHitch are listed here. The format follows [Keep a Cha
 - 5 second countdown notice before recording starts, sounds at the start and end, and a live countdown (or elapsed time for manual recordings when the notice stays up). One toggle in Settings (**Timer on notice**) turns the timer off.
 - Pressing either shortcut during the countdown cancels; pressing either during the run keeps the data and marks it **incomplete**.
 - After-test notice showing average FPS, 1% low, stutter count and, when an earlier completed test of the same game and length exists, the difference from it without claiming causation.
+- Target FPS calculation (no screen yet): from a recording and the game's known settings, an estimate of which changes reach a chosen frame rate at the least visual cost, or why it cannot say. Pairs of timed tests that differ in one setting replace that setting's estimate for the game on this PC.
 - Recordings, summaries, `index.json`, `report.md`, lists and MCP tools now label timed tests (with length, completed/incomplete state and whether the timer was shown). Compare suggests the previous completed test of the same game and length and warns when lengths differ or a run is incomplete.
 
 ## [0.2.0] - 2026-12-27
