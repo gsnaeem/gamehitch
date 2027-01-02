@@ -41,6 +41,37 @@ Build in this order. Each step ships on its own.
   "raise or remove the cap". A mixed or unknown verdict shows the numbers and recommends nothing.
 - The same tags go into the MCP `get_settings` result.
 
+The table is a data file in `GameHitch.Core`, so steps 4 and 5 read the same entries: engine, section, key, name,
+allowed values (ordered from cheapest to most expensive), what it affects, performance cost, visual cost and source.
+
+## 3. Live overlay
+
+- One Settings choice replaces the timer toggle: **Off**, **Simple** (default: dot and time) or **Full**.
+- Full adds FPS, 1% low over the last 10 seconds, frame time, the current limit, and during a timed test the difference
+  from the last completed test of the same game and length, measured up to the same point in the run.
+- The current limit reuses the rules of `Analysis/Limiter.cs`. Show nothing rather than guess when data is missing.
+- Same kind of window as today's notice: click-through, never takes focus, nothing injected. Update at most twice a
+  second. Each recording stores the overlay level, and Compare says when two runs used different ones.
+
+## 4. Target FPS
+
+- The player picks a target. Frame budget is 1000 / target, with a 5% margin.
+- Graphics card limit: the needed cut is based on graphics-busy time per frame. Savings of several settings multiply.
+  Pick the set that reaches the target at the least visual cost.
+- Processor limit: base the cut on frame time, and check the graphics card also fits the budget.
+- Say when the target is out of reach, and that processor headroom is unknown while the graphics card is the limit.
+- All figures are labelled estimates. Two comparable timed tests that differ in one known setting replace that
+  setting's estimate for that game on this PC.
+
+## 5. Changes through MCP
+
+- Off by default. The MCP server never writes game files: it saves a proposal, and GameHitch shows the old and new
+  value for the player to apply or dismiss.
+- Only settings in the table, only allowed values, only a key that already exists exactly once, one change at a time.
+- Only while the game is closed. Back up the file first, change only that value (keeping encoding, line endings and
+  comments), read it back, and restore the backup if anything else differs. The player can undo.
+- No `Engine.ini`, registry, driver or read-only files. After the next recording, say whether the game kept the value.
+
 ## Keep true
 
 No injection or hooking, no driver, no writing to game files before step 5, and step 5 is off by default. The
