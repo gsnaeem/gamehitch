@@ -62,5 +62,7 @@ public static class FolderReadme
           driver named each reason for holding clocks back (`idle` is normal when waiting for work).
         - `testSeconds`, `testCompleted`, `timerShown`: set for timed tests (30, 60 or 120 seconds). `testSeconds` and
           `testCompleted` are `null` for manual recordings; `timerShown` records whether the on-screen timer was shown.
+        - `overlayLevel`: the live overlay over the game while recording, `off`, `simple` (dot and time) or `full` (live
+          numbers too). Two runs with different levels may differ because of the overlay itself.
         """.ReplaceLineEndings("\n");
 }

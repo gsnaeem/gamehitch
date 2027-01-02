@@ -180,7 +180,7 @@ public sealed class TimedTestLogicTests
         var oldSettings = JsonSerializer.Deserialize<AppSettings>("{\"Hotkey\":\"CTRL+SHIFT+F9\"}")!;
         Assert.Equal("CTRL+SHIFT+F10", oldSettings.TimedTestHotkey);
         Assert.Equal(60, oldSettings.TimedTestSeconds);
-        Assert.True(oldSettings.ShowNoticeTimer);
+        Assert.Equal("Simple", oldSettings.Overlay);
 
         var oldMeta = JsonSerializer.Deserialize<RecordingMeta>("{\"Id\":\"old\",\"Process\":\"game.exe\",\"DurationSec\":60}")!;
         Assert.Null(oldMeta.TestSeconds);
@@ -251,11 +251,13 @@ public sealed class TimedTestFlowTests : IDisposable
         public readonly List<(NoticeKind Kind, string Detail, string? SubDetail, TimeSpan? Dwell)> Shown = new();
         public readonly List<(NoticeKind Kind, string Detail)> Persistent = new();
         public readonly List<(NoticeKind Kind, string Detail)> Updated = new();
+        public readonly List<OverlayFrame> Overlays = new();
         public int Closes;
         public Task ShowAsync(NoticeKind kind, string detail, NoticeCorner corner) { Shown.Add((kind, detail, null, null)); return Task.CompletedTask; }
         public Task ShowAsync(NoticeKind kind, string detail, string? subDetail, TimeSpan dwell, NoticeCorner corner) { Shown.Add((kind, detail, subDetail, dwell)); return Task.CompletedTask; }
         public void ShowPersistent(NoticeKind kind, string detail, NoticeCorner corner) => Persistent.Add((kind, detail));
         public void Update(NoticeKind kind, string detail) => Updated.Add((kind, detail));
+        public void ShowOverlay(OverlayFrame frame, NoticeCorner corner) => Overlays.Add(frame);
         public void Close() => Closes++;
     }
 
@@ -291,7 +293,7 @@ public sealed class TimedTestFlowTests : IDisposable
         });
         services.Settings.NoticeEnabled = true;
         services.Settings.KeepNoticeWhileRecording = false;
-        services.Settings.ShowNoticeTimer = true;
+        services.Settings.Overlay = "Simple";
         services.Settings.TimedTestSeconds = 30;
         services.Settings.Hotkey = "CTRL+SHIFT+F9";
         services.Settings.TimedTestHotkey = "CTRL+SHIFT+F10";
@@ -333,7 +335,8 @@ public sealed class TimedTestFlowTests : IDisposable
 
         _clock.Advance(TimeSpan.FromSeconds(1));
         _ticks.Fire();
-        Assert.Contains(pill.Updated, u => u.Kind == NoticeKind.Recording && u.Detail == "0:29 left");
+        Assert.Contains(pill.Updated, u => u.Kind == NoticeKind.Timer && u.Detail == "0:29 left");
+        Assert.Empty(pill.Overlays);
 
         _clock.Advance(TimeSpan.FromSeconds(29));
         _ticks.Fire();
@@ -385,7 +388,7 @@ public sealed class TimedTestFlowTests : IDisposable
     public async Task TurningTimerOffHidesCountdownAndMarksTimerHidden()
     {
         var (services, shell, pill) = Create();
-        services.Settings.ShowNoticeTimer = false;
+        services.Settings.Overlay = "Off";
         var home = shell.Home;
         await home.PrepareAsync();
 
@@ -411,24 +414,75 @@ public sealed class TimedTestFlowTests : IDisposable
     {
         var (services, shell, pill) = Create();
         services.Settings.KeepNoticeWhileRecording = true;
-        services.Settings.ShowNoticeTimer = true;
         var home = shell.Home;
         await home.PrepareAsync();
 
         RecordingMeta? saved = null;
         services.Recorder.Saved += m => saved = m;
         await home.ToggleAsync();
-        Assert.StartsWith("0:00 ·", pill.Persistent[^1].Detail);
+        Assert.Equal((NoticeKind.Timer, "0:00"), (pill.Persistent[^1].Kind, pill.Persistent[^1].Detail));
 
         _clock.Advance(TimeSpan.FromSeconds(1));
         _ticks.Fire();
-        Assert.Contains(pill.Updated, u => u.Kind == NoticeKind.Recording && u.Detail.StartsWith("0:01 ·"));
+        Assert.Contains(pill.Updated, u => u.Kind == NoticeKind.Timer && u.Detail == "0:01");
 
         await home.ToggleAsync();
         await Wait.Until(() => saved is not null);
         Assert.Null(saved!.TestSeconds);
         Assert.Null(saved.TestCompleted);
         Assert.True(saved.TimerShown);
+    }
+
+    [Fact]
+    public async Task FullOverlayFollowsTheRunOncePerSecondAndIsStoredWithTheRecording()
+    {
+        var (services, shell, pill) = Create();
+        services.Settings.Overlay = "Full";
+        var home = shell.Home;
+        await home.PrepareAsync();
+
+        RecordingMeta? saved = null;
+        services.Recorder.Saved += m => saved = m;
+        _timedKeys.Press();
+        _clock.Advance(TimeSpan.FromSeconds(5));
+        _ticks.Fire();
+        await Wait.Until(() => services.Recorder.State == RecorderState.Recording);
+
+        var first = Assert.Single(pill.Overlays);                       // in place of the countdown
+        Assert.Equal(("0:30 left", "30 s test"), (first.Time, first.Caption));
+        Assert.Equal("–", first.Text.Fps);
+
+        home.OnLive(new LiveStats("bf6.exe", 500, 5, 100, 1) { Overlay = new LiveReading { Fps = 142, P1Fps = 96, FrameMs = 7 } }, 5);
+        Assert.Single(pill.Overlays);                                   // new numbers wait for the timer's second
+        for (int i = 0; i < 5; i++) { _clock.Advance(TimeSpan.FromMilliseconds(200)); _ticks.Fire(); }
+        Assert.Equal(2, pill.Overlays.Count);
+        Assert.Equal(("0:29 left", "142", "96"), (pill.Overlays[^1].Time, pill.Overlays[^1].Text.Fps, pill.Overlays[^1].Text.Low));
+
+        _clock.Advance(TimeSpan.FromSeconds(29));
+        _ticks.Fire();
+        await Wait.Until(() => saved is not null);
+        Assert.Equal("full", saved!.OverlayLevel);
+        Assert.True(saved.TimerShown);
+        Assert.Equal("full", services.Store.List().First(m => m.Id == saved.Id).OverlayLevel);
+    }
+
+    [Fact]
+    public async Task AManualRecordingStoresWhetherAnOverlayStayedUp()
+    {
+        var (services, shell, pill) = Create();
+        services.Settings.Overlay = "Full";                             // notice set to Briefly: nothing stays up
+        var home = shell.Home;
+        await home.PrepareAsync();
+
+        RecordingMeta? saved = null;
+        services.Recorder.Saved += m => saved = m;
+        await home.ToggleAsync();
+        await home.ToggleAsync();
+        await Wait.Until(() => saved is not null);
+
+        Assert.Empty(pill.Overlays);
+        Assert.Equal("off", saved!.OverlayLevel);
+        Assert.False(saved.TimerShown);
     }
 
     [Fact]

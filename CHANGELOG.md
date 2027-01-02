@@ -9,9 +9,10 @@ All notable changes to GameHitch are listed here. The format follows [Keep a Cha
 - A settings table for Unreal Engine 4/5 and 3 games: what each known setting usually loads, rough performance and visual cost, and the source for each entry. The figures are rules of thumb, not measurements of your PC.
 - A **Limit** tab in the report shows why GameHitch names a limit (graphics card busy time and use, processor use and the busiest core, video memory, time at each limit) and lists the captured settings that would ease it, biggest likely gain first. The AI agent tool `get_settings` carries the same evidence and tags.
 - Timed test mode with a second global shortcut (**Ctrl+Shift+F10**, changeable in Settings) and selectable lengths of 30, 60 (default) or 120 seconds.
-- 5 second countdown notice before recording starts, sounds at the start and end, and a live countdown (or elapsed time for manual recordings when the notice stays up). One toggle in Settings (**Timer on notice**) turns the timer off.
+- 5 second countdown notice before recording starts, sounds at the start and end, and a live countdown (or elapsed time for manual recordings when the notice stays up).
 - Pressing either shortcut during the countdown cancels; pressing either during the run keeps the data and marks it **incomplete**.
 - After-test notice showing average FPS, 1% low, stutter count and, when an earlier completed test of the same game and length exists, the difference from it without claiming causation.
+- Live overlay with three levels (**Off**, **Simple**, **Full**), replacing the **Timer on notice** switch. Full adds FPS, 1% low over the last 10 seconds, frame time, the likely limit and, during a timed test, the difference from the last completed test at the same point in the run. Each recording stores the level and Compare says when two runs differ.
 - Recordings, summaries, `index.json`, `report.md`, lists and MCP tools now label timed tests (with length, completed/incomplete state and whether the timer was shown). Compare suggests the previous completed test of the same game and length and warns when lengths differ or a run is incomplete.
 
 ## [0.2.0] - 2026-12-27

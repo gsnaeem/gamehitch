@@ -118,10 +118,21 @@
 
                 <Border Style="{StaticResource Row}">
                     <DockPanel>
-                        <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding ShowNoticeTimer}" IsEnabled="{Binding NoticeEnabled}" AutomationProperties.Name="Show timer on notice"/>
+                        <Border DockPanel.Dock="Right" VerticalAlignment="Center" IsEnabled="{Binding NoticeEnabled}">
+                            <Border.Style>
+                                <Style TargetType="Border" BasedOn="{StaticResource SegWell}">
+                                    <Style.Triggers><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger></Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Style="{StaticResource Seg}" GroupName="overlay" Content="Off" IsChecked="{Binding OverlayOff}" AutomationProperties.Name="Live overlay off"/>
+                                <RadioButton Style="{StaticResource Seg}" GroupName="overlay" Content="Simple" IsChecked="{Binding OverlaySimple}" AutomationProperties.Name="Simple live overlay"/>
+                                <RadioButton Style="{StaticResource Seg}" GroupName="overlay" Content="Full" IsChecked="{Binding OverlayFull}" AutomationProperties.Name="Full live overlay"/>
+                            </StackPanel>
+                        </Border>
                         <StackPanel Style="{StaticResource Words}">
-                            <TextBlock Text="Timer on notice" Style="{StaticResource Strong}"/>
-                            <TextBlock Text="Shows time left in a timed test, or time elapsed when the notice stays up" Style="{StaticResource Hint}" TextWrapping="Wrap"/>
+                            <TextBlock Text="Live overlay" Style="{StaticResource Strong}"/>
+                            <TextBlock Text="{Binding OverlayHint}" Style="{StaticResource Hint}" TextWrapping="Wrap"/>
                         </StackPanel>
                     </DockPanel>
                 </Border>

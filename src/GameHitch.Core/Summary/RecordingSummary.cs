@@ -55,6 +55,8 @@ public sealed record SummaryContext
     public bool? TestCompleted { get; init; }
     /// <summary>Whether the on-screen timer was shown while recording; null for older recordings.</summary>
     public bool? TimerShown { get; init; }
+    /// <summary>The live overlay over the game: "off", "simple" or "full"; null for older recordings.</summary>
+    public string? OverlayLevel { get; init; }
 }
 
 /// <param name="AsWritten">The values are exactly what the game's file says, without a documented meaning.</param>
@@ -116,6 +118,8 @@ public sealed record RecordingSummary
     public bool? TestCompleted { get; init; }
     /// <summary>Whether the on-screen timer was shown while recording; null for older recordings.</summary>
     public bool? TimerShown { get; init; }
+    /// <summary>The live overlay over the game: "off", "simple" or "full"; null for older recordings.</summary>
+    public string? OverlayLevel { get; init; }
     public required IReadOnlyList<string> Missing { get; init; }
 
     private static readonly JsonSerializerOptions Json = new()
@@ -195,6 +199,7 @@ public sealed record RecordingSummary
             TestSeconds = c.TestSeconds,
             TestCompleted = c.TestSeconds is null ? null : c.TestCompleted == true,
             TimerShown = c.TimerShown,
+            OverlayLevel = c.OverlayLevel,
             Limiter = new(l.Verdict.ToString().ToLowerInvariant(), confidence.ToString().ToLowerInvariant(),
                 Pct(l.GpuBusy), Pct(l.GpuWait), R(l.CpuBusy * 100),
                 new(R(l.Shares.Gpu * 100), R(l.Shares.Cpu * 100), R(l.Shares.Capped * 100), R(l.Shares.Unclear * 100))),

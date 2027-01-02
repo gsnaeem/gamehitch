@@ -30,6 +30,7 @@ public static class McpHost
         Recordings can include menus, loading and different scenes. Two runs are only comparable if the play was similar.
         Timed tests (recordingType "timed test" or "timed test (incomplete)") have a planned testSeconds length (30, 60 or 120),
         a testCompleted flag, and timerShown (whether the on-screen timer was shown). Manual recordings have testSeconds null.
+        overlayLevel is what was drawn over the game while recording: off, simple (dot and time) or full (live numbers).
         Incomplete tests or tests with different lengths should not be treated as direct comparisons.
         To test a setting, ask the player to change one thing at a time and record the same kind of play again. Suggest tests; do not
         promise a frame rate gain. A field that is missing or null was not captured: do not guess it.
