@@ -5,6 +5,10 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using GameHitch.Core;
+using GameHitch.Core.Analysis;
+using GameHitch.Core.Settings.Changes;
+using GameHitch.Platform.Changes;
 using GameHitch.Platform.Recording;
 using GameHitch.Platform.SettingsCapture;
 using GameHitch.Platform.Sys;
@@ -44,10 +48,13 @@ internal static class Screenshot
         "home-problem-declined", "home-problem-signout", "home-problem-helper", "home-problem-anticheat", "home-problem-hotkey",
         "home-empty", "recordings", "recordings-search", "recordings-empty", "report", "report-smoothness", "report-stutter", "report-hardware", "report-settings", "report-nosettings",
         "report-nosettings-overview", "report-nohardware", "report-trimmed",
+        "report-limit", "report-limit-low", "report-limit-cap", "report-limit-none", "report-target", "report-target-far", "report-target-cap",
         "compare", "compare-all", "compare-nochange", "compare-legacy", "compare-diffgames", "compare-missingframes", "compare-empty", "settings", "settings-advanced",
+        "changes-pending", "changes-blocked", "changes-history", "changes-empty", "changes-off",
         "find-start", "find-forget", "find-change", "find-working", "find-results", "find-none", "find-file", "find-problem", "find-done", "find-recording",
         "settings-check", "dialog-delete", "dialog-quit", "dialog-tray", "tray", "overlay-recording", "overlay-saved", "overlay-error",
         "overlay-countdown", "overlay-timed-running", "overlay-manual-elapsed", "overlay-timed-done", "overlay-timed-incomplete",
+        "overlay-full-timed", "overlay-full-starting", "overlay-full-manual", "overlay-full-cap",
     };
 
     public static async Task RunAsync(string outDir, string[] args)
@@ -74,6 +81,7 @@ internal static class Screenshot
                 Direct = () => true, PendingSignOut = () => false,
                 Capture = _ => _ => throw new InvalidOperationException("No capture in screenshots."),
                 // settings: nothing of this PC's is read, downloaded or picked
+                Tuning = new DemoTuning(),
                 SettingsData = data, Folders = new UserFolders(null, null, null, null, null, null), PickFile = () => null,
                 CatalogueHandler = new Offline(), RunningPrograms = () => Array.Empty<string>(),
                 Agents = () => new AgentConnector(AgentRoots.Empty(), new RealProcessRunner(), @"C:\Program Files\GameHitch\GameHitch.exe"),
@@ -129,10 +137,25 @@ internal static class Screenshot
                     pill.Set(NoticeKind.Countdown, GameHitch.Core.TimedTestRules.FormatCountdown(4, 60));
                     break;
                 case "overlay-timed-running":
-                    pill.Set(NoticeKind.Recording, GameHitch.Core.TimedTestRules.FormatTimeLeft(42));
+                    pill.Set(NoticeKind.Timer, GameHitch.Core.TimedTestRules.FormatTimeLeft(42));
                     break;
                 case "overlay-manual-elapsed":
-                    pill.Set(NoticeKind.Recording, "1:23 · Ctrl+Shift+F9 to stop");
+                    pill.Set(NoticeKind.Timer, GameHitch.Core.TimedTestRules.FormatElapsed(83));
+                    break;
+                case "overlay-full-timed":
+                    pill.SetOverlay(Overlay("0:42 left", "60 s test", new() { Fps = 142, P1Fps = 96, FrameMs = 7.04,
+                        Limit = LimiterKind.Gpu, LimitConfidence = Confidence.High, AvgDiff = 6, P1Diff = -3 }));
+                    break;
+                case "overlay-full-starting":
+                    pill.SetOverlay(Overlay("1:00 left", "60 s test", LiveReading.None));
+                    break;
+                case "overlay-full-manual":
+                    pill.SetOverlay(Overlay("12:07", "Recording", new() { Fps = 58, P1Fps = 41, FrameMs = 17.2,
+                        Limit = LimiterKind.Cpu, LimitConfidence = Confidence.Medium }));
+                    break;
+                case "overlay-full-cap":
+                    pill.SetOverlay(Overlay("0:08 left", "120 s test", new() { Fps = 1000, P1Fps = 987, FrameMs = 1.0,
+                        Limit = LimiterKind.Cap, LimitConfidence = Confidence.High, AvgDiff = 0, P1Diff = 112 }));
                     break;
                 case "overlay-timed-done":
                 {
@@ -153,7 +176,7 @@ internal static class Screenshot
                     break;
             }
             var game = new Border { Background = new SolidColorBrush(Color.FromRgb(0x5B, 0x66, 0x72)), Child = pill };
-            return await Capture(game, canvasWidth, 100, scale);
+            return await Capture(game, canvasWidth, screen.StartsWith("overlay-full") ? 180 : 100, scale);
         }
 
         var cacheFile = Path.Combine(Path.GetTempPath(), "gb-cache-" + Guid.NewGuid().ToString("N")[..8] + ".json");
@@ -187,9 +210,18 @@ internal static class Screenshot
             case "recordings" or "recordings-empty": shell.Go(Page.Recordings); break;
             case "recordings-search": shell.Library.Search = "driver"; shell.Go(Page.Recordings); break;
             case "report" or "report-smoothness" or "report-stutter" or "report-hardware" or "report-settings"
-                 or "report-nosettings" or "report-nosettings-overview" or "report-nohardware" or "report-trimmed":
+                 or "report-nosettings" or "report-nosettings-overview" or "report-nohardware" or "report-trimmed"
+                 or "report-limit" or "report-limit-low" or "report-limit-cap" or "report-limit-none"
+                 or "report-target" or "report-target-far" or "report-target-cap":
                 var report = shell.Report;
-                var opened = Row(screen is "report-nosettings" or "report-nosettings-overview" or "report-nohardware" ? "PlanetSide 2" : "Battlefield 6").Meta;
+                var opened = Row(screen switch
+                {
+                    "report-nosettings" or "report-nosettings-overview" or "report-nohardware" or "report-limit-none" => "PlanetSide 2",
+                    "report-limit-cap" or "report-target-cap" => "Rocket League",
+                    _ => "Battlefield 6",
+                }).Meta;
+                // the older Battlefield run is the one the graphics card held back
+                if (screen is "report-limit" or "report-target" or "report-target-far") opened = shell.Library.Rows.Last(r => r.GameName == "Battlefield 6").Meta;
                 if (screen is "report-trimmed") { opened.RangeFrom = 30; opened.RangeTo = 0; }
                 shell.OpenReport(opened);
                 await report.Pending;
@@ -197,6 +229,8 @@ internal static class Screenshot
                 {
                     "report-smoothness" or "report-stutter" => ReportViewModel.StuttersTab, "report-hardware" or "report-nohardware" => ReportViewModel.HardwareTab,
                     "report-settings" or "report-nosettings" => ReportViewModel.SettingsTab,
+                    "report-limit" or "report-limit-low" or "report-limit-cap" or "report-limit-none"
+                        or "report-target" or "report-target-far" or "report-target-cap" => ReportViewModel.LimitTab,
                     _ => ReportViewModel.OverviewTab,
                 };
                 if (screen is "report-smoothness" or "report-stutter")
@@ -206,6 +240,12 @@ internal static class Screenshot
                     await report.StripPending;
                 }
                 await report.ChangesPending;
+                if (screen.StartsWith("report-target"))
+                {
+                    double fps = screen == "report-target" ? 120 : screen == "report-target-far" ? 240 : 165;
+                    report.Target = report.Targets.First(t => t.Fps == fps);
+                    await report.PlanPending;
+                }
                 break;
             case "compare" or "compare-all" or "compare-nochange" or "compare-legacy" or "compare-diffgames" or "compare-missingframes" or "compare-empty":
                 shell.Go(Page.Compare);
@@ -246,6 +286,10 @@ internal static class Screenshot
                     shell.Settings.Show("Recording works. GameHitch saw frames from apps on your screen. If something else is wrong, copy the report and paste it where you ask for help.",
                                         attention: false, report: "GameHitch report");
                 break;
+            case var _ when screen.StartsWith("changes-"):
+                PreviewChanges(shell.Changes, screen);
+                shell.Go(Page.Changes);
+                break;
             case var _ when screen.StartsWith("find-"):
                 shell.OpenReport(Row("PlanetSide 2").Meta);
                 await shell.Report.Pending;
@@ -275,6 +319,39 @@ internal static class Screenshot
         }
         finally { try { File.Delete(cacheFile); } catch { } }
     }
+
+    /// <summary>A made-up suggestion and history, worded by the same code as the real ones. No file is read or written.</summary>
+    private static void PreviewChanges(ChangesViewModel changes, string screen)
+    {
+        var game = new GameRecord { Id = "demo:invented-racer", Name = "Invented Racer", Store = Store.Manual, InstallDir = "" };
+        const string Label = "{LocalAppData}/Invented Racer/Saved/Config/Windows/GameUserSettings.ini";
+        const string Path = @"C:\Users\Alex\AppData\Local\Invented Racer\Saved\Config\Windows\GameUserSettings.ini";
+        var now = DateTime.UtcNow;
+        ChangeProposal Proposal(char id, string key, string from, string to, double hoursAgo) =>
+            new(new string(id, 32), now.AddHours(-hoursAgo), game.Id, Label, new string('0', 32), "ScalabilityGroups", key, from, to);
+        PastChange Past(ChangeProposal p, ChangeState state, string name, string from, string to, KeptState kept = KeptState.NotChecked, string? found = null) =>
+            ChangesViewModel.Row(new ChangeRecord(p, state, game.Name, name, state == ChangeState.Dismissed ? null : p.CreatedUtc.AddMinutes(4),
+                state == ChangeState.Undone ? p.CreatedUtc.AddHours(1) : null, kept, found), new ChangeDescription(name, from, to, found, Path), game);
+
+        var pending = Proposal('a', "sg.ShadowQuality", "3", "2", 0.1);
+        bool blocked = screen == "changes-blocked";
+        var card = screen is "changes-pending" or "changes-blocked"
+            ? ChangesViewModel.Card(new ChangePreview(pending, "Shadows", "Epic", "High", Path, null,
+                blocked ? ChangeProblem.GameRunning : ChangeProblem.None, blocked ? ChangeResult.Text(ChangeProblem.GameRunning) : ""), pending, game)
+            : null;
+        var history = screen is "changes-empty" or "changes-pending" or "changes-blocked" ? Array.Empty<PastChange>() : new[]
+        {
+            Past(Proposal('b', "sg.EffectsQuality", "3", "1", 2), ChangeState.Applied, "Effects", "Epic", "Medium"),
+            Past(Proposal('c', "sg.ViewDistanceQuality", "3", "2", 26), ChangeState.Applied, "View distance", "Epic", "High", KeptState.Kept, "2"),
+            Past(Proposal('d', "sg.GlobalIlluminationQuality", "3", "2", 50), ChangeState.Applied, "Global illumination", "Epic", "High", KeptState.NotKept, "Epic"),
+            Past(Proposal('e', "sg.AntiAliasingQuality", "3", "1", 74), ChangeState.Undone, "Anti-aliasing", "Epic", "Medium"),
+            Past(Proposal('f', "sg.ResolutionQuality", "100", "75", 98), ChangeState.Dismissed, "Resolution scale", "100", "75"),
+        };
+        changes.Preview(enabled: screen != "changes-off", card, history,
+            screen == "changes-history" ? "Changed. GameHitch saved a copy of the file first. Record again to see whether the game keeps it." : "");
+    }
+
+    private static OverlayFrame Overlay(string time, string caption, LiveReading reading) => new(time, caption, OverlayText.From(reading));
 
     private static void PreviewFind(FindViewModel find, string screen)
     {

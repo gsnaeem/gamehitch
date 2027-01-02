@@ -1,10 +1,12 @@
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Threading;
+using GameHitch.Core;
 
 namespace GameHitch.App;
 
-public enum NoticeKind { Recording, Saved, Failed, NoFrames, Countdown, Incomplete }
+/// <summary><see cref="Timer"/> is the simple overlay: the recording dot and the time, nothing else.</summary>
+public enum NoticeKind { Recording, Saved, Failed, NoFrames, Countdown, Incomplete, Timer }
 
 public interface INotice
 {
@@ -16,6 +18,8 @@ public interface INotice
     void ShowPersistent(NoticeKind kind, string detail, NoticeCorner corner);
     /// <summary>Updates the currently open pill in place without closing or reopening its window.</summary>
     void Update(NoticeKind kind, string detail);
+    /// <summary>Shows the full overlay until closed or replaced; updates it in place when a pill is already staying up.</summary>
+    void ShowOverlay(OverlayFrame frame, NoticeCorner corner);
     void Close();
 }
 
@@ -25,6 +29,7 @@ public sealed class NoNotice : INotice
     public Task ShowAsync(NoticeKind kind, string detail, string? subDetail, TimeSpan dwell, NoticeCorner corner) => Task.CompletedTask;
     public void ShowPersistent(NoticeKind kind, string detail, NoticeCorner corner) { }
     public void Update(NoticeKind kind, string detail) { }
+    public void ShowOverlay(OverlayFrame frame, NoticeCorner corner) { }
     public void Close() { }
 }
 
@@ -45,20 +50,29 @@ public sealed class Notice : INotice
     private NoticeCorner _corner;
     private PixelRect _area;
     private double _scale;
+    private bool _dwelling;                     // the open pill closes itself after a while
     private TaskCompletionSource? _gone;
 
     public Task ShowAsync(NoticeKind kind, string detail, NoticeCorner corner) => ShowAsync(kind, detail, null, Dwell, corner);
 
     public Task ShowAsync(NoticeKind kind, string detail, string? subDetail, TimeSpan dwell, NoticeCorner corner)
     {
-        var (window, gone) = Open(kind, detail, corner, subDetail);
+        var (window, gone) = Open(pill => pill.Set(kind, detail, subDetail), corner);
+        _dwelling = true;
         var timer = new DispatcherTimer { Interval = dwell };
         timer.Tick += (_, _) => { timer.Stop(); if (ReferenceEquals(_window, window)) Close(); };
         timer.Start();
         return gone.Task;
     }
 
-    public void ShowPersistent(NoticeKind kind, string detail, NoticeCorner corner) => Open(kind, detail, corner);
+    public void ShowPersistent(NoticeKind kind, string detail, NoticeCorner corner) => Open(pill => pill.Set(kind, detail), corner);
+
+    public void ShowOverlay(OverlayFrame frame, NoticeCorner corner)
+    {
+        if (_window is null || _pill is null || _dwelling) { Open(pill => pill.SetOverlay(frame), corner); return; }
+        _pill.SetOverlay(frame);
+        Position();
+    }
 
     public void Update(NoticeKind kind, string detail)
     {
@@ -67,11 +81,12 @@ public sealed class Notice : INotice
         Position();
     }
 
-    private (Window Window, TaskCompletionSource Gone) Open(NoticeKind kind, string detail, NoticeCorner corner, string? subDetail = null)
+    private (Window Window, TaskCompletionSource Gone) Open(Action<NoticePill> fill, NoticeCorner corner)
     {
         Close();
+        _dwelling = false;
         var pill = new NoticePill();
-        pill.Set(kind, detail, subDetail);
+        fill(pill);
         var (area, scale) = Native.ForegroundMonitor();
         var window = new Window
         {

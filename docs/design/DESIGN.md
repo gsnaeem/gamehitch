@@ -58,7 +58,9 @@ Use `Segoe UI Variable Text` (UI) and `Segoe UI Variable Display` (headings), fa
 - **Radii:** `4px` segments/badges, `6px` buttons/inputs/nav, `8px` keycaps/cards, `12px` modals/latest-result bar, `999px` pills and overlay.
 - **Shell:** `208px` left rail (`184px` below `1020px`; the window cannot be narrower than `900px`), fluid main pane with content capped at `1080px`. Centred content at `2560x1440`, zero horizontal scroll from `900x600` and at `150%` scaling.
 - **Report:** a header on every tab (game and time, average, 1% low, stutters, what held it back with its confidence;
-  actions Compare, Copy for AI and Delete) over four tabs: Overview, Stutters, Hardware and Settings.
+  actions Compare, Copy for AI and Delete) over five tabs: Overview, Limit, Stutters, Hardware and Settings.
+  Limit shows the verdict and its numbers beside the settings that would ease it; Overview's "Next" links to it.
+  A target frame rate picker above that list swaps it for an estimated plan, so only one list shows at a time.
   At `1280x800` Overview fits without scrolling. Below `760px` of tab width, side panels move under the main
   column. Charts grow with the window height.
 
@@ -82,13 +84,16 @@ Very little, on purpose: the progress bar while starting and saving is the only 
   Overview previews the first 3 settings changes with `Show all`. Stutters has independently selectable spikes and
   equal-duration frame strips. Hardware pairs readings on matching scales. Settings includes the full saved values,
   recording details, notes and PC changes. Missing readings never count as zero or as a change.
+- **Changes:** in the rail only once changes are turned on or there is history. One card for the waiting suggestion (old and
+  new value large, full file path, why it can't apply) with `Apply` and `Dismiss`, then earlier changes as hairline rows.
 - **Disclosure (`Advanced`):** full-width hairline toggle with chevron.
 - **Settings:** one row per choice. Rarely changed choices sit under `Advanced`, closed to start with. The permission row
   appears only while permission is missing. One `Check what's wrong` button makes a test recording and a report, with
   one `Copy report` button; the report holds no account name and no personal paths. It never runs during a recording.
 - **Recordings:** search, and a `More` button on each row (Rename, Show files, Delete).
 - **Tray menu:** Start or Stop recording, Latest result, Open GameHitch, Quit.
-- **Overlay pill:** compact `Recording`, `Saved`, `Couldn't record` capsule, always dark, `42px` high, `24px` from the chosen corner; never an FPS counter.
+- **Overlay pill:** compact `Recording`, `Saved`, `Couldn't record` capsule, always dark, `42px` high, `24px` from the chosen corner.
+- **Live overlay:** the Simple level is the pill with only the recording dot and time. Full is a `236px` card with fixed columns: time, three large tabular numbers (FPS, 1% low, frame time), then the limit (shape, words, confidence) and the difference from the last test. It changes once a second, its rows appear once and never collapse, and it is only shown when the player chooses it.
 - **Dialogs and toast:** questions are asked inside the window over a scrim. "Copy for AI" copies straight away and confirms
   with a toast. "Save as image" opens the Windows save dialog and writes a 1200x630 PNG (game name, numbers, verdict, PC parts only).
 - **Stutter marks:** diamonds in their own lane above the plot, at the time they happened; marks closer than `16px`

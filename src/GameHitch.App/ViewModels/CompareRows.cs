@@ -69,10 +69,12 @@ internal static class CompareRows
             new("Recorded", Words.Duration(a.Meta.DurationSec), Words.Duration(b.Meta.DurationSec)),
             new("Time measured", Words.Duration(a.Analysis.AnalysedSec), Words.Duration(b.Analysis.AnalysedSec)),
         };
-        if (a.Meta.TimerShown is not null || b.Meta.TimerShown is not null)
+        var overlayA = a.Meta.ToTimedTestRecord().Overlay;
+        var overlayB = b.Meta.ToTimedTestRecord().Overlay;
+        if (overlayA is not null || overlayB is not null)
         {
-            static string Timer(bool? shown) => shown switch { true => "Shown", false => "Hidden", _ => "Not recorded" };
-            rows.Add(new("Notice timer", Timer(a.Meta.TimerShown), Timer(b.Meta.TimerShown)));
+            static string Overlay(GameHitch.Core.OverlayLevel? level) => level?.ToString() ?? "Not recorded";
+            rows.Add(new("Live overlay", Overlay(overlayA), Overlay(overlayB)));
         }
         if (a.Meta.RangeFrom > 0 || a.Meta.RangeTo > 0 || b.Meta.RangeFrom > 0 || b.Meta.RangeTo > 0)
             rows.Add(new("Trimmed to", Range(a), Range(b)));

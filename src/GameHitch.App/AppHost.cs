@@ -42,6 +42,7 @@ internal sealed class AppHost
         _shell.Home.RestartRequested += () => _ = QuitAsync(restart: true);
 
         _window.Closing += OnClosing;
+        _window.Activated += (_, _) => _ = _shell.LookForChangesAsync();
         _window.IsVisibleChanged += (_, _) => TrackVisibility();
         _window.StateChanged += (_, _) => TrackVisibility();
         _app.SessionEnding += (_, _) =>
@@ -62,6 +63,9 @@ internal sealed class AppHost
         TrackVisibility();
 
         _ = KeepListFreshAsync();                                             // only now that the window or tray is there
+        var changes = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        changes.Tick += (_, _) => { if (_window.IsVisible && _window.WindowState != WindowState.Minimized) _ = _shell.LookForChangesAsync(); };
+        changes.Start();
         var scan = _services.RescanAsync();
         _ = LoadAsync(scan);
         _ = _services.HardwareAsync.ContinueWith(_ => Ui.Post(_shell.HardwareArrived), TaskScheduler.Default);
@@ -91,6 +95,7 @@ internal sealed class AppHost
             await _shell.Library.ReloadAsync();
             await scan;
             if (await _services.RecoverRecordingsAsync(scan) > 0) await _shell.Library.ReloadAsync();
+            await _shell.Changes.CheckKeptAsync();                            // a game may have closed while GameHitch wasn't running
         }
         catch (Exception ex) { _services.Log("Loading the library failed: " + ex.Message); }
     }

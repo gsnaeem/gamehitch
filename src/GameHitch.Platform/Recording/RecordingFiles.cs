@@ -3,6 +3,7 @@ using System.Text.Json;
 using GameHitch.Core;
 using GameHitch.Core.Analysis;
 using GameHitch.Core.Settings;
+using GameHitch.Core.Settings.Tuning;
 using GameHitch.Core.Summary;
 using GameHitch.Platform.Config;
 using GameHitch.Platform.SettingsCapture;
@@ -12,7 +13,8 @@ namespace GameHitch.Platform.Recording;
 
 /// <summary>One line of recordings/index.json.</summary>
 public sealed record IndexEntry(string Id, string Game, string StartedUtc, double DurationSec, double AvgFps, double P1Fps, string Limiter, string Confidence, int Stutters,
-                                int? TestSeconds = null, bool? TestCompleted = null, bool? TimerShown = null);
+                                int? TestSeconds = null, bool? TestCompleted = null, bool? TimerShown = null,
+                                string? OverlayLevel = null);
 
 public sealed record RecordingIndex(int SchemaVersion, List<IndexEntry> Recordings);
 
@@ -109,6 +111,25 @@ public static class RecordingFiles
     public static RecordingSummary Summarize(RecordingStore store, string id, Action<string> log) =>
         Read(store, Path.Combine(store.Root, id), log).Summary;
 
+    /// <summary>summary.json when it is there and current, otherwise <see cref="Summarize"/>. Throws if neither can be read.</summary>
+    public static RecordingSummary Saved(RecordingStore store, string id, Action<string> log)
+    {
+        var path = Path.Combine(store.Root, id, "summary.json");
+        if (!Outdated(path))
+        {
+            try { if (JsonSerializer.Deserialize<RecordingSummary>(ReadShared(path), Json) is { } saved) return saved; }
+            catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException) { }
+        }
+        return Summarize(store, id, log);
+    }
+
+    /// <summary>The content of report.md for a saved recording, worked out now. Throws if it can't be read.</summary>
+    public static string Report(RecordingStore store, string id, ITuningTable table, Action<string> log) =>
+        Markdown(Path.Combine(store.Root, id), Summarize(store, id, log), table);
+
+    private static string Markdown(string dir, RecordingSummary summary, ITuningTable table) => ReportBuilder.Markdown(summary,
+        LimitReport.Assess(summary, CapturedSettings.Read(dir, summary.Process)?.Primary, table));
+
     /// <summary><see cref="Summarize"/> with the frames and the analysis behind it. Writes nothing.</summary>
     public static (RecordingSummary Summary, List<FrameRow> Frames, RecordingAnalysis Analysis) Analyze(RecordingStore store, string id, Action<string> log) =>
         Read(store, Path.Combine(store.Root, id), log);
@@ -179,6 +200,7 @@ public static class RecordingFiles
             TestSeconds = meta.TestSeconds,
             TestCompleted = meta.TestCompleted,
             TimerShown = meta.TimerShown,
+            OverlayLevel = meta.OverlayLevel,
         }, analysis);
         return (summary, process.Frames, analysis);
     }
@@ -189,7 +211,7 @@ public static class RecordingFiles
 
         // each on its own: one that can't be written doesn't cost the others
         Attempt("summary.json", log, () => Write(Path.Combine(dir, "summary.json"), summary.ToJson()));
-        Attempt("report.md", log, () => Write(Path.Combine(dir, "report.md"), ReportBuilder.Markdown(summary)));
+        Attempt("report.md", log, () => Write(Path.Combine(dir, "report.md"), Markdown(dir, summary, DefaultTuning.Table)));
         Attempt("timeline.csv", log, () => Write(Path.Combine(dir, "timeline.csv"), TimelineCsv.Build(frames, analysis)));
         return summary;
     }
@@ -237,7 +259,7 @@ public static class RecordingFiles
 
     private static IndexEntry Entry(RecordingSummary s) =>
         new(s.Id, s.Game ?? s.Process, s.StartedUtc, s.DurationSec, s.Fps.Avg, s.Fps.P1, s.Limiter.Verdict, s.Limiter.Confidence, s.Hitches.Count,
-            s.TestSeconds, s.TestCompleted, s.TimerShown);
+            s.TestSeconds, s.TestCompleted, s.TimerShown, s.OverlayLevel);
 
     private static string ReadShared(string path)
     {

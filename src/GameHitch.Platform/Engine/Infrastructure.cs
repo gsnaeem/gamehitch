@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Security.Principal;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using GameHitch.Core;
 
 namespace GameHitch.Platform.Engine;
@@ -52,8 +53,11 @@ public sealed class AppSettings
     public bool NoticeEnabled { get; set; } = true;
     /// <summary>Keep the click-through "Recording" notice on screen until recording stops.</summary>
     public bool KeepNoticeWhileRecording { get; set; }
-    /// <summary>Show the countdown during timed tests and the elapsed time when the notice stays up.</summary>
-    public bool ShowNoticeTimer { get; set; } = true;
+    /// <summary>What stays over the game while recording: "Off", "Simple" (dot and time) or "Full" (live numbers too).</summary>
+    public string Overlay { get; set; } = nameof(Core.OverlayLevel.Simple);
+    /// <summary>The timer switch from before <see cref="Overlay"/>: read from older settings files, never written.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? ShowNoticeTimer { get; set; }
     /// <summary>"TopLeft", "TopRight", "BottomLeft" or "BottomRight".</summary>
     public string NoticeCorner { get; set; } = "TopRight";
     public bool SoundsEnabled { get; set; } = true;
@@ -64,10 +68,19 @@ public sealed class AppSettings
     public bool FirstRunDone { get; set; }
     /// <summary>Download the public list of where games keep their settings (about once a week).</summary>
     public bool LookUpSettingsLocations { get; set; } = true;
+    /// <summary>Lets an approved suggestion be written to a game's settings file. Off until the player turns it on.</summary>
+    public bool AllowSettingChanges { get; set; }
 
     public static AppSettings Load()
     {
-        try { return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(AppPaths.SettingsFile)) ?? new(); } catch { return new(); }
+        try { return Read(File.ReadAllText(AppPaths.SettingsFile)); } catch { return new(); }
+    }
+    public static AppSettings Read(string json)
+    {
+        var s = JsonSerializer.Deserialize<AppSettings>(json) ?? new();
+        if (s.ShowNoticeTimer == false) s.Overlay = nameof(Core.OverlayLevel.Off);     // a hidden timer stays hidden
+        s.ShowNoticeTimer = null;
+        return s;
     }
     public void Save() { try { File.WriteAllText(AppPaths.SettingsFile, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true })); } catch { } }
 }

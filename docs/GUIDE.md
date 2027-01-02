@@ -11,10 +11,34 @@
 
 **Games with strict anti-cheat** (Battlefield 6, for example): start GameHitch and wait for **Ready to record** *before* you start the game. Some anti-cheat systems stop Windows from starting a frame-timing session once the game is running. If the game opened before GameHitch was ready, GameHitch shows a message saying so.
 
+## Live overlay
+
+**Settings > Live overlay** chooses what stays over the game while you record. It needs the on-screen notice to be on. It shows during timed tests, and during manual recordings when the notice is set to **While recording**.
+
+- **Off:** no timer or numbers.
+- **Simple** (default): a red dot and the time left in a timed test, or the time elapsed.
+- **Full:** also shows:
+  - **FPS** and **frame time** over the last second.
+  - **1% low** over the last 10 seconds.
+  - The likely limit (graphics card, processor or frame rate cap) and how sure GameHitch is. It uses the same rules as the report, over the last 10 seconds.
+  - During a timed test, **vs last test**: how the average FPS and 1% low so far differ from your last completed test of the same game and length, at the same point in that run. Play may differ between runs, so this is not proof that a change helped.
+
+A number GameHitch can't work out shows as a dash, and the limit and comparison lines stay empty rather than guess. The numbers change once a second. **Full** may affect frame pacing a little more than **Simple**, and GameHitch does a little more work while you play, so compare runs made with the same level. Each recording stores its level, and **Compare** says when two differ.
+
+## Target frame rate
+
+On the report's **Limit** tab, pick a frame rate. GameHitch shows which settings to lower, from what to what, choosing the set that changes the picture least, and what average you might get. **All of it is an estimate.** Pick **No target** to go back to the list of settings that ease the limit.
+
+- While the graphics card is the limit, nothing shows how fast your processor can go. The plan then says **if the processor keeps up**.
+- Savings of settings overlap, so a plan never counts on more than 60% less time in all, which is at most 2.5 times the frame rate.
+- A frame rate cap, a mixed or unknown limit, a very short recording, or a game whose settings GameHitch does not know gets a reason instead of a plan.
+- Timed tests make it better. Record two of the same length that differ in one setting, with the same overlay level. GameHitch counts half of what they measured and half of its general figure (a measurement counts as at most twice that figure) until there are three such pairs, and then uses the measurement. The play can differ between two runs, so one pair proves little.
+
 ## What you get
 
-- **The report.** The top of every report says what held the frame rate back (graphics card, processor, a frame-rate limit, or unclear) and how sure GameHitch is, with the average FPS, the 1% low (the frame rate over the slowest 1% of the time) and the number of stutters. Below it are four tabs:
+- **The report.** The top of every report says what held the frame rate back (graphics card, processor, a frame-rate limit, or unclear) and how sure GameHitch is, with the average FPS, the 1% low (the frame rate over the slowest 1% of the time) and the number of stutters. Below it are five tabs:
   - **Overview:** frame rate over time, how busy your PC was, and one thing to try next.
+  - **Limit:** why GameHitch names that limit (how busy the graphics card was on each frame and overall, processor use and the busiest core, video memory, and the share of time at each limit), and which of the game's settings would ease it, biggest likely gain first, with what each usually affects and a rough cost. A frame rate cap gets one piece of advice instead: raise or remove it. A mixed or unknown limit gets no list. Only settings GameHitch knows about are listed, and the ratings are estimates, so change one thing and record again. Pick a **Target frame rate** on the same tab for an estimated plan (see [Target frame rate](#target-frame-rate)).
   - **Stutters:** every stutter on a timeline, the chosen one frame by frame, and what the PC was waiting on during them.
   - **Hardware:** graphics card and processor use, temperature, power, clock speed and memory on one shared timeline.
   - **Settings:** the game's settings at the time, with what changed since your last recording first, and your notes.
@@ -26,7 +50,7 @@
 
   [Example comparison](images/compare-light-1280x800.png) (made-up sample data).
 - **Copy for AI.** Copies the report as text, ready to paste into a chat assistant.
-- **AI agents.** Connect Claude Code, Codex CLI, Gemini CLI, Cursor or Claude Desktop from **Settings > AI agents** (with **Copy setup** for other apps). They read and compare your recordings through a local, read-only MCP server. See [docs/MCP.md](MCP.md).
+- **AI agents.** Connect Claude Code, Codex CLI, Gemini CLI, Cursor or Claude Desktop from **Settings > AI agents** (with **Copy setup** for other apps). They read and compare your recordings through a local MCP server, and, if you allow it, can suggest a setting change. See [docs/MCP.md](MCP.md).
 - **Files.** Each recording is a folder in `%LOCALAPPDATA%\GameHitch\recordings\`, named by its start time:
 
   | File | What it is |
@@ -41,13 +65,33 @@
 
   The `recordings` folder also holds `README.md`, which explains every file, unit and definition, and `index.json`, which lists the recordings. AI agents can read these files directly. Not every recording has every file.
 
+## Changing a game setting
+
+A connected AI app can suggest a change to a game's graphics settings. This is off until you turn on **Settings > Change game settings**.
+
+1. Ask the AI app for a change. It saves one suggestion, and no game file changes. A **Changes** page appears in GameHitch.
+2. **Changes** shows the setting, the old and new value, the full path of the file, and why it can't be applied right now, if it can't.
+3. Close the game, then click **Apply** or **Dismiss**. A suggestion expires after 24 hours.
+4. To go back, click **Undo**. It puts only that one value back, and keeps whatever else was saved since. It works even after you turn changes off. If the settings file has gone missing, Undo puts the copy from before the change back.
+5. Record the game again. After the game closes, GameHitch says whether the file still holds the new value.
+
+What it will change:
+
+- Only one value at a time, only for settings GameHitch knows about, only to a value it knows the setting accepts, only from one it knows (a resolution scale of 0, the game's default, is left alone), and only where the setting already appears exactly once in the file.
+- Never while the game is running, and never if GameHitch can't tell. Any program running from the game's install folder counts as the game, so close its launcher and helpers too.
+- Never `Engine.ini`, the registry, read-only files, or files in the install folder of a game with anti-cheat.
+
+Before writing, GameHitch saves a copy of the whole settings file in `%LOCALAPPDATA%\GameHitch\changes`. It reads the file back after writing and restores the copy if anything else differs. If another program saved the file just then, its save is left in place, or kept in that folder before anything is put over it. If the file can't be read back, the change is listed as **not checked** and can still be undone. Copies for changes that failed or weren't checked are never cleared out. The copies are unfiltered and stay on your PC; the MCP server never reads them out.
+
+A game may overwrite the change, or keep the setting somewhere else too. **No anti-cheat company has approved editing its files.** If you are unsure, change the setting in the game's own menu.
+
 ## Anti-cheat and privacy
 
 GameHitch reads frame timing from Windows' own event tracing (ETW), through Intel **PresentMon** 2.6.0, which is bundled with it and runs as a separate program.
 
-- GameHitch does not inject code into a game or hook it. It does not change game files, and it installs no driver.
-- The "Recording" and "Saved" notice is an ordinary small window of GameHitch's own (clicks pass through it and it never takes focus). It is not drawn by the game. In Settings you can set it to **Off**, **Briefly** (default, about a second and a half), or **While recording** (stays up until you stop, which may slightly affect frame pacing on some games). **Timer on notice** shows the time left during timed tests, or the time elapsed during manual recordings when the notice stays up; turn it off to hide both timers.
-- GameHitch reads the game's settings files, read-only, when a recording starts, when it stops, and after the game closes. It keeps the graphics values.
+- GameHitch does not inject code into a game or hook it. It installs no driver. Recording changes no game files; the only write to one is [a change you apply or undo](#changing-a-game-setting).
+- The "Recording" and "Saved" notice is an ordinary small window of GameHitch's own (clicks pass through it and it never takes focus). It is not drawn by the game. In Settings you can set it to **Off**, **Briefly** (default, about a second and a half), or **While recording** (stays up until you stop, which may slightly affect frame pacing on some games). **Live overlay** sets what that notice shows while recording: see [Live overlay](#live-overlay).
+- For recordings, GameHitch reads the game's settings files, without writing to them, when a recording starts, when it stops, and after the game closes. It keeps the graphics values.
 - To know where games keep their settings, GameHitch downloads a public list from GitHub about once a week: the [Ludusavi Manifest](https://github.com/mtkennerly/ludusavi-manifest). Your games are looked up in it on your PC. The request says nothing about you or your games, though GitHub sees your IP address, as with any download. You can turn this off in Settings, under Advanced, which also deletes the downloaded copy.
 - No anti-cheat company has reviewed or approved GameHitch, and we have not verified how PresentMon behaves alongside anti-cheat software. Do not treat GameHitch as guaranteed safe. If you are unsure whether a game's anti-cheat allows it, check with the game's publisher before you use it.
 - **Recordings stay on your PC.** GameHitch has no account and no usage tracking, and it does not send your recordings, your settings or anything about you or your games anywhere. A recording holds frame times, hardware readings, and the names (not the paths) of the busiest running programs. If you paste a report into an AI assistant, or [connect one](MCP.md), that is your choice, and what it reads then goes where that assistant sends it.

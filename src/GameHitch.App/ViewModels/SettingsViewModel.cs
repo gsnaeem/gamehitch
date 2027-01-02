@@ -121,6 +121,20 @@ public sealed class SettingsViewModel : Observable
     public event Action<string>? Toast;
     public event Action<string>? ThemeChosen;
 
+    // ---- changing game settings ----------------------------------------------------------------------------------------------------
+    public event Action? SettingChangesToggled;
+    /// <summary>Off until the player turns it on. The MCP server reads it from the settings file.</summary>
+    public bool AllowSettingChanges
+    {
+        get => _s.Settings.AllowSettingChanges;
+        set
+        {
+            if (value == _s.Settings.AllowSettingChanges) return;
+            Save(() => _s.Settings.AllowSettingChanges = value, nameof(AllowSettingChanges));
+            SettingChangesToggled?.Invoke();
+        }
+    }
+
     // ---- the public list of settings locations ----------------------------------------------------------------------------------------
     public bool LookUpSettings
     {
@@ -351,11 +365,25 @@ public sealed class SettingsViewModel : Observable
     public bool TimedTest60 { get => TimedTestSeconds == 60; set { if (value) TimedTestSeconds = 60; } }
     public bool TimedTest120 { get => TimedTestSeconds == 120; set { if (value) TimedTestSeconds = 120; } }
 
-    public bool ShowNoticeTimer
+    public OverlayLevel Overlay
     {
-        get => _s.Settings.ShowNoticeTimer;
-        set => Save(() => _s.Settings.ShowNoticeTimer = value, nameof(ShowNoticeTimer));
+        get => OverlayLevels.Parse(_s.Settings.Overlay);
+        set
+        {
+            if (value == Overlay) return;
+            Save(() => _s.Settings.Overlay = value.ToString(),
+                 nameof(Overlay), nameof(OverlayOff), nameof(OverlaySimple), nameof(OverlayFull), nameof(OverlayHint));
+        }
     }
+    public bool OverlayOff { get => Overlay == OverlayLevel.Off; set { if (value) Overlay = OverlayLevel.Off; } }
+    public bool OverlaySimple { get => Overlay == OverlayLevel.Simple; set { if (value) Overlay = OverlayLevel.Simple; } }
+    public bool OverlayFull { get => Overlay == OverlayLevel.Full; set { if (value) Overlay = OverlayLevel.Full; } }
+    public string OverlayHint => Overlay switch
+    {
+        OverlayLevel.Off => "No timer or numbers over the game.",
+        OverlayLevel.Full => "Time, FPS, 1% low, frame time and current limit. Shows in timed tests, and in manual ones with While recording.",
+        _ => "A dot and the time. Shows in timed tests, and in manual ones with While recording.",
+    };
 
     // ---- start with Windows, notice, sounds, theme ---------------------------------------------------------------------
     private bool _startWithWindows;
@@ -549,7 +577,7 @@ public sealed class SettingsViewModel : Observable
         sb.AppendLine($"Hotkey: {_home.HotkeyText}{(_home.HasHotkeyError ? " (taken or not usable)" : "")}");
         sb.AppendLine($"Timed test hotkey: {_home.TimedTestHotkeyText} ({TimedTestSeconds} s){(_home.HasTimedTestHotkeyError ? " (taken or not usable)" : "")}");
         var noticeState = !NoticeEnabled ? "off" : KeepNoticeWhileRecording ? "while recording" : "briefly";
-        sb.AppendLine($"Notice {noticeState}, timer {(ShowNoticeTimer ? "on" : "off")}, sounds {(SoundsEnabled ? $"{Volume}%" : "off")}, longest recording {MaxMinutes} min.");
+        sb.AppendLine($"Notice {noticeState}, overlay {OverlayLevels.Key(Overlay)}, sounds {(SoundsEnabled ? $"{Volume}%" : "off")}, longest recording {MaxMinutes} min.");
         sb.AppendLine().AppendLine("== Test recording").AppendLine(test);
         if (extra.Length > 0) sb.AppendLine().AppendLine("== Extra checks").AppendLine(extra.Trim());
         sb.AppendLine().AppendLine("== Recent log").AppendLine(log);

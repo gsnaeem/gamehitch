@@ -42,7 +42,7 @@ try {
     Send '{"jsonrpc":"2.0","method":"notifications/initialized"}'
     Send '{"jsonrpc":"2.0","id":2,"method":"tools/list"}'
     $names = (@((Receive).result.tools.name) | Sort-Object) -join ' '
-    $expected = 'compare_recordings get_recording get_settings get_stutters get_timeline list_recordings'
+    $expected = 'compare_recordings get_recording get_settings get_stutters get_timeline list_recordings propose_setting_change'
     if ($names -ne $expected) { throw "tools listed: $names" }
     Send '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"list_recordings","arguments":{}}}'
     $call = Receive

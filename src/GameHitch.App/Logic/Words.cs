@@ -1,6 +1,7 @@
 using System.Globalization;
 using GameHitch.Core;
 using GameHitch.Core.Analysis;
+using GameHitch.Core.Settings.Tuning;
 using GameHitch.Platform.Recording;
 
 namespace GameHitch.App;
@@ -80,19 +81,11 @@ public static class Words
     };
 
     /// <summary>Whole percentages that add up to 100 (largest remainder).</summary>
-    public static int[] Percent(params double[] shares)
-    {
-        double total = shares.Sum();
-        if (total <= 0) return new int[shares.Length];
-        var exact = shares.Select(s => s / total * 100).ToArray();
-        var result = exact.Select(x => (int)Math.Floor(x)).ToArray();
-        foreach (var i in Enumerable.Range(0, shares.Length).OrderByDescending(i => exact[i] - result[i]).Take(100 - result.Sum())) result[i]++;
-        return result;
-    }
+    public static int[] Percent(params double[] shares) => LimitReport.Percent(shares);
 
     // ---- smoothness --------------------------------------------------------------------------------------------------
     public const string AsWrittenNote = "Some settings are shown as written in the game's file.";
-    public const double SomePerMin = 0.5, ManyPerMin = 3;
+    public const double SomePerMin = 0.5, ManyPerMin = GameHitch.Core.Summary.RecordingSummary.ManyHitchesPerMin;
 
     public static Smoothness Smooth(HitchReport h, double avgFps, double p1Fps)
     {
@@ -130,12 +123,23 @@ public static class Words
     }
 
     /// <summary>One thing to try next, chosen from the evidence (the same tests the text report suggests). Never predicts a gain.</summary>
-    public static (string Title, string Why) TryNext(LimiterResult l, HitchReport h, double avgFps)
+    /// <param name="limit">What the Limit tab lists for this recording, so that "Next" names the same setting.</param>
+    public static (string Title, string Why) TryNext(LimiterResult l, HitchReport h, double avgFps, LimitReport? limit = null)
     {
         if (h.PerMin >= ManyPerMin)
             return ("Close background apps and overlays, then record again.",
                     $"Stutters came {Num(h.PerMin, "0.0")} times a minute. Change nothing else, record the same scene, and compare the two recordings.");
         string maybe = l.Confidence == Confidence.Low ? "probably " : "";
+        if (l.Verdict is LimiterKind.Gpu or LimiterKind.Cpu && limit is { Known.Count: > 0 })
+        {
+            string pace = $"Your {(l.Verdict == LimiterKind.Gpu ? "graphics card" : "processor")} {maybe}set the pace.";
+            if (limit.Easing.Count == 0)
+                return ("Try one other graphics setting, then compare.",
+                    $"{pace} None of the settings GameHitch knows here can be lowered to ease that.");
+            var first = limit.Easing[0];
+            return ($"Lower {first.Entry.Name} one step ({first.Current} to {first.Next}).",
+                $"{pace} This is first on the Limit tab's list. Change only this, record the same scene and compare.");
+        }
         return l.Verdict switch
         {
             LimiterKind.Gpu => ("Lower only the resolution scale, or turn on upscaling.",
@@ -149,8 +153,8 @@ public static class Words
                 (l.Confidence == Confidence.High ? "" : " Some frames missed the limit.")),
             LimiterKind.Cap => ("Raise or turn off the frame rate limit or V-Sync.",
                 $"That shows what your PC can do without it. If {Num(l.CapFps ?? avgFps)} FPS is what you want, change nothing."),
-            LimiterKind.Mixed => ("Lower only the resolution scale, then compare.",
-                "Neither side clearly held you back. Change one thing, record the same scene, and see whether average FPS moves."),
+            LimiterKind.Mixed => ("Record the same scene again.",
+                "Neither side clearly held you back, so there is no setting to suggest."),
             _ => ("Record the same scene again.", "This recording had no graphics card timing, so GameHitch can't point to a setting."),
         };
     }

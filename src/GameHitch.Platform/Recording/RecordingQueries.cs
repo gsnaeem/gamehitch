@@ -6,6 +6,7 @@ using System.Text.Json.Serialization;
 using GameHitch.Core;
 using GameHitch.Core.Analysis;
 using GameHitch.Core.Settings;
+using GameHitch.Core.Settings.Tuning;
 using GameHitch.Core.Summary;
 
 namespace GameHitch.Platform.Recording;
@@ -14,7 +15,8 @@ namespace GameHitch.Platform.Recording;
 public sealed class QueryException(string message) : Exception(message);
 
 /// <summary>
-/// The answers the MCP server gives, as JSON text. Strictly read-only: it never writes, deletes or refreshes a file.
+/// The answers about recordings that the MCP server gives, as JSON text. Strictly read-only: it never writes, deletes or
+/// refreshes a file.
 /// Numbers come from summary.json when it is up to date, otherwise from the same code that writes it.
 /// </summary>
 public sealed class RecordingQueries
@@ -42,14 +44,16 @@ public sealed class RecordingQueries
         public IReadOnlyList<HitchSummary>? Longest;
     }
 
+    private readonly ITuningTable _tuning;
     private readonly RecordingStore _store;
     private readonly Action<string> _log;
     private readonly Dictionary<string, Cached> _cache = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _gate = new();
 
     /// <param name="root">The recordings folder. It need not exist, and is not created.</param>
-    public RecordingQueries(string? root = null, Action<string>? log = null)
+    public RecordingQueries(string? root = null, Action<string>? log = null, ITuningTable? tuning = null)
     {
+        _tuning = tuning ?? DefaultTuning.Table;
         _store = RecordingStore.ReadOnly(root ?? Path.Combine(AppPaths.Root, "recordings"));
         _log = log ?? (_ => { });
     }
@@ -97,7 +101,7 @@ public sealed class RecordingQueries
                     m.Id, Game = Game(m), StartedUtc = Utc(m.CreatedUtc), StartedLocal = Local(m.CreatedUtc),
                     DurationSec = s?.DurationSec ?? Math.Round(m.DurationSec, 1),
                     RecordingType = TimedTestRules.TypeLabel(m.TestSeconds, m.TestCompleted),
-                    m.TestSeconds, m.TestCompleted, m.TimerShown,
+                    m.TestSeconds, m.TestCompleted, m.TimerShown, m.OverlayLevel,
                     AvgFps = s?.Fps.Avg, P1LowFps = s?.Fps.P1, StuttersPerMin = s?.Hitches.PerMin,
                     Limiter = s?.Limiter.Verdict, LimiterConfidence = s?.Limiter.Confidence,
                     Note = Note(m), Problem = problem,
@@ -172,6 +176,17 @@ public sealed class RecordingQueries
         }
     }
 
+    /// <summary>Which installed game a recording is of.</summary>
+    public (string GameId, string Name) GameOf(string id, string? game = null)
+    {
+        lock (_gate)
+        {
+            var m = Find(id, game);
+            return m.GameId.Length > 0 ? (m.GameId, Game(m))
+                : throw new QueryException("That recording isn't linked to an installed game, so no change can be suggested for it.");
+        }
+    }
+
     public string Settings(string id, string? game = null)
     {
         lock (_gate)
@@ -185,14 +200,27 @@ public sealed class RecordingQueries
             {
                 File = Clip(f.Label, 200), Status = f.Status.ToString(), ModifiedUtc = f.ModifiedUtc is { } t ? Utc(t) : null, SettingsStored = f.Entries.Count,
             }).ToList();
+            var limit = Limit(m.Id, captured);
             return Out(new
             {
                 m.Id, Game = Game(m), StartedUtc = Utc(m.CreatedUtc),
                 RecordingType = TimedTestRules.TypeLabel(m.TestSeconds, m.TestCompleted),
-                m.TestSeconds, m.TestCompleted, m.TimerShown,
+                m.TestSeconds, m.TestCompleted, m.TimerShown, m.OverlayLevel,
                 view.Settings, view.SourceFile, view.SourceModifiedUtc, view.NamesVerified,
                 FoundUsing = captured?.Primary is { Files.Count: > 0 } p ? SettingsHistory.How(p.Method) : null,
-                view.DifferingFiles, Files = files,
+                view.DifferingFiles, Files = files, Changeable = Changeable(captured?.Primary),
+                Limit = limit is var (summary, report) ? new
+                {
+                    summary.Limiter.Verdict, summary.Limiter.Confidence, report.Why,
+                    Evidence = report.Evidence.Select(x => $"{x.Label}: {x.Value}").ToList(), report.Advice,
+                    WouldEase = report.Easing.Count == 0 ? null : report.Easing.Select(x => new { Name = Clip(x.Entry.Name), Current = Clip(x.Current), Try = Clip(x.Next) }).ToList(),
+                } : null,
+                SettingTags = limit?.Report.Known is { Count: > 0 } known ? known.Take(MaxSettings).Select(x => new
+                {
+                    Name = Clip(x.Entry.Name), Current = Clip(x.Current), Affects = AffectsNames(x.Entry.Affects),
+                    Cost = x.Entry.Cost.ToString().ToLowerInvariant(), VisualCost = x.Entry.VisualCost.ToString().ToLowerInvariant(),
+                    Source = Clip(x.Entry.Source, 200), x.EasesLimit,
+                }).ToList() : null,
                 PlayerNote = Note(m),
                 Notes = view.Settings is null
                     ? new[] { "No graphics settings were captured for this recording. That does not mean they were at their defaults. Ask the player." }
@@ -201,6 +229,41 @@ public sealed class RecordingQueries
             });
         }
     }
+
+    /// <summary>The captured settings a change could be suggested for: in the table and in a file on disk. Whether one can
+    /// really be written is decided when it is suggested, and again when the player applies it.</summary>
+    private object? Changeable(GameSettingsSnapshot? snapshot)
+    {
+        var list = (snapshot?.Files ?? new()).Where(f => f.Status == SettingsFileStatus.Read && f.Format != SettingsFormat.UnityPrefs)
+            .SelectMany(f => f.Entries.Select(e => (File: f, Entry: e, Known: _tuning.Find(f.Engine, e.Section, e.Key))))
+            .Where(x => x.Known is not null).Take(MaxSettings)
+            .Select(x => new
+            {
+                Name = Clip(x.Known!.Name), Section = Clip(x.Entry.Section, 200), Key = Clip(x.Entry.Key, 200), File = Clip(x.File.Label, 600),
+                Value = Clip(x.Entry.Value, 200),
+                Allowed = x.Known.Values.Count > 0 ? string.Join(", ", x.Known.Values.Select(v => $"{v.Raw} = {v.Label}"))
+                    : x.Known is { Min: double min, Max: double max } ? string.Create(CultureInfo.InvariantCulture, $"a number from {min} to {max}") : null,
+            })
+            .Where(x => x.Allowed is not null).ToList();
+        return list.Count > 0 ? list : null;
+    }
+
+    /// <summary>The verdict, the numbers behind it and what the table knows. Null when the capture can't be analysed: the
+    /// settings themselves can still be read.</summary>
+    private (RecordingSummary Summary, LimitReport Report)? Limit(string id, CapturedSettings? captured)
+    {
+        try
+        {
+            var s = Summary(id);
+            return (s, LimitReport.Assess(s, captured?.Primary, _tuning));
+        }
+        catch (QueryException) { return null; }
+        catch (Exception ex) { _log($"Recording {id}: {ex.Message}"); return null; }
+    }
+
+    private static string[] AffectsNames(Affects affects) => Enum.GetValues<Affects>()
+        .Where(a => a != Affects.None && affects.HasFlag(a))
+        .Select(a => a switch { Affects.Graphics => "graphics card", Affects.Processor => "processor", _ => "video memory" }).ToArray();
 
     public string Timeline(string id, double? fromSec = null, double? toSec = null, string? game = null)
     {
@@ -453,7 +516,7 @@ public sealed class RecordingQueries
         {
             m.Id, Game = Game(m), s.StartedUtc, s.DurationSec,
             RecordingType = TimedTestRules.TypeLabel(m.TestSeconds, m.TestCompleted),
-            m.TestSeconds, m.TestCompleted, m.TimerShown,
+            m.TestSeconds, m.TestCompleted, m.TimerShown, m.OverlayLevel,
             AnalysedSec = Math.Round(s.AnalysedRange.To - s.AnalysedRange.From - s.Excluded.Sum(x => x.To - x.From), 1),
             AvgFps = s.Fps.Avg, P1LowFps = s.Fps.P1, P01LowFps = s.Fps.P01, Stutters = s.Hitches.Count, StuttersPerMin = s.Hitches.PerMin,
             Limiter = s.Limiter.Verdict, LimiterConfidence = s.Limiter.Confidence, CappedAtFps = s.Presentation.Cap.Fps,

@@ -34,6 +34,7 @@ public class UiViewModelTests : IDisposable
         public Task ShowAsync(NoticeKind kind, string detail, string? subDetail, TimeSpan dwell, NoticeCorner corner) { Shown.Add((kind, State?.Invoke())); Detailed.Add((kind, detail, subDetail, dwell)); return Task.CompletedTask; }
         public void ShowPersistent(NoticeKind kind, string detail, NoticeCorner corner) => Persistent.Add((kind, detail, State?.Invoke()));
         public void Update(NoticeKind kind, string detail) => Updated.Add((kind, detail));
+        public void ShowOverlay(GameHitch.Core.OverlayFrame frame, NoticeCorner corner) { }
         public void Close() => Closes++;
     }
 
@@ -330,8 +331,7 @@ public class UiViewModelTests : IDisposable
         await home.ToggleAsync();
         Assert.Empty(pill.Shown);
         var shown = Assert.Single(pill.Persistent);
-        Assert.Equal(NoticeKind.Recording, shown.Kind);
-        Assert.EndsWith("to stop", shown.Detail);
+        Assert.Equal((NoticeKind.Timer, "0:00"), (shown.Kind, shown.Detail));       // the simple overlay: dot and time
         Assert.Equal(RecorderState.Ready, shown.State);
         Assert.Equal(RecorderState.Recording, services.Recorder.State);
 
@@ -339,8 +339,7 @@ public class UiViewModelTests : IDisposable
         Assert.Contains(pill.Updated, u => u.Kind == NoticeKind.NoFrames);
 
         home.OnLive(new LiveStats("bf6.exe", 120, 120, 120, 1), 2);
-        Assert.Equal(NoticeKind.Recording, pill.Updated[^1].Kind);
-        Assert.EndsWith("to stop", pill.Updated[^1].Detail);
+        Assert.Equal((NoticeKind.Timer, "0:00"), pill.Updated[^1]);                // the warning is taken down
 
         Synth.WriteCsv(csvPath!, new[] { new Synth.Segment(2, 6.0, 4.0) }, app: "bf6.exe", pid: 4242);
         await home.ToggleAsync();

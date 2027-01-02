@@ -2,6 +2,9 @@ using System.Windows;
 using System.Windows.Input;
 using GameHitch.Core;
 using GameHitch.Core.Analysis;
+using GameHitch.Core.Settings;
+using GameHitch.Core.Settings.Tuning;
+using GameHitch.Core.Solver;
 using GameHitch.Core.Summary;
 using GameHitch.Platform.Recording;
 
@@ -20,6 +23,43 @@ public sealed record StutterRow(double Time, double Ms, string When, string Took
 public sealed record StutterCauseBar(string Label, int Count, double Share, string BrushKey);
 
 public sealed record SettingRow(string Name, string A, string B);
+/// <summary>A setting that would ease the limit: what to lower it to, and what it usually affects.</summary>
+public sealed record EasingRow(string Name, string Change, string Tags, string Source)
+{
+    public override string ToString() => $"{Name}, {Change.Replace("→", "to")}. {Tags}";
+}
+public sealed record TargetChoice(double? Fps, string Label) { public override string ToString() => Label; }
+/// <summary>A <see cref="TargetPlan"/> as the Limit tab says it. Every figure in it is an estimate.</summary>
+public sealed record PlanView(string Headline, string Estimate, IReadOnlyList<EasingRow> Changes, IReadOnlyList<string> Notes)
+{
+    public bool HasEstimate => Estimate.Length > 0;
+
+    public static PlanView From(TargetPlan plan)
+    {
+        var estimate = "";
+        if (plan.Estimate is { } e && plan.Changes.Count > 0)
+        {
+            var unless = plan.ProcessorHeadroomUnknown ? ", if the processor keeps up" : "";
+            estimate = $"Estimated average: about {Words.Num(e.Fps)} FPS (range {Words.Num(e.FpsLow)} to {Words.Num(e.FpsHigh)}){unless}. " +
+                       $"This recording: {Words.Num(plan.CurrentFps)} FPS.";
+        }
+        return new PlanView(plan.Headline, estimate, plan.Changes.Select(Row).ToList(), plan.Notes);
+
+        static EasingRow Row(PlannedChange c)
+        {
+            static string Less(double share, string part) => $"{Words.Num(share * 100)}% less {part} time";
+            var saves = new List<string>();
+            if (c.GraphicsSaving >= 0.005) saves.Add(Less(c.GraphicsSaving, "graphics card"));
+            if (c.ProcessorSaving >= 0.005) saves.Add(Less(c.ProcessorSaving, "processor"));
+            var visual = c.VisualCost switch { Rating.Low => "small", Rating.Medium => "some", _ => "big" };
+            var from = c.MeasuredPairs == 0 ? "General estimate"
+                : c.MeasuredPairs >= TargetPlanner.PairsToTrust ? $"From {c.MeasuredPairs} pairs of your timed tests"
+                : $"Half from your timed tests ({c.MeasuredPairs} {(c.MeasuredPairs == 1 ? "pair" : "pairs")})";
+            var saving = saves.Count > 0 ? $"About {string.Join(" and ", saves)} · " : "";
+            return new EasingRow(c.Name, $"{c.FromLabel} → {c.ToLabel}", $"{saving}{visual} change to the picture · {from}", "Source: " + c.Source);
+        }
+    }
+}
 public sealed record ChangedSetting(string Name, string Before, string After);
 public sealed record AppChoice(ProcessInfo Info, string Label) { public override string ToString() => Label; }
 
@@ -62,10 +102,10 @@ public static class StutterInsights
     };
 }
 
-/// <summary>One recording's report: a header with the answers, and four tabs with the evidence.</summary>
+/// <summary>One recording's report: a header with the answers, and five tabs with the evidence.</summary>
 public sealed class ReportViewModel : Observable
 {
-    public const int OverviewTab = 0, StuttersTab = 1, HardwareTab = 2, SettingsTab = 3;
+    public const int OverviewTab = 0, LimitTab = 1, StuttersTab = 2, HardwareTab = 3, SettingsTab = 4;
 
     private readonly AppServices _s;
     private readonly Analyser _analyser;
@@ -83,6 +123,8 @@ public sealed class ReportViewModel : Observable
         TrimToZoomCommand = new RelayCommand(TrimToZoom);
         ZoomCommand = new RelayCommand(p => { if (p is ValueTuple<double, double> range) Zoom(range.Item1, range.Item2); });
         ShowAllCommand = new RelayCommand(ShowAll);
+        ShowLimitCommand = new RelayCommand(() => SelectedTab = LimitTab);
+        ShowSettingsCommand = new RelayCommand(() => SelectedTab = SettingsTab);
         ChooseStutterCommand = new RelayCommand(p => { if (p is double time) ChooseStutter(time); });
         PreviousStutterCommand = new RelayCommand(PreviousStutter, () => CanPreviousStutter);
         NextStutterCommand = new RelayCommand(NextStutter, () => CanNextStutter);
@@ -96,6 +138,8 @@ public sealed class ReportViewModel : Observable
     public ICommand TrimToZoomCommand { get; }
     public ICommand ZoomCommand { get; }
     public ICommand ShowAllCommand { get; }
+    public ICommand ShowLimitCommand { get; }
+    public ICommand ShowSettingsCommand { get; }
     public ICommand ChooseStutterCommand { get; }
     public ICommand PreviousStutterCommand { get; }
     public ICommand NextStutterCommand { get; }
@@ -210,6 +254,7 @@ public sealed class ReportViewModel : Observable
     private void Apply(Analysed d)
     {
         Data = d;
+        OfferTargets(d.RefreshHz);
         var a = d.Analysis; var s = a.Summary; var l = a.Limiter; var h = a.Hitches; var m = d.Meta;
         double leftOut = a.Excluded.Ranges.Sum(r => r.To - r.From);
         var when = Words.When(m.CreatedUtc.ToLocalTime(), DateTime.Now);
@@ -226,7 +271,6 @@ public sealed class ReportViewModel : Observable
 
         Limit = l.Verdict;
         (LimitName, LimitDetail) = LimitWords(l);
-        (TryTitle, TryWhy) = Words.TryNext(l, h, s.AvgFps);
         LoadingWarning = a.Excluded.Note is not null ? "Long loading-like stretches kept. Trim if needed." : "";
 
         _range.Load(a.TotalSec);
@@ -347,6 +391,106 @@ public sealed class ReportViewModel : Observable
     {
         BuildCharts();
         foreach (var n in new[] { nameof(ViewFrom), nameof(ViewTo), nameof(IsZoomed), nameof(RangeText), nameof(FpsChart), nameof(FrameChart), nameof(Hardware) }) Raise(n);
+    }
+
+    // ---- the limit: why this verdict, and what would ease it -------------------------------------------------------------
+    public string LimitWhy { get; private set; } = "";
+    public IReadOnlyList<EvidenceLine> Evidence { get; private set; } = Array.Empty<EvidenceLine>();
+    /// <summary>A cap, a mixed verdict and an unknown one have something to say, not a list of settings.</summary>
+    public string EasingHeading { get; private set; } = "";
+    public string LimitAdvice { get; private set; } = "";
+    public IReadOnlyList<EasingRow> Easing { get; private set; } = Array.Empty<EasingRow>();
+    public bool HasEasing => Easing.Count > 0;
+
+    private void BuildLimit(GameSettingsSnapshot? settings)
+    {
+        if (Data is not { } d) return;
+        var report = LimitReport.Assess(d.Analysis.Limiter, _pc, settings, _s.Tuning);
+        (TryTitle, TryWhy) = Words.TryNext(d.Analysis.Limiter, d.Analysis.Hitches, d.Analysis.Summary.AvgFps, report);
+        LimitWhy = report.Why;
+        Evidence = report.Evidence;
+        LimitAdvice = report.Advice;
+        EasingHeading = d.Analysis.Limiter.Verdict is LimiterKind.Gpu or LimiterKind.Cpu ? "Settings that would ease it" : "What to do";
+        Easing = report.Easing.Select(Row).ToList();
+
+        static EasingRow Row(KnownSetting k)
+        {
+            var e = k.Entry;
+            var visual = e.VisualCost switch { Rating.Low => "small", Rating.Medium => "some", _ => "big" };
+            var tags = $"Affects {LimitReport.Loads(e.Affects)} · {e.Cost.ToString().ToLowerInvariant()} speed cost · {visual} change to the picture";
+            return new EasingRow(e.Name, $"{k.Current} → {k.Next}", tags, "Source: " + e.Source);
+        }
+        PlanTarget();
+    }
+
+    // ---- target frame rate: which changes would reach it, as an estimate -------------------------------------------------
+    private static readonly double[] CommonTargets = { 30, 60, 90, 120, 144, 165, 240 };
+    private static readonly TargetChoice NoTarget = new(null, "No target");
+    private TargetChoice _target = NoTarget;
+    private int _planVersion;
+
+    public IReadOnlyList<TargetChoice> Targets { get; private set; } = new[] { NoTarget };
+    public TargetChoice? Target
+    {
+        get => _target;
+        set
+        {
+            if (value is null || value == _target) return;
+            _target = value;
+            PlanTarget();
+            Raise();
+        }
+    }
+    public bool HasTarget => _target.Fps is not null;
+    public bool NoTargetChosen => !HasTarget;
+    /// <summary>Null while it is being worked out.</summary>
+    public PlanView? Plan { get; private set; }
+    public Task PlanPending { get; private set; } = Task.CompletedTask;
+
+    private void OfferTargets(double refreshHz)
+    {
+        var rates = CommonTargets.AsEnumerable();
+        if (refreshHz > 0) rates = rates.Append(Math.Round(refreshHz));
+        if (_target.Fps is double chosen) rates = rates.Append(chosen);
+        var choices = rates.Distinct().Order().Select(f => new TargetChoice(f, $"{f:0} FPS")).Prepend(NoTarget).ToList();
+        if (choices.SequenceEqual(Targets)) return;
+        Targets = choices;
+        Raise(nameof(Targets));
+        Raise(nameof(Target));
+    }
+
+    /// <summary>Works the plan out off the UI thread: it reads the game's timed tests again.</summary>
+    private void PlanTarget()
+    {
+        int version = ++_planVersion;
+        Plan = null;
+        RaisePlan();
+        if (_target.Fps is not double target || Data is not { } d) { PlanPending = Task.CompletedTask; return; }
+        var (store, calibration, table, refresh) = (_s.Store, _s.Calibration, _s.Tuning, !_s.Measuring);
+        PlanPending = Run();
+
+        async Task Run()
+        {
+            PlanView view;
+            try
+            {
+                view = PlanView.From(await Task.Run(() =>
+                    TargetPlanning.Plan(store, calibration, table, d.Meta, d.Analysis.Frames, d.Analysis.Limiter, target, refresh, _s.Log)));
+            }
+            catch (Exception ex)
+            {
+                _s.Log("Could not work out the target plan: " + ex.Message);
+                view = new PlanView("GameHitch couldn't work out a plan for this recording.", "", Array.Empty<EasingRow>(), Array.Empty<string>());
+            }
+            if (version != _planVersion) return;
+            Plan = view;
+            RaisePlan();
+        }
+    }
+
+    private void RaisePlan()
+    {
+        foreach (var n in new[] { nameof(Plan), nameof(HasTarget), nameof(NoTargetChosen) }) Raise(n);
     }
 
     // ---- stutters ------------------------------------------------------------------------------------------------------
@@ -589,6 +733,7 @@ public sealed class ReportViewModel : Observable
         SettingsNote = settings.Note;
         SettingSections = SettingLines.Sections(settings.Lines);
         RebuildUnchanged();
+        BuildLimit(settings.Captured?.Primary);
     }
 
     /// <summary>What changed since the last recording of this game. Reads other recordings, so it runs off the UI thread.</summary>

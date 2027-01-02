@@ -67,6 +67,15 @@
                                 <TextBlock Text="Compare" Foreground="{Binding RelativeSource={RelativeSource AncestorType=RadioButton}, Path=Foreground}"/>
                             </StackPanel>
                         </RadioButton>
+                        <RadioButton Style="{StaticResource Nav}" GroupName="nav" IsChecked="{Binding NavChanges}" AutomationProperties.Name="Changes"
+                                     Visibility="{Binding Changes.ShowNav, Converter={StaticResource BoolToVis}}">
+                            <DockPanel Width="160">
+                                <local:Icon Data="{StaticResource IconCheck}" Margin="0,0,10,0"/>
+                                <Ellipse DockPanel.Dock="Right" Width="7" Height="7" Fill="{DynamicResource Accent}" AutomationProperties.Name="A change is waiting"
+                                         Visibility="{Binding Changes.HasPending, Converter={StaticResource BoolToVis}}"/>
+                                <TextBlock Text="Changes" Foreground="{Binding RelativeSource={RelativeSource AncestorType=RadioButton}, Path=Foreground}"/>
+                            </DockPanel>
+                        </RadioButton>
                         <RadioButton Style="{StaticResource Nav}" GroupName="nav" IsChecked="{Binding NavSettings}" AutomationProperties.Name="Settings">
                             <StackPanel Orientation="Horizontal" Width="160">
                                 <local:Icon Data="{StaticResource IconSettings}" Margin="0,0,10,0"/>
@@ -83,6 +92,7 @@
                 <local:RecordingsView Visibility="{Binding IsRecordings, Converter={StaticResource BoolToVis}}"/>
                 <local:ReportView Visibility="{Binding IsReport, Converter={StaticResource BoolToVis}}"/>
                 <local:CompareView Visibility="{Binding IsCompare, Converter={StaticResource BoolToVis}}"/>
+                <local:ChangesView Visibility="{Binding IsChanges, Converter={StaticResource BoolToVis}}"/>
                 <local:SettingsView Visibility="{Binding IsSettings, Converter={StaticResource BoolToVis}}"/>
             </Grid>
         </Grid>

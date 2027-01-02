@@ -26,7 +26,10 @@ public sealed class HomeViewModel : Observable
     private readonly TimedTestMachine _timedTest = new();
     private readonly ElapsedTimerTracker _elapsedTimer = new();
     private const int LiveSeconds = 30;
-    private bool _starting, _declined, _helperStopped, _antiCheat, _pendingSignOut, _persistentNotice, _activeTimerShown;
+    private bool _starting, _declined, _helperStopped, _antiCheat, _pendingSignOut, _persistentNotice;
+    private OverlayLevel _overlay;                                 // what stays over the game right now
+    private string _caption = "";
+    private Task<IReadOnlyList<PreviousRun>>? _previousRuns;      // read during a timed test's countdown
     private readonly bool _direct;
     private RecorderState _previous;
 
@@ -276,7 +279,7 @@ public sealed class HomeViewModel : Observable
     };
 
     private Problem AntiCheat(string game) => new("Couldn't get ready", $"{game} opened before GameHitch was ready",
-        "Some anti-cheat systems block new frame time readers while the game runs. GameHitch adds nothing to the game and changes no game files.",
+        "Some anti-cheat systems block new frame time readers while the game runs. Recording adds nothing to the game and changes no game files.",
         "Restart GameHitch", new[]
         {
             $"Close {(game == "Your game" ? "the game" : game)} and wait a few seconds.",
@@ -340,6 +343,9 @@ public sealed class HomeViewModel : Observable
                                            Placement.Corner(_s.Settings.NoticeCorner));
                 }
                 _ticks.Start(TimeSpan.FromMilliseconds(200));
+                // read the tests to compare with now, while nothing is being measured yet
+                var store = _s.Store;
+                _previousRuns = ChosenOverlay == OverlayLevel.Full ? Task.Run(() => PreviousRuns.Load(store, length, _s.Log)) : null;
                 _s.Log($"Timed test starting in {TimedTestMachine.LeadInSeconds} s ({transition.TestSeconds} s test).");
                 Refresh();
             }
@@ -358,7 +364,8 @@ public sealed class HomeViewModel : Observable
         {
             _ticks.Stop();
             _persistentNotice = false;
-            _activeTimerShown = false;
+            _overlay = OverlayLevel.Off;
+            _previousRuns = null;
             _notice.Close();
             _s.Play(Cue.Stopped);
             _s.Log("Timed test cancelled during countdown.");
@@ -387,8 +394,7 @@ public sealed class HomeViewModel : Observable
                     _ = StartTimedCaptureAsync(transition.TestSeconds);
                     break;
                 case TimedTestActionKind.UpdateRunTimer:
-                    if (_persistentNotice && _s.Settings.NoticeEnabled && _activeTimerShown && !_noFrames)
-                        _notice.Update(NoticeKind.Recording, TimedTestRules.FormatTimeLeft(transition.Seconds));
+                    RefreshOverlay();
                     Raise(nameof(TimedTestSecondsLeft));
                     Raise(nameof(TimedTestStatusText));
                     break;
@@ -399,11 +405,51 @@ public sealed class HomeViewModel : Observable
             return;
         }
 
-        if (_elapsedTimer.Running && _elapsedTimer.Tick(_clock.UtcNow) is int sec)
+        if (_elapsedTimer.Running && _elapsedTimer.Tick(_clock.UtcNow) is not null) RefreshOverlay();
+    }
+
+    // ---- the overlay -------------------------------------------------------------------------------------------------
+    private OverlayLevel ChosenOverlay => _s.Settings.NoticeEnabled ? OverlayLevels.Parse(_s.Settings.Overlay) : OverlayLevel.Off;
+    private NoticeCorner NoticeCorner => Placement.Corner(_s.Settings.NoticeCorner);
+
+    private string TimerText => _timedTest.IsActive
+        ? TimedTestRules.FormatTimeLeft(_timedTest.SecondsLeft)
+        : TimedTestRules.FormatElapsed(_elapsedTimer.ElapsedSeconds);
+
+    private OverlayFrame Frame => new(TimerText, _caption, OverlayText.From(Live?.Overlay));
+
+    /// <summary>
+    /// Redraws the overlay. Called when the timer's second changes, so it updates once a second, with whatever live
+    /// numbers have arrived by then.
+    /// </summary>
+    private void RefreshOverlay()
+    {
+        if (!_persistentNotice || !_s.Settings.NoticeEnabled || _noFrames) return;
+        if (_overlay == OverlayLevel.Full) _notice.ShowOverlay(Frame, NoticeCorner);
+        else if (_overlay == OverlayLevel.Simple) _notice.Update(NoticeKind.Timer, TimerText);
+    }
+
+    /// <summary>Puts up the pill that stays for the whole recording, reusing the countdown's when there is one.</summary>
+    private void ShowRecordingPill(string plainDetail)
+    {
+        bool open = _persistentNotice;
+        _persistentNotice = true;
+        if (_overlay == OverlayLevel.Full) { _notice.ShowOverlay(Frame, NoticeCorner); return; }
+        var kind = _overlay == OverlayLevel.Simple ? NoticeKind.Timer : NoticeKind.Recording;
+        var detail = _overlay == OverlayLevel.Simple ? TimerText : plainDetail;
+        if (open) _notice.Update(kind, detail);
+        else _notice.ShowPersistent(kind, detail, NoticeCorner);
+    }
+
+    private RecordingOptions Options(int? testSeconds)
+    {
+        var previous = testSeconds is null ? null : _previousRuns;
+        _previousRuns = null;
+        return new RecordingOptions(testSeconds, TimerShown: _overlay != OverlayLevel.Off)
         {
-            if (_persistentNotice && _s.Settings.NoticeEnabled && _activeTimerShown && !_noFrames)
-                _notice.Update(NoticeKind.Recording, ManualTimerDetail(sec));
-        }
+            Overlay = _overlay,
+            Live = _overlay == OverlayLevel.Full ? new LiveFeed(_clock, _s.Hardware?.Display.MaxHzAtResolution ?? 0, previous) : null,
+        };
     }
 
     private async Task StartTimedCaptureAsync(int testSeconds)
@@ -423,22 +469,15 @@ public sealed class HomeViewModel : Observable
         try
         {
             LiveFpsHistory.Clear(); Live = null; _noFrames = false;
-            _activeTimerShown = _s.Settings.NoticeEnabled && _s.Settings.ShowNoticeTimer;
+            _overlay = ChosenOverlay;
+            _caption = $"{testSeconds} s test";
             _s.Play(Cue.Started);
-            var detail = _activeTimerShown ? TimedTestRules.FormatTimeLeft(testSeconds) : $"{testSeconds} s test";
-            if (_s.Settings.NoticeEnabled && (_activeTimerShown || _s.Settings.KeepNoticeWhileRecording))
-            {
-                if (_persistentNotice) _notice.Update(NoticeKind.Recording, detail);
-                else
-                {
-                    _persistentNotice = true;
-                    _notice.ShowPersistent(NoticeKind.Recording, detail, Placement.Corner(_s.Settings.NoticeCorner));
-                }
-            }
+            if (_s.Settings.NoticeEnabled && (_overlay != OverlayLevel.Off || _s.Settings.KeepNoticeWhileRecording))
+                ShowRecordingPill(_caption);
             else
                 // nothing to count down, so the notice is gone before the first frame is kept, as for a manual recording
-                await ShowNotice(NoticeKind.Recording, detail);
-            await _s.Recorder.StartAsync(_s.Settings, new RecordingOptions(TestSeconds: testSeconds, TimerShown: _activeTimerShown));
+                await ShowNotice(NoticeKind.Recording, _caption);
+            await _s.Recorder.StartAsync(_s.Settings, Options(testSeconds));
             var started = _timedTest.CaptureStarted(_clock.UtcNow);
             if (started.Action == TimedTestActionKind.StopIncomplete)
             {
@@ -463,7 +502,7 @@ public sealed class HomeViewModel : Observable
     {
         StopTimers();
         _persistentNotice = false;
-        _activeTimerShown = false;
+        _overlay = OverlayLevel.Off;
         _notice.Close();
         _s.Play(Cue.Stopped);
         _s.Log(completed ? "Timed test finished, saving." : "Timed test stopped early, saving as incomplete.");
@@ -478,13 +517,12 @@ public sealed class HomeViewModel : Observable
     }
 
     private string StopDetail => $"{Words.Hotkey(_s.Settings.Hotkey).Replace(" ", "")} to stop";
-    private string ManualTimerDetail(int elapsedSeconds) => $"{TimedTestRules.FormatElapsed(elapsedSeconds)} · {StopDetail}";
 
     private Task ShowNotice(NoticeKind kind, string detail)
     {
         bool wasPersistent = _persistentNotice;
         _persistentNotice = false;
-        _activeTimerShown = false;
+        _overlay = OverlayLevel.Off;
         if (_s.Settings.NoticeEnabled)
             return _notice.ShowAsync(kind, detail, Placement.Corner(_s.Settings.NoticeCorner));
         if (wasPersistent) _notice.Close();
@@ -508,18 +546,20 @@ public sealed class HomeViewModel : Observable
                 {
                     LiveFpsHistory.Clear(); Live = null; _noFrames = false;
                     bool persistent = _s.Settings.NoticeEnabled && _s.Settings.KeepNoticeWhileRecording;
-                    _activeTimerShown = persistent && _s.Settings.ShowNoticeTimer;
+                    var level = persistent ? ChosenOverlay : OverlayLevel.Off;
                     _s.Play(Cue.Started);
                     if (persistent)
                     {
-                        _persistentNotice = true;
-                        _notice.ShowPersistent(NoticeKind.Recording, _activeTimerShown ? ManualTimerDetail(0) : StopDetail, Placement.Corner(_s.Settings.NoticeCorner));
+                        _elapsedTimer.Stop();
+                        _overlay = level;
+                        _caption = "Recording";
+                        ShowRecordingPill(StopDetail);
                     }
                     else
                         // the notice is gone before the first frame is kept, so it can't change what is measured
                         await ShowNotice(NoticeKind.Recording, StopDetail);
-                    await _s.Recorder.StartAsync(_s.Settings, new RecordingOptions(TestSeconds: null, TimerShown: _activeTimerShown));
-                    if (_activeTimerShown)
+                    await _s.Recorder.StartAsync(_s.Settings, Options(testSeconds: null));
+                    if (level != OverlayLevel.Off)
                     {
                         _elapsedTimer.Start(_clock.UtcNow);
                         _ticks.Start(TimeSpan.FromMilliseconds(200));
@@ -532,7 +572,7 @@ public sealed class HomeViewModel : Observable
             {
                 StopTimers();
                 _persistentNotice = false;
-                _activeTimerShown = false;
+                _overlay = OverlayLevel.Off;
                 _notice.Close();
                 _s.Play(Cue.Stopped);
                 _s.Log("Recording stopped, saving.");
@@ -564,7 +604,7 @@ public sealed class HomeViewModel : Observable
             if (_persistentNotice && _timedTest.Phase != TimedTestPhase.LeadIn)
             {
                 _persistentNotice = false;
-                _activeTimerShown = false;
+                _overlay = OverlayLevel.Off;
                 _notice.Close();
             }
         }
@@ -585,7 +625,7 @@ public sealed class HomeViewModel : Observable
     {
         bool wasPersistent = _persistentNotice;
         _persistentNotice = false;
-        _activeTimerShown = false;
+        _overlay = OverlayLevel.Off;
         if (!_s.Settings.NoticeEnabled)
         {
             if (wasPersistent) _notice.Close();
@@ -657,13 +697,10 @@ public sealed class HomeViewModel : Observable
         if (_noFrames)
         {
             _noFrames = false;
-            if (_persistentNotice && _s.Settings.NoticeEnabled)
-            {
-                string detail = _timedTest.Phase == TimedTestPhase.Running
-                    ? (_activeTimerShown ? TimedTestRules.FormatTimeLeft(_timedTest.SecondsLeft) : $"{_timedTest.TestSeconds} s test")
-                    : (_activeTimerShown && _elapsedTimer.Running ? ManualTimerDetail(_elapsedTimer.ElapsedSeconds) : StopDetail);
-                _notice.Update(NoticeKind.Recording, detail);
-            }
+            // take the warning down again
+            if (_overlay != OverlayLevel.Off) RefreshOverlay();
+            else if (_persistentNotice && _s.Settings.NoticeEnabled)
+                _notice.Update(NoticeKind.Recording, _timedTest.Phase == TimedTestPhase.Running ? _caption : StopDetail);
         }
         LiveFpsHistory.Add(live.Fps);
         if (LiveFpsHistory.Count > LiveSeconds) LiveFpsHistory.RemoveAt(0);

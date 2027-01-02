@@ -4,7 +4,7 @@ using GameHitch.Platform.Recording;
 
 namespace GameHitch.App;
 
-public enum Page { FirstRun, Home, Recordings, Report, Compare, Settings }
+public enum Page { FirstRun, Home, Recordings, Report, Compare, Changes, Settings }
 
 public sealed record DialogButton(string Text, string Style, int Result);
 
@@ -30,6 +30,7 @@ public sealed class ShellViewModel : Observable
     public CompareViewModel Compare { get; }
     public SettingsViewModel Settings { get; }
     public FindViewModel Find { get; }
+    public ChangesViewModel Changes { get; }
 
     public ShellViewModel(AppServices s, INotice notice, FactsCache? cache = null)
     {
@@ -44,6 +45,10 @@ public sealed class ShellViewModel : Observable
         Compare = new CompareViewModel(s, Analyser, Library);
         Settings = new SettingsViewModel(s, Home);
         Find = new FindViewModel(s);
+        Changes = new ChangesViewModel(s);
+        Changes.Arrived += () => { if (Page != Page.Changes) ShowToast("A setting change is waiting for you in Changes."); };
+        Settings.SettingChangesToggled += () => { Changes.RaiseState(); _ = Changes.RefreshAsync(); };
+        s.GamesChanged += () => { Changes.Forget(); _ = Changes.RefreshAsync(); };
         Settings.Toast += ShowToast;
         FindSettingsCommand = new RelayCommand(() => { if (Report.FindGame is { } game) Find.Open(game); });
         Home.StateChanged += Find.OnRecorderChanged;
@@ -76,7 +81,7 @@ public sealed class ShellViewModel : Observable
         private set
         {
             if (!Set(ref _page, value)) return;
-            foreach (var n in new[] { nameof(IsFirstRun), nameof(IsHome), nameof(IsRecordings), nameof(IsReport), nameof(IsCompare), nameof(IsSettings), nameof(ShowRail), nameof(NavHome), nameof(NavRecordings), nameof(NavCompare), nameof(NavSettings) }) Raise(n);
+            foreach (var n in new[] { nameof(IsFirstRun), nameof(IsHome), nameof(IsRecordings), nameof(IsReport), nameof(IsCompare), nameof(IsChanges), nameof(IsSettings), nameof(ShowRail), nameof(NavHome), nameof(NavRecordings), nameof(NavCompare), nameof(NavChanges), nameof(NavSettings) }) Raise(n);
         }
     }
     public bool IsFirstRun => Page == Page.FirstRun;
@@ -85,10 +90,12 @@ public sealed class ShellViewModel : Observable
     public bool IsReport => Page == Page.Report;
     public bool IsCompare => Page == Page.Compare;
     public bool IsSettings => Page == Page.Settings;
+    public bool IsChanges => Page == Page.Changes;
     public bool ShowRail => !IsFirstRun;
     public bool NavHome { get => IsHome; set { if (value) Go(Page.Home); } }
     public bool NavRecordings { get => IsRecordings || IsReport; set { if (value) Go(Page.Recordings); } }
     public bool NavCompare { get => IsCompare; set { if (value) { Go(Page.Compare); Compare.Open(); } } }
+    public bool NavChanges { get => IsChanges; set { if (value) Go(Page.Changes); } }
     public bool NavSettings { get => IsSettings; set { if (value) Go(Page.Settings); } }
 
     public void Go(Page p)
@@ -100,7 +107,11 @@ public sealed class ShellViewModel : Observable
         }
         Page = p;
         if (p == Page.Settings) _ = Settings.RefreshAgentsAsync();
+        if (p == Page.Changes) _ = Changes.RefreshAsync();
     }
+
+    /// <summary>A suggestion is saved by another program (the MCP server), so the window looks for one now and then.</summary>
+    public Task LookForChangesAsync() => IsChanges ? Changes.RefreshAsync() : Changes.PollAsync();
 
     public void OpenReport(RecordingMeta m) { _ = Report.Open(m); Go(Page.Report); }
 
@@ -138,6 +149,7 @@ public sealed class ShellViewModel : Observable
     {
         if (Report.Meta?.Id == id) Report.RefreshSettings();
         if (IsCompare) Compare.RefreshSettings(id);
+        _ = Changes.CheckKeptAsync(id);                 // did the game keep an applied change?
     }
 
     // ---- first run --------------------------------------------------------------------------------------------------

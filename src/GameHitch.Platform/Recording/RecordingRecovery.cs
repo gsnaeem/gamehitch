@@ -10,7 +10,7 @@ internal static class RecordingBuilder
 {
     public static RecordingMeta Build(string id, DateTime createdUtc, CaptureSet set, Func<IReadOnlyList<GameRecord>> games, Func<HardwareInfo> hardware,
                                       Action<string> log, bool captureMachine = false,
-                                      int? testSeconds = null, bool? testCompleted = null, bool? timerShown = null)
+                                      int? testSeconds = null, bool? testCompleted = null, bool? timerShown = null, string? overlayLevel = null)
     {
         T? Optional<T>(string what, Func<T> get)
         {
@@ -30,6 +30,7 @@ internal static class RecordingBuilder
             TestSeconds = testSeconds,
             TestCompleted = testSeconds is null ? null : testCompleted == true,
             TimerShown = timerShown,
+            OverlayLevel = overlayLevel,
         };
         meta.Title = $"{(meta.GameName.Length > 0 ? meta.GameName : meta.Process)} · {meta.CreatedUtc.ToLocalTime():MMM d, HH:mm}";
         try
@@ -87,7 +88,7 @@ public static class RecordingRecovery
             var set = PresentMonCsv.ReadAll(csv);                       // tolerates a truncated last line
             var started = StartInfo(id, hold, csv);
             var meta = RecordingBuilder.Build(id, started.CreatedUtc, set, () => games, hardware, log,
-                                              testSeconds: started.TestSeconds, testCompleted: started.TestSeconds is null ? null : false, timerShown: started.TimerShown);
+                                              testSeconds: started.TestSeconds, testCompleted: started.TestSeconds is null ? null : false, timerShown: started.TimerShown, overlayLevel: started.OverlayLevel);
             store.Save(meta);
             store.DeleteMarker(id);
             log($"Recovered unfinished recording {id}: {meta.Process}, {meta.Frames:N0} frames, {meta.DurationSec:0} s.");
@@ -97,16 +98,16 @@ public static class RecordingRecovery
     }
 
     /// <summary>From the marker, else from the folder name (local time), else from the file.</summary>
-    private static (DateTime CreatedUtc, int? TestSeconds, bool? TimerShown) StartInfo(string id, FileStream? marker, string csv)
+    private static (DateTime CreatedUtc, int? TestSeconds, bool? TimerShown, string? OverlayLevel) StartInfo(string id, FileStream? marker, string csv)
     {
         if (marker is not null)
         {
-            try { if (System.Text.Json.JsonSerializer.Deserialize<RecordingMeta>(marker) is { CreatedUtc.Year: > 1 } m) return (m.CreatedUtc, m.TestSeconds, m.TimerShown); }
+            try { if (System.Text.Json.JsonSerializer.Deserialize<RecordingMeta>(marker) is { CreatedUtc.Year: > 1 } m) return (m.CreatedUtc, m.TestSeconds, m.TimerShown, m.OverlayLevel); }
             catch (System.Text.Json.JsonException) { /* cut off by the crash */ }
         }
         var created = DateTime.TryParseExact(id, "yyyyMMdd-HHmmss-fff", System.Globalization.CultureInfo.InvariantCulture,
                                              System.Globalization.DateTimeStyles.AssumeLocal | System.Globalization.DateTimeStyles.AdjustToUniversal, out var t)
             ? t : File.GetCreationTimeUtc(csv);
-        return (created, null, null);
+        return (created, null, null, null);
     }
 }
