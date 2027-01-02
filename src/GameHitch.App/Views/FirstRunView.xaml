@@ -10,7 +10,7 @@
                 </Border>
                 <TextBlock Text="Let GameHitch read frame times" Style="{StaticResource Display}" FontSize="31" TextAlignment="Center"/>
                 <TextBlock Style="{StaticResource Muted}" FontSize="15.5" LineHeight="24" TextAlignment="Center" Margin="0,12,0,28"
-                           Text="Windows asks for your permission so GameHitch can measure how fast your games run. It adds nothing to the game and changes no game files."/>
+                           Text="Windows asks for your permission so GameHitch can measure how fast your games run. Recording adds nothing to the game and changes no game files."/>
                 <Button Style="{StaticResource Primary}" Content="Allow and finish setup" Height="42" Padding="22,0" FontSize="14" HorizontalAlignment="Center" Command="{Binding Home.PrepareCommand}"/>
                 <TextBlock Text="{Binding Home.Error}" Style="{StaticResource Muted}" Foreground="{DynamicResource Bad}" TextAlignment="Center" Margin="0,14,0,0"
                            Visibility="{Binding Home.HasError, Converter={StaticResource BoolToVis}}"/>

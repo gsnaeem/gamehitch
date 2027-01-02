@@ -15,7 +15,8 @@ namespace GameHitch.Platform.Recording;
 public sealed class QueryException(string message) : Exception(message);
 
 /// <summary>
-/// The answers the MCP server gives, as JSON text. Strictly read-only: it never writes, deletes or refreshes a file.
+/// The answers about recordings that the MCP server gives, as JSON text. Strictly read-only: it never writes, deletes or
+/// refreshes a file.
 /// Numbers come from summary.json when it is up to date, otherwise from the same code that writes it.
 /// </summary>
 public sealed class RecordingQueries
@@ -175,6 +176,17 @@ public sealed class RecordingQueries
         }
     }
 
+    /// <summary>Which installed game a recording is of.</summary>
+    public (string GameId, string Name) GameOf(string id, string? game = null)
+    {
+        lock (_gate)
+        {
+            var m = Find(id, game);
+            return m.GameId.Length > 0 ? (m.GameId, Game(m))
+                : throw new QueryException("That recording isn't linked to an installed game, so no change can be suggested for it.");
+        }
+    }
+
     public string Settings(string id, string? game = null)
     {
         lock (_gate)
@@ -196,7 +208,7 @@ public sealed class RecordingQueries
                 m.TestSeconds, m.TestCompleted, m.TimerShown, m.OverlayLevel,
                 view.Settings, view.SourceFile, view.SourceModifiedUtc, view.NamesVerified,
                 FoundUsing = captured?.Primary is { Files.Count: > 0 } p ? SettingsHistory.How(p.Method) : null,
-                view.DifferingFiles, Files = files,
+                view.DifferingFiles, Files = files, Changeable = Changeable(captured?.Primary),
                 Limit = limit is var (summary, report) ? new
                 {
                     summary.Limiter.Verdict, summary.Limiter.Confidence, report.Why,
@@ -216,6 +228,24 @@ public sealed class RecordingQueries
                               "Values marked (raw) are the file's own numbers; their in-game names are not known." },
             });
         }
+    }
+
+    /// <summary>The captured settings a change could be suggested for: in the table and in a file on disk. Whether one can
+    /// really be written is decided when it is suggested, and again when the player applies it.</summary>
+    private object? Changeable(GameSettingsSnapshot? snapshot)
+    {
+        var list = (snapshot?.Files ?? new()).Where(f => f.Status == SettingsFileStatus.Read && f.Format != SettingsFormat.UnityPrefs)
+            .SelectMany(f => f.Entries.Select(e => (File: f, Entry: e, Known: _tuning.Find(f.Engine, e.Section, e.Key))))
+            .Where(x => x.Known is not null).Take(MaxSettings)
+            .Select(x => new
+            {
+                Name = Clip(x.Known!.Name), Section = Clip(x.Entry.Section, 200), Key = Clip(x.Entry.Key, 200), File = Clip(x.File.Label, 600),
+                Value = Clip(x.Entry.Value, 200),
+                Allowed = x.Known.Values.Count > 0 ? string.Join(", ", x.Known.Values.Select(v => $"{v.Raw} = {v.Label}"))
+                    : x.Known is { Min: double min, Max: double max } ? string.Create(CultureInfo.InvariantCulture, $"a number from {min} to {max}") : null,
+            })
+            .Where(x => x.Allowed is not null).ToList();
+        return list.Count > 0 ? list : null;
     }
 
     /// <summary>The verdict, the numbers behind it and what the table knows. Null when the capture can't be analysed: the

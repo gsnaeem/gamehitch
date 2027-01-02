@@ -141,7 +141,7 @@ public class SettingEditTests
 
     [Theory]
     [InlineData("2", "0", ChangeProblem.None, "0")]
-    [InlineData("7", "0", ChangeProblem.None, "0")]
+    [InlineData("7", "0", ChangeProblem.UnknownCurrentValue, "")]
     [InlineData("2", "5", ChangeProblem.ValueNotAllowed, "")]
     [InlineData("2", "2", ChangeProblem.AlreadySet, "")]
     [InlineData("Custom", "0", ChangeProblem.UnknownCurrentValue, "")]

@@ -84,6 +84,8 @@ Very little, on purpose: the progress bar while starting and saving is the only 
   Overview previews the first 3 settings changes with `Show all`. Stutters has independently selectable spikes and
   equal-duration frame strips. Hardware pairs readings on matching scales. Settings includes the full saved values,
   recording details, notes and PC changes. Missing readings never count as zero or as a change.
+- **Changes:** in the rail only once changes are turned on or there is history. One card for the waiting suggestion (old and
+  new value large, full file path, why it can't apply) with `Apply` and `Dismiss`, then earlier changes as hairline rows.
 - **Disclosure (`Advanced`):** full-width hairline toggle with chevron.
 - **Settings:** one row per choice. Rarely changed choices sit under `Advanced`, closed to start with. The permission row
   appears only while permission is missing. One `Check what's wrong` button makes a test recording and a report, with

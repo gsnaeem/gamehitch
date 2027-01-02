@@ -13,6 +13,9 @@ public sealed class ProfileRepository
     public List<GameProfile> Profiles { get; } = new();
     public List<string> LoadErrors { get; } = new();
 
+    /// <summary>The profiles this installation uses: the bundled ones and the user's own.</summary>
+    public static ProfileRepository Installed() => new(AppPaths.BundledProfiles, AppPaths.UserProfiles);
+
     public ProfileRepository(params string[] dirs)
     {
         // Later directories override earlier ones with the same profile id (user profiles override bundled ones).

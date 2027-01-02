@@ -121,6 +121,20 @@ public sealed class SettingsViewModel : Observable
     public event Action<string>? Toast;
     public event Action<string>? ThemeChosen;
 
+    // ---- changing game settings ----------------------------------------------------------------------------------------------------
+    public event Action? SettingChangesToggled;
+    /// <summary>Off until the player turns it on. The MCP server reads it from the settings file.</summary>
+    public bool AllowSettingChanges
+    {
+        get => _s.Settings.AllowSettingChanges;
+        set
+        {
+            if (value == _s.Settings.AllowSettingChanges) return;
+            Save(() => _s.Settings.AllowSettingChanges = value, nameof(AllowSettingChanges));
+            SettingChangesToggled?.Invoke();
+        }
+    }
+
     // ---- the public list of settings locations ----------------------------------------------------------------------------------------
     public bool LookUpSettings
     {

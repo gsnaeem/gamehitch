@@ -279,7 +279,7 @@ public sealed class HomeViewModel : Observable
     };
 
     private Problem AntiCheat(string game) => new("Couldn't get ready", $"{game} opened before GameHitch was ready",
-        "Some anti-cheat systems block new frame time readers while the game runs. GameHitch adds nothing to the game and changes no game files.",
+        "Some anti-cheat systems block new frame time readers while the game runs. Recording adds nothing to the game and changes no game files.",
         "Restart GameHitch", new[]
         {
             $"Close {(game == "Your game" ? "the game" : game)} and wait a few seconds.",

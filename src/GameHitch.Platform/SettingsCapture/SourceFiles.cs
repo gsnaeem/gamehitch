@@ -16,6 +16,19 @@ public sealed partial class SettingsCapturer
     /// <summary>The files behind <see cref="Capture"/>, found the same way, with their real places.</summary>
     public IReadOnlyList<SourceFile> LocateFiles(GameRecord game)
     {
+        var result = new List<SourceFile>();
+        foreach (var file in Capture(game).Files)
+        {
+            if (!_located.TryGetValue(file, out var path)) continue;
+            if (Place(file.Label, file.Engine, file.Format, path, game) is { } source) result.Add(source);
+        }
+        return result;
+    }
+
+    /// <summary>A file at a known place, which need not exist now. Null when it lies outside every folder settings are read
+    /// from.</summary>
+    public SourceFile? Place(string label, string engine, SettingsFormat format, string path, GameRecord game)
+    {
         static string? Folder(string? d)
         {
             if (string.IsNullOrWhiteSpace(d) || d.StartsWith(@"\\") || !System.IO.Path.IsPathFullyQualified(d)) return null;
@@ -25,16 +38,8 @@ public sealed partial class SettingsCapturer
         static bool Under(string path, string? root) => root is not null && path.StartsWith(root + @"\", StringComparison.OrdinalIgnoreCase);
 
         var install = Folder(game.InstallDir);
-        var roots = new[] { _folders.UserProfile, _folders.Documents, _folders.SavedGames, _folders.LocalAppData, _folders.AppData, _folders.LocalLow }
-            .Select(Folder).Append(install).OfType<string>().ToList();
-
-        var result = new List<SourceFile>();
-        foreach (var file in Capture(game).Files)
-        {
-            if (!_located.TryGetValue(file, out var path)) continue;
-            var root = roots.Where(r => Under(path, r)).MaxBy(r => r.Length);
-            if (root is not null) result.Add(new SourceFile(file.Label, file.Engine, file.Format, path, root, Under(path, install)));
-        }
-        return result;
+        var root = new[] { _folders.UserProfile, _folders.Documents, _folders.SavedGames, _folders.LocalAppData, _folders.AppData, _folders.LocalLow }
+            .Select(Folder).Append(install).OfType<string>().Where(r => Under(path, r)).MaxBy(r => r.Length);
+        return root is null ? null : new SourceFile(label, engine, format, path, root, Under(path, install));
     }
 }
