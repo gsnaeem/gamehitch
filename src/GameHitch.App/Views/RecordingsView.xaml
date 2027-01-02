@@ -38,7 +38,7 @@
                             Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=local:RecordingsView}}" CommandParameter="{Binding}">
                     <Grid TextElement.FontSize="13">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="156"/>
+                            <ColumnDefinition Width="196"/>
                             <ColumnDefinition Width="*" MinWidth="72"/>
                             <ColumnDefinition Width="60"/>
                             <ColumnDefinition Width="60"/>
@@ -48,7 +48,19 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
                             <TextBlock Text="{Binding Label}" Style="{StaticResource Strong}" FontSize="13.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-                            <TextBlock Text="{Binding Sub}" Style="{StaticResource Subtle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Typography.NumeralAlignment="Tabular"/>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <local:Icon Data="{StaticResource IconWarn}" Size="12" Foreground="{DynamicResource Warn}" Margin="0,0,4,0" VerticalAlignment="Center"
+                                            Visibility="{Binding IsIncompleteTest, Converter={StaticResource BoolToVis}}"/>
+                                <TextBlock Text="{Binding Sub}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Typography.NumeralAlignment="Tabular">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Subtle}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsIncompleteTest}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Warn}"/></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
                         </StackPanel>
                         <local:TraceLine Grid.Column="1" Height="30" VerticalAlignment="Center" Margin="0,0,16,0"
                                          Points="{Binding Trace}"
@@ -110,7 +122,7 @@
                                 <Border BorderBrush="{DynamicResource BorderStrong}" BorderThickness="0,0,0,1" Padding="6,0,44,7">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="156"/>
+                                            <ColumnDefinition Width="196"/>
                                             <ColumnDefinition Width="*" MinWidth="72"/>
                                             <ColumnDefinition Width="60"/>
                                             <ColumnDefinition Width="60"/>

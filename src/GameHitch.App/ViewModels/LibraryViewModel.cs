@@ -1,3 +1,4 @@
+using GameHitch.Core;
 using GameHitch.Core.Analysis;
 using GameHitch.Platform.Recording;
 
@@ -15,7 +16,15 @@ public sealed class RecordingRow : Observable
     public DateTime Local => Meta.CreatedUtc.ToLocalTime();
     public string When => Words.When(Local, DateTime.Now);
     public string Label => Words.CustomTitle(Meta) ?? When;
-    public string Sub => Words.CustomTitle(Meta) is null ? Words.Duration(Meta.DurationSec) : $"{When} · {Words.Duration(Meta.DurationSec)}";
+    public bool IsTimedTest => Meta.TestSeconds is not null;
+    public bool IsIncompleteTest => TimedTestRules.IsIncomplete(Meta.TestSeconds, Meta.TestCompleted);
+    public string TestBadge => TimedTestRules.BadgeText(Meta.TestSeconds, Meta.TestCompleted);
+    public string Sub => string.Join(" · ", new[]
+    {
+        Words.CustomTitle(Meta) is null ? null : When,
+        Words.Duration(Meta.DurationSec),
+        IsTimedTest ? TestBadge : null,
+    }.Where(x => !string.IsNullOrEmpty(x)));
     public string Avg => Words.Num(Facts?.Avg ?? Meta.AvgFps);
     public string Low => Words.Num(Facts?.P1 ?? Meta.P1Fps);
     public string Stutters => Facts is null ? "" : Words.Stutters(Facts.Stutters);
@@ -25,7 +34,7 @@ public sealed class RecordingRow : Observable
     public string LimitText => Facts is null ? "Reading…" : Words.LimitShort(Facts.Limit, Facts.Confidence);
     public string Note => Meta.Notes.Split('\n')[0].Trim();
     public IReadOnlyList<double?>? Trace => Facts?.Trace;
-    public string AccessibleName => $"{GameName}, {Label}, {Avg} FPS avg, {Low} 1% low, {Stutters}, {LimitText}";
+    public string AccessibleName => $"{GameName}, {Label}{(IsTimedTest ? $", {TimedTestRules.DetailLabel(Meta.TestSeconds, Meta.TestCompleted)}" : "")}, {Avg} FPS avg, {Low} 1% low, {Stutters}, {LimitText}";
 }
 
 public sealed record GameGroup(string Name, IReadOnlyList<RecordingRow> Rows, double TraceMax)
@@ -112,7 +121,8 @@ public sealed class LibraryViewModel : Observable
 
     public bool Matches(RecordingRow r)
     {
-        var text = $"{r.GameName} {r.Label} {r.Meta.Notes} {r.When} {r.Local:d MMMM yyyy}";
+        var type = r.IsTimedTest ? TimedTestRules.DetailLabel(r.Meta.TestSeconds, r.Meta.TestCompleted) : "manual";
+        var text = $"{r.GameName} {r.Label} {r.Meta.Notes} {type} {r.When} {r.Local:d MMMM yyyy}";
         return Search.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(word => text.Contains(word, StringComparison.OrdinalIgnoreCase));
     }
 

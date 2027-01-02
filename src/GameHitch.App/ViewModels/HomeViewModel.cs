@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Input;
+using GameHitch.Core;
 using GameHitch.Core.Analysis;
 using GameHitch.Platform.Engine;
 using GameHitch.Platform.Recording;
@@ -20,19 +21,27 @@ public sealed class HomeViewModel : Observable
     private readonly AppServices _s;
     private readonly INotice _notice;
     private readonly LibraryViewModel _library;
+    private readonly IClock _clock;
+    private readonly ITickSource _ticks;
+    private readonly TimedTestMachine _timedTest = new();
+    private readonly ElapsedTimerTracker _elapsedTimer = new();
     private const int LiveSeconds = 30;
-    private bool _starting, _declined, _helperStopped, _antiCheat, _pendingSignOut, _persistentNotice;
+    private bool _starting, _declined, _helperStopped, _antiCheat, _pendingSignOut, _persistentNotice, _activeTimerShown;
     private readonly bool _direct;
     private RecorderState _previous;
 
     public HomeViewModel(AppServices s, LibraryViewModel library, INotice notice)
     {
         _s = s; _library = library; _notice = notice;
+        _clock = s.Clock;
+        _ticks = s.Outside.TickSource();
+        _ticks.Tick += OnTimerTick;
         _direct = s.Outside.Direct();
         _pendingSignOut = !_direct && s.Outside.PendingSignOut();
         _previous = s.Recorder.State;
 
         ToggleCommand = new RelayCommand(ToggleAsync);
+        TimedTestCommand = new RelayCommand(OnTimedTestHotkeyAsync);
         PrepareCommand = new RelayCommand(PrepareAsync);
         ProblemCommand = new RelayCommand(FixAsync);
         StopAskingCommand = new RelayCommand(StopAsking);
@@ -47,8 +56,10 @@ public sealed class HomeViewModel : Observable
         s.Recorder.EndedEarly += why => Ui.Post(() => Error = why);
         s.Recorder.Log += line => { if (line.Contains("could not start", StringComparison.OrdinalIgnoreCase) && line.Contains("access denied", StringComparison.OrdinalIgnoreCase)) Ui.Post(() => { _antiCheat = true; Refresh(); }); };
         s.Hotkey.Pressed += () => Ui.Post(() => _ = OnHotkeyAsync());
+        s.TimedTestHotkey.Pressed += () => Ui.Post(() => _ = OnTimedTestHotkeyAsync());
         library.Changed += () => Ui.Post(Refresh);
         ApplyHotkey();
+        ApplyTimedTestHotkey();
     }
 
     public event Action<RecordingMeta>? Saved;
@@ -57,12 +68,26 @@ public sealed class HomeViewModel : Observable
     public event Action? RestartRequested;
 
     public ICommand ToggleCommand { get; }
+    public ICommand TimedTestCommand { get; }
     public ICommand PrepareCommand { get; }
     public ICommand ProblemCommand { get; }
     public ICommand StopAskingCommand { get; }
     public ICommand DismissErrorCommand { get; }
     public ICommand DismissAntiCheatCommand { get; }
     public bool BlockedByAntiCheat => Permission == PermissionState.AntiCheatFirst;
+    public bool IsCountingDown => _timedTest.Phase == TimedTestPhase.LeadIn;
+    public bool IsTimedTestActive => _timedTest.IsActive;
+    public TimedTestPhase TimedTestPhase => _timedTest.Phase;
+    public int TimedTestSecondsLeft => _timedTest.SecondsLeft;
+    public string TimedTestStatusText => _timedTest.Phase == TimedTestPhase.LeadIn
+        ? TimedTestRules.FormatCountdown(_timedTest.SecondsLeft, _timedTest.TestSeconds)
+        : _timedTest.Phase == TimedTestPhase.Running
+            ? TimedTestRules.FormatTimeLeft(_timedTest.SecondsLeft)
+            : "";
+    /// <summary>Optional hook to read exact report stats for a saved timed test notice.</summary>
+    public Func<RecordingMeta, Task<TimedTestStats?>>? MeasureStats { get; set; }
+    /// <summary>Optional hook to find the previous completed test's stats for the timed test notice.</summary>
+    public Func<RecordingMeta, Task<TimedTestStats?>>? FindPreviousStats { get; set; }
 
     public RecorderState State => PreviewState ?? _s.Recorder.State;
     internal RecorderState? PreviewState { get; set; }
@@ -99,13 +124,19 @@ public sealed class HomeViewModel : Observable
     // ---- what to press -----------------------------------------------------------------------------------------------
     public string HotkeyText => Words.Hotkey(_s.Settings.Hotkey);
     public IReadOnlyList<string> HotkeyKeys => Words.HotkeyKeys(_s.Settings.Hotkey);
+    public string TimedTestHotkeyText => Words.Hotkey(_s.Settings.TimedTestHotkey);
+    public IReadOnlyList<string> TimedTestHotkeyKeys => Words.HotkeyKeys(_s.Settings.TimedTestHotkey);
+    public int TimedTestLength => TimedTestRules.NormalizeSeconds(_s.Settings.TimedTestSeconds);
     public string Instruction => HasHotkeyError ? "Choose a new hotkey in Settings" : "Start your game, then press";
     public string HeroDetail => HasHotkeyError
         ? "Hotkey unavailable. Use Start now or change it in Settings."
-        : "Press again to stop";
+        : $"Press again to stop · {TimedTestHotkeyText} for a {TimedTestLength} s test";
     private string _hotkeyError = "";
     public string HotkeyError { get => _hotkeyError; private set { Set(ref _hotkeyError, value); Raise(nameof(HasHotkeyError)); } }
     public bool HasHotkeyError => HotkeyError.Length > 0;
+    private string _timedTestHotkeyError = "";
+    public string TimedTestHotkeyError { get => _timedTestHotkeyError; private set { Set(ref _timedTestHotkeyError, value); Raise(nameof(HasTimedTestHotkeyError)); } }
+    public bool HasTimedTestHotkeyError => TimedTestHotkeyError.Length > 0;
 
     public void ApplyHotkey()
     {
@@ -113,6 +144,34 @@ public sealed class HomeViewModel : Observable
         if (error is not null) _s.Log("Hotkey: " + error);
         HotkeyError = error is null ? "" : $"{HotkeyText} is already taken or can't be used, so the hotkey won't work. Pick another one in Settings.";
         foreach (var n in new[] { nameof(HotkeyText), nameof(HotkeyKeys), nameof(Instruction), nameof(HeroDetail) }) Raise(n);
+    }
+
+    public void ApplyTimedTestHotkey()
+    {
+        string? error;
+        if (SameShortcut(_s.Settings.Hotkey, _s.Settings.TimedTestHotkey))
+        {
+            _s.TimedTestHotkey.Unregister();
+            error = "same as recording hotkey";
+        }
+        else error = _s.TimedTestHotkey.Register(_s.Settings.TimedTestHotkey);
+        if (error is not null) _s.Log("Timed test hotkey: " + error);
+        TimedTestHotkeyError = error is null ? ""
+            : error == "same as recording hotkey"
+                ? $"{TimedTestHotkeyText} is already used for manual recording. Pick a different shortcut in Settings."
+                : $"{TimedTestHotkeyText} is already taken or can't be used, so the timed test shortcut won't work. Pick another one in Settings.";
+        foreach (var n in new[] { nameof(TimedTestHotkeyText), nameof(TimedTestHotkeyKeys), nameof(TimedTestLength), nameof(HeroDetail) }) Raise(n);
+    }
+
+    internal static bool SameShortcut(string a, string b) =>
+        HotkeyParser.TryParse(a, out var sa, out _) && HotkeyParser.TryParse(b, out var sb, out _)
+            ? sa.Modifiers == sb.Modifiers && sa.VirtualKey == sb.VirtualKey
+            : string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    internal void RaiseTimedTestSettings()
+    {
+        Raise(nameof(TimedTestLength));
+        Raise(nameof(HeroDetail));
     }
 
     // ---- errors ------------------------------------------------------------------------------------------------------
@@ -124,7 +183,7 @@ public sealed class HomeViewModel : Observable
     public RecordingRow? Latest => _library.Latest;
     public string LatestGameName => Latest?.GameName ?? "";
     public string LatestWhen => Latest is not { } r ? ""
-        : string.Join(", ", new[] { Words.CustomTitle(r.Meta), r.When, Words.Duration(r.Meta.DurationSec) }.Where(x => !string.IsNullOrEmpty(x)));
+        : string.Join(", ", new[] { Words.CustomTitle(r.Meta), r.When, Words.Duration(r.Meta.DurationSec), r.TestBadge }.Where(x => !string.IsNullOrEmpty(x)));
     public double LatestAvgValue => Latest?.Facts?.Avg ?? Latest?.Meta.AvgFps ?? 0;
     public double LatestLowValue => Latest?.Facts?.P1 ?? Latest?.Meta.P1Fps ?? 0;
     public string LatestAvgText => Words.Num(LatestAvgValue);
@@ -171,7 +230,8 @@ public sealed class HomeViewModel : Observable
                 double avg = r.Facts?.Avg ?? r.Meta.AvgFps, low = r.Facts?.P1 ?? r.Meta.P1Fps, hz = RefreshFor(r);
                 var limit = r.Facts?.Limit ?? LimiterKind.Unknown;
                 string limitText = r.Facts is null ? "Reading…" : Words.LimitShort(r.Facts.Limit, r.Facts.Confidence);
-                return new HomeGameRow(group, g.Key, r.When, avg, low, hz, max,
+                string whenText = r.IsTimedTest ? $"{r.When} · {r.TestBadge}" : r.When;
+                return new HomeGameRow(group, g.Key, whenText, avg, low, hz, max,
                     $"{Words.Num(avg)} FPS", $"1% low {Words.Num(low)}", limit, limitText, RulerBrushFor(limit), r.AccessibleName);
             }).ToList();
         }
@@ -250,6 +310,7 @@ public sealed class HomeViewModel : Observable
     // ---- recording ---------------------------------------------------------------------------------------------------
     private async Task OnHotkeyAsync()
     {
+        if (_timedTest.IsActive) { await HandleTimedTestShortcutAsync(); return; }
         if (State is RecorderState.Ready or RecorderState.Recording && !_starting) { await ToggleAsync(); return; }
         if (_starting || State is RecorderState.Starting) return;                // a second press while starting is a double tap
         _s.Play(Cue.Error);
@@ -257,12 +318,173 @@ public sealed class HomeViewModel : Observable
         await ShowNotice(NoticeKind.Failed, "Open GameHitch");
     }
 
+    private async Task OnTimedTestHotkeyAsync()
+    {
+        if (_timedTest.IsActive) { await HandleTimedTestShortcutAsync(); return; }
+        if (State == RecorderState.Recording && !_starting)
+        {
+            await ToggleAsync();
+            return;
+        }
+        if (State == RecorderState.Ready && !_starting)
+        {
+            Error = "";
+            int length = TimedTestRules.NormalizeSeconds(_s.Settings.TimedTestSeconds);
+            var transition = _timedTest.Start(length, _clock.UtcNow);
+            if (transition.Action == TimedTestActionKind.ShowCountdown)
+            {
+                if (_s.Settings.NoticeEnabled)
+                {
+                    _persistentNotice = true;
+                    _notice.ShowPersistent(NoticeKind.Countdown, TimedTestRules.FormatCountdown(transition.Seconds, transition.TestSeconds),
+                                           Placement.Corner(_s.Settings.NoticeCorner));
+                }
+                _ticks.Start(TimeSpan.FromMilliseconds(200));
+                _s.Log($"Timed test starting in {TimedTestMachine.LeadInSeconds} s ({transition.TestSeconds} s test).");
+                Refresh();
+            }
+            return;
+        }
+        if (_starting || State is RecorderState.Starting) return;
+        _s.Play(Cue.Error);
+        _s.Log($"Timed test hotkey ignored: GameHitch is not ready (state {State}).");
+        await ShowNotice(NoticeKind.Failed, "Open GameHitch");
+    }
+
+    private async Task HandleTimedTestShortcutAsync()
+    {
+        var transition = _timedTest.OnShortcutPressed(_clock.UtcNow);
+        if (transition.Action == TimedTestActionKind.CancelLeadIn)
+        {
+            _ticks.Stop();
+            _persistentNotice = false;
+            _activeTimerShown = false;
+            _notice.Close();
+            _s.Play(Cue.Stopped);
+            _s.Log("Timed test cancelled during countdown.");
+            Refresh();
+        }
+        else if (transition.Action == TimedTestActionKind.StopIncomplete)
+        {
+            await StopTimedTestAsync(completed: false);
+        }
+    }
+
+    private void OnTimerTick()
+    {
+        if (_timedTest.IsActive)
+        {
+            var transition = _timedTest.Tick(_clock.UtcNow);
+            switch (transition.Action)
+            {
+                case TimedTestActionKind.ShowCountdown:
+                    if (_persistentNotice && _s.Settings.NoticeEnabled)
+                        _notice.Update(NoticeKind.Countdown, TimedTestRules.FormatCountdown(transition.Seconds, transition.TestSeconds));
+                    Raise(nameof(TimedTestSecondsLeft));
+                    Raise(nameof(TimedTestStatusText));
+                    break;
+                case TimedTestActionKind.StartCapture:
+                    _ = StartTimedCaptureAsync(transition.TestSeconds);
+                    break;
+                case TimedTestActionKind.UpdateRunTimer:
+                    if (_persistentNotice && _s.Settings.NoticeEnabled && _activeTimerShown && !_noFrames)
+                        _notice.Update(NoticeKind.Recording, TimedTestRules.FormatTimeLeft(transition.Seconds));
+                    Raise(nameof(TimedTestSecondsLeft));
+                    Raise(nameof(TimedTestStatusText));
+                    break;
+                case TimedTestActionKind.StopComplete:
+                    _ = StopTimedTestAsync(completed: true);
+                    break;
+            }
+            return;
+        }
+
+        if (_elapsedTimer.Running && _elapsedTimer.Tick(_clock.UtcNow) is int sec)
+        {
+            if (_persistentNotice && _s.Settings.NoticeEnabled && _activeTimerShown && !_noFrames)
+                _notice.Update(NoticeKind.Recording, ManualTimerDetail(sec));
+        }
+    }
+
+    private async Task StartTimedCaptureAsync(int testSeconds)
+    {
+        if (_s.Recorder.State != RecorderState.Ready || _starting)
+        {
+            _timedTest.CaptureFailed();
+            StopTimers();
+            _s.Play(Cue.Error);
+            _s.Log($"Timed test not started: GameHitch stopped being ready during the countdown (state {State}).");
+            await ShowNotice(NoticeKind.Failed, "Open GameHitch");
+            Refresh();
+            return;
+        }
+
+        _starting = true; Refresh();
+        try
+        {
+            LiveFpsHistory.Clear(); Live = null; _noFrames = false;
+            _activeTimerShown = _s.Settings.NoticeEnabled && _s.Settings.ShowNoticeTimer;
+            _s.Play(Cue.Started);
+            var detail = _activeTimerShown ? TimedTestRules.FormatTimeLeft(testSeconds) : $"{testSeconds} s test";
+            if (_s.Settings.NoticeEnabled && (_activeTimerShown || _s.Settings.KeepNoticeWhileRecording))
+            {
+                if (_persistentNotice) _notice.Update(NoticeKind.Recording, detail);
+                else
+                {
+                    _persistentNotice = true;
+                    _notice.ShowPersistent(NoticeKind.Recording, detail, Placement.Corner(_s.Settings.NoticeCorner));
+                }
+            }
+            else
+                // nothing to count down, so the notice is gone before the first frame is kept, as for a manual recording
+                await ShowNotice(NoticeKind.Recording, detail);
+            await _s.Recorder.StartAsync(_s.Settings, new RecordingOptions(TestSeconds: testSeconds, TimerShown: _activeTimerShown));
+            var started = _timedTest.CaptureStarted(_clock.UtcNow);
+            if (started.Action == TimedTestActionKind.StopIncomplete)
+            {
+                _s.Log("Timed test cancelled while starting; stopping as incomplete.");
+                await StopTimedTestAsync(completed: false);
+                return;
+            }
+            _ticks.Start(TimeSpan.FromMilliseconds(200));
+            _s.Log($"Timed test started ({testSeconds} s, either shortcut to stop).");
+        }
+        catch (Exception ex)
+        {
+            _timedTest.CaptureFailed();
+            StopTimers();
+            _s.Log("Timed test failed to start: " + ex.Message);
+            OnFailed(ex.Message);
+        }
+        finally { _starting = false; Refresh(); }
+    }
+
+    private async Task StopTimedTestAsync(bool completed)
+    {
+        StopTimers();
+        _persistentNotice = false;
+        _activeTimerShown = false;
+        _notice.Close();
+        _s.Play(Cue.Stopped);
+        _s.Log(completed ? "Timed test finished, saving." : "Timed test stopped early, saving as incomplete.");
+        Refresh();
+        await _s.Recorder.StopAsync(testCompleted: completed);
+    }
+
+    private void StopTimers()
+    {
+        _elapsedTimer.Stop();
+        if (!_timedTest.IsActive) _ticks.Stop();
+    }
+
     private string StopDetail => $"{Words.Hotkey(_s.Settings.Hotkey).Replace(" ", "")} to stop";
+    private string ManualTimerDetail(int elapsedSeconds) => $"{TimedTestRules.FormatElapsed(elapsedSeconds)} · {StopDetail}";
 
     private Task ShowNotice(NoticeKind kind, string detail)
     {
         bool wasPersistent = _persistentNotice;
         _persistentNotice = false;
+        _activeTimerShown = false;
         if (_s.Settings.NoticeEnabled)
             return _notice.ShowAsync(kind, detail, Placement.Corner(_s.Settings.NoticeCorner));
         if (wasPersistent) _notice.Close();
@@ -274,36 +496,50 @@ public sealed class HomeViewModel : Observable
         Error = "";
         try
         {
+            if (_timedTest.IsActive)
+            {
+                await HandleTimedTestShortcutAsync();
+                return;
+            }
             if (_s.Recorder.State == RecorderState.Ready && !_starting)
             {
                 _starting = true; Refresh();
                 try
                 {
                     LiveFpsHistory.Clear(); Live = null; _noFrames = false;
+                    bool persistent = _s.Settings.NoticeEnabled && _s.Settings.KeepNoticeWhileRecording;
+                    _activeTimerShown = persistent && _s.Settings.ShowNoticeTimer;
                     _s.Play(Cue.Started);
-                    if (_s.Settings.NoticeEnabled && _s.Settings.KeepNoticeWhileRecording)
+                    if (persistent)
                     {
                         _persistentNotice = true;
-                        _notice.ShowPersistent(NoticeKind.Recording, StopDetail, Placement.Corner(_s.Settings.NoticeCorner));
+                        _notice.ShowPersistent(NoticeKind.Recording, _activeTimerShown ? ManualTimerDetail(0) : StopDetail, Placement.Corner(_s.Settings.NoticeCorner));
                     }
                     else
                         // the notice is gone before the first frame is kept, so it can't change what is measured
                         await ShowNotice(NoticeKind.Recording, StopDetail);
-                    await _s.Recorder.StartAsync(_s.Settings);
+                    await _s.Recorder.StartAsync(_s.Settings, new RecordingOptions(TestSeconds: null, TimerShown: _activeTimerShown));
+                    if (_activeTimerShown)
+                    {
+                        _elapsedTimer.Start(_clock.UtcNow);
+                        _ticks.Start(TimeSpan.FromMilliseconds(200));
+                    }
                     _s.Log($"Recording started ({HotkeyText} to stop).");
                 }
                 finally { _starting = false; Refresh(); }
             }
             else if (_s.Recorder.State == RecorderState.Recording)
             {
+                StopTimers();
                 _persistentNotice = false;
+                _activeTimerShown = false;
                 _notice.Close();
                 _s.Play(Cue.Stopped);
                 _s.Log("Recording stopped, saving.");
                 await _s.Recorder.StopAsync();
             }
         }
-        catch (Exception ex) { _s.Log("Recording failed: " + ex.Message); OnFailed(ex.Message); }
+        catch (Exception ex) { StopTimers(); _s.Log("Recording failed: " + ex.Message); OnFailed(ex.Message); }
     }
 
     private void OnNoFrames()
@@ -321,10 +557,16 @@ public sealed class HomeViewModel : Observable
         // back to "not ready" without us asking: the helper died
         if (state == RecorderState.NotArmed && _previous is RecorderState.Ready or RecorderState.Recording or RecorderState.Saving or RecorderState.Testing) _helperStopped = true;
         if (state is RecorderState.Ready) { _helperStopped = false; if (_s.Recorder.AlwaysOn) _antiCheat = false; }
-        if (_persistentNotice && !_starting && state is not (RecorderState.Starting or RecorderState.Recording))
+        if (!_starting && state is not (RecorderState.Starting or RecorderState.Recording))
         {
-            _persistentNotice = false;
-            _notice.Close();
+            if (_timedTest.Phase is TimedTestPhase.Starting or TimedTestPhase.Running) _timedTest.StopExternally();
+            StopTimers();
+            if (_persistentNotice && _timedTest.Phase != TimedTestPhase.LeadIn)
+            {
+                _persistentNotice = false;
+                _activeTimerShown = false;
+                _notice.Close();
+            }
         }
         _previous = state;
         Refresh();
@@ -334,8 +576,51 @@ public sealed class HomeViewModel : Observable
     private void OnSaved(RecordingMeta m)
     {
         _s.Play(Cue.Saved);
-        _ = ShowNotice(NoticeKind.Saved, Words.GameName(m));
+        if (m.TestSeconds is int len) _ = ShowTimedTestResultAsync(m, len);
+        else _ = ShowNotice(NoticeKind.Saved, Words.GameName(m));
         Saved?.Invoke(m);
+    }
+
+    private async Task ShowTimedTestResultAsync(RecordingMeta m, int testSeconds)
+    {
+        bool wasPersistent = _persistentNotice;
+        _persistentNotice = false;
+        _activeTimerShown = false;
+        if (!_s.Settings.NoticeEnabled)
+        {
+            if (wasPersistent) _notice.Close();
+            return;
+        }
+
+        bool completed = m.TestCompleted == true;
+        TimedTestStats current;
+        try
+        {
+            current = (MeasureStats is not null ? await MeasureStats(m) : null)
+                ?? new TimedTestStats(m.AvgFps, m.P1Fps, 0);
+        }
+        catch (Exception ex)
+        {
+            _s.Log("Reading timed test summary for notice failed: " + ex.Message);
+            current = new TimedTestStats(m.AvgFps, m.P1Fps, 0);
+        }
+
+        TimedTestStats? previous = null;
+        if (completed)
+        {
+            try
+            {
+                previous = FindPreviousStats is not null ? await FindPreviousStats(m) : null;
+            }
+            catch (Exception ex)
+            {
+                _s.Log("Reading previous timed test for notice failed: " + ex.Message);
+            }
+        }
+
+        var text = TimedTestRules.FormatResultNotice(testSeconds, completed, current, previous);
+        var kind = text.Incomplete ? NoticeKind.Incomplete : NoticeKind.Saved;
+        await _notice.ShowAsync(kind, text.Detail, text.SubDetail, Notice.ResultDwell, Placement.Corner(_s.Settings.NoticeCorner));
     }
 
     private void OnFailed(string message)
@@ -372,7 +657,13 @@ public sealed class HomeViewModel : Observable
         if (_noFrames)
         {
             _noFrames = false;
-            if (_persistentNotice && _s.Settings.NoticeEnabled) _notice.Update(NoticeKind.Recording, StopDetail);
+            if (_persistentNotice && _s.Settings.NoticeEnabled)
+            {
+                string detail = _timedTest.Phase == TimedTestPhase.Running
+                    ? (_activeTimerShown ? TimedTestRules.FormatTimeLeft(_timedTest.SecondsLeft) : $"{_timedTest.TestSeconds} s test")
+                    : (_activeTimerShown && _elapsedTimer.Running ? ManualTimerDetail(_elapsedTimer.ElapsedSeconds) : StopDetail);
+                _notice.Update(NoticeKind.Recording, detail);
+            }
         }
         LiveFpsHistory.Add(live.Fps);
         if (LiveFpsHistory.Count > LiveSeconds) LiveFpsHistory.RemoveAt(0);

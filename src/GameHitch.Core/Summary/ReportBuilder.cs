@@ -42,6 +42,9 @@ public static class ReportBuilder
         Line($"# {s.Game ?? s.Process}, {s.StartedUtc[..10]} {s.StartedUtc[11..16]} UTC");
         Line();
         Line($"**{verdict}** (confidence: {l.Confidence}). This is about average FPS, not hitches.");
+        if (s.TestSeconds is int testSec)
+            Line($"Timed test: {testSec} s, {(s.TestCompleted == true ? "completed" : "incomplete")}"
+                 + (s.TimerShown is bool shown ? $" (timer {(shown ? "shown" : "hidden")})." : "."));
         Line();
         if (s.Notes is { } notes) { Line($"User's notes: {notes}"); Line(); }
         Line("## Evidence");

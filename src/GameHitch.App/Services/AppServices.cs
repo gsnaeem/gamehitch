@@ -16,7 +16,12 @@ namespace GameHitch.App;
 /// <summary>The outside world, so tests and the screenshot tool can replace it.</summary>
 public sealed record Outside
 {
-    public Func<IHotkey> Hotkey { get; init; } = () => new GlobalHotkey();
+    public static readonly Func<IHotkey> DefaultHotkey = () => new GlobalHotkey();
+    public Func<IHotkey> Hotkey { get; init; } = DefaultHotkey;
+    /// <summary>Second global shortcut for timed tests. When null, uses a real global hotkey only when <see cref="Hotkey"/> is default.</summary>
+    public Func<IHotkey>? TimedTestHotkey { get; init; }
+    public Func<IClock> Clock { get; init; } = () => SystemClock.Instance;
+    public Func<ITickSource> TickSource { get; init; } = () => new DispatcherTickSource();
     public Func<ISounds> Sounds { get; init; } = () => new WavSounds();
     public Func<IStartup> Startup { get; init; } = () => new RunKeyStartup();
     public Func<HardwareInfo> Hardware { get; init; } = SystemInfo.GetHardware;
@@ -58,6 +63,8 @@ public sealed class AppServices
     public ProfileRepository Profiles { get; } = new(AppPaths.BundledProfiles, AppPaths.UserProfiles);
     public RecordingStore Store { get; } = new();
     public IHotkey Hotkey { get; }
+    public IHotkey TimedTestHotkey { get; }
+    public IClock Clock { get; }
     public ISounds Sounds { get; }
     public IStartup Startup { get; }
     public Recorder Recorder { get; }
@@ -84,6 +91,9 @@ public sealed class AppServices
         Outside = outside ?? new Outside();
         _file = new LogWriter(SessionLogPath);
         Hotkey = Outside.Hotkey();
+        TimedTestHotkey = Outside.TimedTestHotkey?.Invoke()
+            ?? (ReferenceEquals(Outside.Hotkey, Outside.DefaultHotkey) ? new GlobalHotkey() : new NoHotkey());
+        Clock = Outside.Clock();
         Sounds = Outside.Sounds();
         Startup = Outside.Startup();
         _hardware = Task.Run(Outside.Hardware);
@@ -197,7 +207,7 @@ public sealed class AppServices
     public async Task ShutdownAsync()
     {
         // one failing part must not stop the recording from being saved
-        try { _watcher?.Dispose(); Hotkey.Dispose(); _listCancel.Cancel(); }
+        try { _watcher?.Dispose(); Hotkey.Dispose(); TimedTestHotkey.Dispose(); _listCancel.Cancel(); }
         catch (Exception ex) { Log("Shutdown: " + ex.Message); }
         await Recorder.DisposeAsync();
         _file.Dispose();

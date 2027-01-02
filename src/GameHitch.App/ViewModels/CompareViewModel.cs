@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Input;
+using GameHitch.Core;
 using GameHitch.Core.Analysis;
 using GameHitch.Core.Settings;
 using GameHitch.Platform.Recording;
@@ -10,8 +11,10 @@ namespace GameHitch.App;
 public sealed record CompareChoice(RecordingRow Row)
 {
     public string Title => Words.CustomTitle(Row.Meta) is { } title ? $"{title} ({Row.GameName})" : Row.GameName;
-    public string When => Row.Local.ToString(Row.Local.Date == DateTime.Today ? "HH:mm:ss" : "d MMM, HH:mm", CultureInfo.InvariantCulture);
-    public string Label => $"{Title}, {Row.Local:d MMM yyyy, HH:mm:ss} ({Row.Avg} FPS)";
+    public string When => Row.IsTimedTest
+        ? $"{Row.TestBadge} · {Row.Local.ToString(Row.Local.Date == DateTime.Today ? "HH:mm:ss" : "d MMM, HH:mm", CultureInfo.InvariantCulture)}"
+        : Row.Local.ToString(Row.Local.Date == DateTime.Today ? "HH:mm:ss" : "d MMM, HH:mm", CultureInfo.InvariantCulture);
+    public string Label => $"{Title}{(Row.IsTimedTest ? $", {Row.TestBadge}" : "")}, {Row.Local:d MMM yyyy, HH:mm:ss} ({Row.Avg} FPS)";
     public override string ToString() => Label;
 }
 
@@ -247,7 +250,10 @@ public sealed class CompareViewModel : Observable
 
         double durA = a.AnalysedSec, durB = b.AnalysedSec;
         double minDur = Math.Min(durA, durB), maxDur = Math.Max(durA, durB);
-        if (minDur > 0 && maxDur >= 2.0 * minDur && maxDur - minDur >= 30)
+        var recA = Before.Data.Meta.ToTimedTestRecord();
+        var recB = After.Data.Meta.ToTimedTestRecord();
+        list.AddRange(TimedTestRules.CompareCautions(recA, recB));
+        if (!TimedTestRules.HasDifferentTestLengths(recA, recB) && minDur > 0 && maxDur >= 2.0 * minDur && maxDur - minDur >= 30)
             list.Add($"Different lengths ({Words.Duration(durA)} vs {Words.Duration(durB)})");
 
         bool capA = a.Limiter.Verdict == LimiterKind.Cap, capB = b.Limiter.Verdict == LimiterKind.Cap;
@@ -276,12 +282,9 @@ public sealed class CompareViewModel : Observable
         CompareChoice? Find(string? wanted) => Choices.FirstOrDefault(c => c.Row.Meta.Id == wanted);
         var anchor = Find(id) ?? (id is null ? Find(_second?.Row.Meta.Id) : null) ?? Choices.FirstOrDefault();
         var keep = id is null ? Find(_first?.Row.Meta.Id) : null;
-        var other = keep is not null && keep.Row.Meta.Id != anchor?.Row.Meta.Id ? keep
-            : Choices.Where(c => c != anchor)
-                     .OrderByDescending(c => c.Row.GameName == anchor?.Row.GameName)
-                     .ThenByDescending(c => c.Row.Meta.CreatedUtc < anchor?.Row.Meta.CreatedUtc)
-                     .ThenBy(c => Math.Abs((c.Row.Meta.CreatedUtc - (anchor?.Row.Meta.CreatedUtc ?? DateTime.MinValue)).TotalSeconds))
-                     .FirstOrDefault();
+        var suggested = anchor is null ? null
+            : TimedTestRules.FindCompareSuggestion(anchor.Row.Meta.ToTimedTestRecord(), Choices.Select(c => c.Row.Meta.ToTimedTestRecord()));
+        var other = keep is not null && keep.Row.Meta.Id != anchor?.Row.Meta.Id ? keep : Find(suggested?.Id);
 
         if (anchor is not null && other is not null && other.Row.Meta.CreatedUtc > anchor.Row.Meta.CreatedUtc)
         {

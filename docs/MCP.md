@@ -6,10 +6,10 @@ GameHitch includes a small server for AI agents that speak the [Model Context Pr
 
 | Tool | What the agent gets |
 |---|---|
-| `list_recordings` | Your recordings, newest first: game, time, length, average FPS, 1% low, stutters per minute, what limited the frame rate, your note |
-| `get_recording` | The full summary of one recording, the same as `summary.json` |
-| `compare_recordings` | Two runs side by side: FPS, 1% low, stutters, limiter, hardware use, the settings and PC changes, and what to be careful about |
-| `get_settings` | The game's graphics settings captured for a recording, and the file they came from |
+| `list_recordings` | Your recordings, newest first: game, time, length, whether it is a timed test (and completed or incomplete), average FPS, 1% low, stutters per minute, what limited the frame rate, your note |
+| `get_recording` | The full summary of one recording, the same as `summary.json` (including `testSeconds`, `testCompleted` and `timerShown`) |
+| `compare_recordings` | Two runs side by side: FPS, 1% low, stutters, limiter, hardware use, the settings and PC changes, and what to be careful about (including incomplete tests or differing test lengths). With `before: "previous"`, a timed test picks the previous completed test of the same game and length when one exists. |
+| `get_settings` | The game's graphics settings captured for a recording, the file they came from, and timed test metadata |
 | `get_timeline` | FPS, worst frame time and hardware use over time, in at most 200 points |
 | `get_stutters` | The longest stutters and what was measured during each |
 

@@ -49,6 +49,12 @@ public sealed record SummaryContext
     public IReadOnlyList<TelemetrySample>? Telemetry { get; init; }
     /// <summary>What differs from the previous recording of the same game; null when there is none.</summary>
     public ChangesSummary? Changes { get; init; }
+    /// <summary>Planned timed test length in seconds (30, 60 or 120); null for a manual recording.</summary>
+    public int? TestSeconds { get; init; }
+    /// <summary>For a timed test: true when it ran to completion, false when stopped early or interrupted; null for manual.</summary>
+    public bool? TestCompleted { get; init; }
+    /// <summary>Whether the on-screen timer was shown while recording; null for older recordings.</summary>
+    public bool? TimerShown { get; init; }
 }
 
 /// <param name="AsWritten">The values are exactly what the game's file says, without a documented meaning.</param>
@@ -104,6 +110,12 @@ public sealed record RecordingSummary
     public SettingsSourceSummary? SettingsSource { get; init; }
     public TelemetrySummary? Telemetry { get; init; }
     public ChangesSummary? ChangedSincePrevious { get; init; }
+    /// <summary>Planned timed test length in seconds; null for a manual recording.</summary>
+    public int? TestSeconds { get; init; }
+    /// <summary>For a timed test: true when it ran to completion, false when stopped early; null for a manual recording.</summary>
+    public bool? TestCompleted { get; init; }
+    /// <summary>Whether the on-screen timer was shown while recording; null for older recordings.</summary>
+    public bool? TimerShown { get; init; }
     public required IReadOnlyList<string> Missing { get; init; }
 
     private static readonly JsonSerializerOptions Json = new()
@@ -180,6 +192,9 @@ public sealed record RecordingSummary
             },
             Telemetry = telemetry,
             ChangedSincePrevious = c.Changes is null ? null : Clean(c.Changes),
+            TestSeconds = c.TestSeconds,
+            TestCompleted = c.TestSeconds is null ? null : c.TestCompleted == true,
+            TimerShown = c.TimerShown,
             Limiter = new(l.Verdict.ToString().ToLowerInvariant(), confidence.ToString().ToLowerInvariant(),
                 Pct(l.GpuBusy), Pct(l.GpuWait), R(l.CpuBusy * 100),
                 new(R(l.Shares.Gpu * 100), R(l.Shares.Cpu * 100), R(l.Shares.Capped * 100), R(l.Shares.Unclear * 100))),

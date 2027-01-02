@@ -4,6 +4,7 @@ using System.IO;
 using System.Text;
 using System.Windows;
 using System.Windows.Input;
+using GameHitch.Core;
 using GameHitch.Platform;
 using GameHitch.Platform.Recording;
 
@@ -248,6 +249,7 @@ public sealed class SettingsViewModel : Observable
     public void StartCapture()
     {
         if (Capturing) return;
+        CancelTimedTestCapture();
         HotkeyMessage = "";
         _s.Hotkey.Unregister();              // so that pressing the current shortcut is captured, not acted on
         Capturing = true;
@@ -269,14 +271,90 @@ public sealed class SettingsViewModel : Observable
         if (read.Kind == CaptureKind.Wait) return;
         if (read.Kind == CaptureKind.Cancel) { CancelCapture(); return; }
         if (read.Kind == CaptureKind.Unsupported) { HotkeyMessage = read.Text; return; }
+        if (HomeViewModel.SameShortcut(read.Text, _s.Settings.TimedTestHotkey))
+        {
+            HotkeyMessage = $"{Words.Hotkey(read.Text)} is already used for timed tests. Pick a different one.";
+            return;
+        }
 
         var error = HotkeyCapture.TryApply(read.Text, _s.Settings.Hotkey, _s.Hotkey.Register);
         if (error is not null) { _s.Hotkey.Unregister(); HotkeyMessage = error; return; }      // keep listening
         _s.Settings.Hotkey = read.Text; _s.Settings.Save();
         Capturing = false; HotkeyMessage = "";
         _home.ApplyHotkey();
+        _home.ApplyTimedTestHotkey();
         Raise(nameof(HotkeyKeys));
         Toast?.Invoke($"Hotkey changed to {Words.Hotkey(read.Text)}");
+    }
+
+    // ---- timed test shortcut & length -------------------------------------------------------------------------------
+    public IReadOnlyList<string> TimedTestHotkeyKeys => Words.HotkeyKeys(_s.Settings.TimedTestHotkey);
+    private bool _capturingTimedTest;
+    public bool CapturingTimedTest { get => _capturingTimedTest; private set { Set(ref _capturingTimedTest, value); Raise(nameof(NotCapturingTimedTest)); } }
+    public bool NotCapturingTimedTest => !CapturingTimedTest;
+    private string _timedTestHotkeyMessage = "";
+    public string TimedTestHotkeyMessage { get => _timedTestHotkeyMessage; private set { Set(ref _timedTestHotkeyMessage, value); Raise(nameof(HasTimedTestHotkeyMessage)); } }
+    public bool HasTimedTestHotkeyMessage => TimedTestHotkeyMessage.Length > 0;
+
+    public void StartTimedTestCapture()
+    {
+        if (CapturingTimedTest) return;
+        CancelCapture();
+        TimedTestHotkeyMessage = "";
+        _s.TimedTestHotkey.Unregister();
+        CapturingTimedTest = true;
+    }
+
+    public void CancelTimedTestCapture()
+    {
+        if (!CapturingTimedTest) return;
+        CapturingTimedTest = false;
+        TimedTestHotkeyMessage = "";
+        _home.ApplyTimedTestHotkey();
+    }
+
+    public void PressTimedTest(Key key, ModifierKeys mods)
+    {
+        if (!CapturingTimedTest) return;
+        var read = HotkeyCapture.Read(key, mods);
+        if (read.Kind == CaptureKind.Wait) return;
+        if (read.Kind == CaptureKind.Cancel) { CancelTimedTestCapture(); return; }
+        if (read.Kind == CaptureKind.Unsupported) { TimedTestHotkeyMessage = read.Text; return; }
+        if (HomeViewModel.SameShortcut(read.Text, _s.Settings.Hotkey))
+        {
+            TimedTestHotkeyMessage = $"{Words.Hotkey(read.Text)} is already used for manual recording. Pick a different one.";
+            return;
+        }
+
+        var error = HotkeyCapture.TryApply(read.Text, _s.Settings.TimedTestHotkey, _s.TimedTestHotkey.Register);
+        if (error is not null) { _s.TimedTestHotkey.Unregister(); TimedTestHotkeyMessage = error; return; }
+        _s.Settings.TimedTestHotkey = read.Text; _s.Settings.Save();
+        CapturingTimedTest = false; TimedTestHotkeyMessage = "";
+        _home.ApplyTimedTestHotkey();
+        Raise(nameof(TimedTestHotkeyKeys));
+        Toast?.Invoke($"Timed test shortcut changed to {Words.Hotkey(read.Text)}");
+    }
+
+    public int TimedTestSeconds
+    {
+        get => TimedTestRules.NormalizeSeconds(_s.Settings.TimedTestSeconds);
+        set
+        {
+            int next = TimedTestRules.NormalizeSeconds(value);
+            if (next == _s.Settings.TimedTestSeconds) return;
+            Save(() => _s.Settings.TimedTestSeconds = next,
+                 nameof(TimedTestSeconds), nameof(TimedTest30), nameof(TimedTest60), nameof(TimedTest120));
+            _home.RaiseTimedTestSettings();
+        }
+    }
+    public bool TimedTest30 { get => TimedTestSeconds == 30; set { if (value) TimedTestSeconds = 30; } }
+    public bool TimedTest60 { get => TimedTestSeconds == 60; set { if (value) TimedTestSeconds = 60; } }
+    public bool TimedTest120 { get => TimedTestSeconds == 120; set { if (value) TimedTestSeconds = 120; } }
+
+    public bool ShowNoticeTimer
+    {
+        get => _s.Settings.ShowNoticeTimer;
+        set => Save(() => _s.Settings.ShowNoticeTimer = value, nameof(ShowNoticeTimer));
     }
 
     // ---- start with Windows, notice, sounds, theme ---------------------------------------------------------------------
@@ -469,8 +547,9 @@ public sealed class SettingsViewModel : Observable
             sb.AppendLine($"{h.Gpu.Name} (driver {h.Gpu.Driver}), {h.Cpu}, {h.RamGb:0.#} GB memory, {h.Display.Width}x{h.Display.Height} at {h.Display.CurrentHz} Hz");
         sb.AppendLine($"Permission: {_home.Permission}. Recorder: {_s.Recorder.State}. Reads frames directly: {_s.Outside.Direct()}.");
         sb.AppendLine($"Hotkey: {_home.HotkeyText}{(_home.HasHotkeyError ? " (taken or not usable)" : "")}");
+        sb.AppendLine($"Timed test hotkey: {_home.TimedTestHotkeyText} ({TimedTestSeconds} s){(_home.HasTimedTestHotkeyError ? " (taken or not usable)" : "")}");
         var noticeState = !NoticeEnabled ? "off" : KeepNoticeWhileRecording ? "while recording" : "briefly";
-        sb.AppendLine($"Notice {noticeState}, sounds {(SoundsEnabled ? $"{Volume}%" : "off")}, longest recording {MaxMinutes} min.");
+        sb.AppendLine($"Notice {noticeState}, timer {(ShowNoticeTimer ? "on" : "off")}, sounds {(SoundsEnabled ? $"{Volume}%" : "off")}, longest recording {MaxMinutes} min.");
         sb.AppendLine().AppendLine("== Test recording").AppendLine(test);
         if (extra.Length > 0) sb.AppendLine().AppendLine("== Extra checks").AppendLine(extra.Trim());
         sb.AppendLine().AppendLine("== Recent log").AppendLine(log);

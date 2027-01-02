@@ -25,11 +25,13 @@ public class UiViewModelTests : IDisposable
     private sealed class Pill : INotice
     {
         public readonly List<(NoticeKind Kind, RecorderState? State)> Shown = new();
+        public readonly List<(NoticeKind Kind, string Detail, string? SubDetail, TimeSpan? Dwell)> Detailed = new();
         public readonly List<(NoticeKind Kind, string Detail, RecorderState? State)> Persistent = new();
         public readonly List<(NoticeKind Kind, string Detail)> Updated = new();
         public int Closes;
         public Func<RecorderState>? State;
-        public Task ShowAsync(NoticeKind kind, string detail, NoticeCorner corner) { Shown.Add((kind, State?.Invoke())); return Task.CompletedTask; }
+        public Task ShowAsync(NoticeKind kind, string detail, NoticeCorner corner) { Shown.Add((kind, State?.Invoke())); Detailed.Add((kind, detail, null, null)); return Task.CompletedTask; }
+        public Task ShowAsync(NoticeKind kind, string detail, string? subDetail, TimeSpan dwell, NoticeCorner corner) { Shown.Add((kind, State?.Invoke())); Detailed.Add((kind, detail, subDetail, dwell)); return Task.CompletedTask; }
         public void ShowPersistent(NoticeKind kind, string detail, NoticeCorner corner) => Persistent.Add((kind, detail, State?.Invoke()));
         public void Update(NoticeKind kind, string detail) => Updated.Add((kind, detail));
         public void Close() => Closes++;

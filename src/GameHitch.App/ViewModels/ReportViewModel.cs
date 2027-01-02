@@ -213,8 +213,11 @@ public sealed class ReportViewModel : Observable
         var a = d.Analysis; var s = a.Summary; var l = a.Limiter; var h = a.Hitches; var m = d.Meta;
         double leftOut = a.Excluded.Ranges.Sum(r => r.To - r.From);
         var when = Words.When(m.CreatedUtc.ToLocalTime(), DateTime.Now);
+        var testLabel = TimedTestRules.ReportLabel(m.TestSeconds, m.TestCompleted);
         WhenLine = (Words.CustomTitle(m) is { } title ? $"{title}, {when.Replace("Today", "today").Replace("Yesterday", "yesterday")}" : when) +
-                   $", {Words.Duration(m.DurationSec)} recorded" + (leftOut >= 1 ? $", {Words.Duration(leftOut)} left out" : "");
+                   $", {Words.Duration(m.DurationSec)} recorded" +
+                   (testLabel.Length > 0 ? $", {testLabel}" : "") +
+                   (leftOut >= 1 ? $", {Words.Duration(leftOut)} left out" : "");
         Headline = Words.Headline(l, h, s.AvgFps, s.P1Fps);
         Avg = Words.Num(s.AvgFps);
         Low = Words.Num(s.P1Fps);

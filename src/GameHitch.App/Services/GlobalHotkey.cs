@@ -63,3 +63,31 @@ public sealed class GlobalHotkey : IHotkey
 
     public void Dispose() { Unregister(); _src?.Dispose(); _src = null; }
 }
+
+/// <summary>No-op hotkey used when tests replace the primary hotkey without supplying a second one.</summary>
+public sealed class NoHotkey : IHotkey
+{
+    public event Action? Pressed { add { } remove { } }
+    public string? Current { get; private set; }
+    public string? Register(string hotkey) { Current = hotkey; return null; }
+    public void Unregister() => Current = null;
+    public void Dispose() { }
+}
+
+/// <summary>Runs periodic ticks on the WPF dispatcher thread for countdown and notice timers.</summary>
+public sealed class DispatcherTickSource : GameHitch.Core.ITickSource
+{
+    private readonly System.Windows.Threading.DispatcherTimer _timer = new();
+    public event Action? Tick;
+
+    public DispatcherTickSource() => _timer.Tick += (_, _) => Tick?.Invoke();
+
+    public void Start(TimeSpan interval)
+    {
+        _timer.Interval = interval;
+        if (!_timer.IsEnabled) _timer.Start();
+    }
+
+    public void Stop() => _timer.Stop();
+    public void Dispose() => _timer.Stop();
+}

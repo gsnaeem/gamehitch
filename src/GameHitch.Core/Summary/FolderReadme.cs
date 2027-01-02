@@ -60,5 +60,7 @@ public static class FolderReadme
           `schemaVersion`; it changes only when existing fields change meaning.
         - `telemetry`: min/avg/max over the analysed part. `gpuThrottlePct` is the share of readings in which the NVIDIA
           driver named each reason for holding clocks back (`idle` is normal when waiting for work).
+        - `testSeconds`, `testCompleted`, `timerShown`: set for timed tests (30, 60 or 120 seconds). `testSeconds` and
+          `testCompleted` are `null` for manual recordings; `timerShown` records whether the on-screen timer was shown.
         """.ReplaceLineEndings("\n");
 }

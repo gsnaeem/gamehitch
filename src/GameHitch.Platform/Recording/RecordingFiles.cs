@@ -11,7 +11,8 @@ using GameHitch.Platform.Telemetry;
 namespace GameHitch.Platform.Recording;
 
 /// <summary>One line of recordings/index.json.</summary>
-public sealed record IndexEntry(string Id, string Game, string StartedUtc, double DurationSec, double AvgFps, double P1Fps, string Limiter, string Confidence, int Stutters);
+public sealed record IndexEntry(string Id, string Game, string StartedUtc, double DurationSec, double AvgFps, double P1Fps, string Limiter, string Confidence, int Stutters,
+                                int? TestSeconds = null, bool? TestCompleted = null, bool? TimerShown = null);
 
 public sealed record RecordingIndex(int SchemaVersion, List<IndexEntry> Recordings);
 
@@ -175,6 +176,9 @@ public static class RecordingFiles
             FrameGen = set.GeneratedFramesSkipped > 0 ? true : settings?.FrameGen,
             Telemetry = telemetry,
             Changes = changes,
+            TestSeconds = meta.TestSeconds,
+            TestCompleted = meta.TestCompleted,
+            TimerShown = meta.TimerShown,
         }, analysis);
         return (summary, process.Frames, analysis);
     }
@@ -232,7 +236,8 @@ public static class RecordingFiles
     }
 
     private static IndexEntry Entry(RecordingSummary s) =>
-        new(s.Id, s.Game ?? s.Process, s.StartedUtc, s.DurationSec, s.Fps.Avg, s.Fps.P1, s.Limiter.Verdict, s.Limiter.Confidence, s.Hitches.Count);
+        new(s.Id, s.Game ?? s.Process, s.StartedUtc, s.DurationSec, s.Fps.Avg, s.Fps.P1, s.Limiter.Verdict, s.Limiter.Confidence, s.Hitches.Count,
+            s.TestSeconds, s.TestCompleted, s.TimerShown);
 
     private static string ReadShared(string path)
     {

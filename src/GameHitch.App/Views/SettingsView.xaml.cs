@@ -26,6 +26,21 @@ public partial class SettingsView : UserControl
 
     private void HotkeyLostFocus(object sender, KeyboardFocusChangedEventArgs e) => Model?.CancelCapture();
 
+    private void TimedTestHotkeyClick(object sender, RoutedEventArgs e) => Model?.StartTimedTestCapture();
+
+    private void TimedTestHotkeyKeyDown(object sender, KeyEventArgs e)
+    {
+        if (Model is not { CapturingTimedTest: true } model) return;
+        if (e.Key == Key.Tab && Keyboard.Modifiers is ModifierKeys.None or ModifierKeys.Shift) { model.CancelTimedTestCapture(); return; }
+        var key = e.Key == Key.System ? e.SystemKey : e.Key == Key.ImeProcessed ? e.ImeProcessedKey : e.Key;
+        var mods = Keyboard.Modifiers;
+        if (Keyboard.IsKeyDown(Key.LWin) || Keyboard.IsKeyDown(Key.RWin)) mods |= ModifierKeys.Windows;
+        model.PressTimedTest(key, mods);
+        e.Handled = true;
+    }
+
+    private void TimedTestHotkeyLostFocus(object sender, KeyboardFocusChangedEventArgs e) => Model?.CancelTimedTestCapture();
+
     // letting go of the volume slider, by mouse or key, plays the tone once
     private void VolumeMouseUp(object sender, MouseButtonEventArgs e) => Model?.PlayVolumeTone();
 

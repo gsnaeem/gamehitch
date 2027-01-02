@@ -3,6 +3,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using GameHitch.Core;
 using GameHitch.Core.Analysis;
 using GameHitch.Core.Settings;
 using GameHitch.Core.Summary;
@@ -95,6 +96,8 @@ public sealed class RecordingQueries
                 {
                     m.Id, Game = Game(m), StartedUtc = Utc(m.CreatedUtc), StartedLocal = Local(m.CreatedUtc),
                     DurationSec = s?.DurationSec ?? Math.Round(m.DurationSec, 1),
+                    RecordingType = TimedTestRules.TypeLabel(m.TestSeconds, m.TestCompleted),
+                    m.TestSeconds, m.TestCompleted, m.TimerShown,
                     AvgFps = s?.Fps.Avg, P1LowFps = s?.Fps.P1, StuttersPerMin = s?.Hitches.PerMin,
                     Limiter = s?.Limiter.Verdict, LimiterConfidence = s?.Limiter.Confidence,
                     Note = Note(m), Problem = problem,
@@ -128,7 +131,13 @@ public sealed class RecordingQueries
             var b = Find(after, game);
             RecordingMeta a;
             if (string.Equals(before, "previous", StringComparison.OrdinalIgnoreCase))
-                a = SettingsHistory.Previous(_store, b) ?? throw new QueryException("There is no earlier recording of the same game.");
+            {
+                var all = All();
+                var match = TimedTestRules.FindPreviousCompletedSameLength(b.ToTimedTestRecord(), all.Select(x => x.ToTimedTestRecord()));
+                a = (match is not null ? all.FirstOrDefault(x => x.Id == match.Id) : null)
+                    ?? SettingsHistory.Previous(_store, b)
+                    ?? throw new QueryException("There is no earlier recording of the same game.");
+            }
             else a = Find(before, game);
             if (a.Id.Equals(b.Id, StringComparison.OrdinalIgnoreCase)) throw new QueryException("before and after are the same recording.");
             var sa = Summary(a.Id); var sb = Summary(b.Id);
@@ -179,6 +188,8 @@ public sealed class RecordingQueries
             return Out(new
             {
                 m.Id, Game = Game(m), StartedUtc = Utc(m.CreatedUtc),
+                RecordingType = TimedTestRules.TypeLabel(m.TestSeconds, m.TestCompleted),
+                m.TestSeconds, m.TestCompleted, m.TimerShown,
                 view.Settings, view.SourceFile, view.SourceModifiedUtc, view.NamesVerified,
                 FoundUsing = captured?.Primary is { Files.Count: > 0 } p ? SettingsHistory.How(p.Method) : null,
                 view.DifferingFiles, Files = files,
@@ -223,7 +234,10 @@ public sealed class RecordingQueries
             }).ToList();
             return Out(new
             {
-                m.Id, FromSec = start, ToSec = start + span, SecondsPerPoint = width, Points = points,
+                m.Id,
+                RecordingType = TimedTestRules.TypeLabel(m.TestSeconds, m.TestCompleted),
+                m.TestSeconds, m.TestCompleted,
+                FromSec = start, ToSec = start + span, SecondsPerPoint = width, Points = points,
                 Notes = new[]
                 {
                     "t is seconds from the start of the recording. Hardware readings can be off by about a second.",
@@ -245,7 +259,10 @@ public sealed class RecordingQueries
             if (list.Count < Math.Min(want, s.Hitches.Count)) list = Parsed(m.Id).Longest!;
             return Out(new
             {
-                m.Id, Game = Game(m), Total = s.Hitches.Count, s.Hitches.PerMin, s.Hitches.MsLost,
+                m.Id, Game = Game(m),
+                RecordingType = TimedTestRules.TypeLabel(m.TestSeconds, m.TestCompleted),
+                m.TestSeconds, m.TestCompleted,
+                Total = s.Hitches.Count, s.Hitches.PerMin, s.Hitches.MsLost,
                 Stutters = list.Take(want).Select(h => new
                 {
                     AtSec = h.T, At = $"{(int)h.T / 60}:{(int)h.T % 60:00}", h.Ms, h.CpuMs, h.GpuMs, Measured = Clip(h.Label),
@@ -435,6 +452,8 @@ public sealed class RecordingQueries
         return new
         {
             m.Id, Game = Game(m), s.StartedUtc, s.DurationSec,
+            RecordingType = TimedTestRules.TypeLabel(m.TestSeconds, m.TestCompleted),
+            m.TestSeconds, m.TestCompleted, m.TimerShown,
             AnalysedSec = Math.Round(s.AnalysedRange.To - s.AnalysedRange.From - s.Excluded.Sum(x => x.To - x.From), 1),
             AvgFps = s.Fps.Avg, P1LowFps = s.Fps.P1, P01LowFps = s.Fps.P01, Stutters = s.Hitches.Count, StuttersPerMin = s.Hitches.PerMin,
             Limiter = s.Limiter.Verdict, LimiterConfidence = s.Limiter.Confidence, CappedAtFps = s.Presentation.Cap.Fps,
@@ -455,7 +474,10 @@ public sealed class RecordingQueries
         if (c.Outcome == ComparisonOutcome.DifferentGames) list.Add("These are different games, so the difference says nothing about a settings change.");
         if (a.CreatedUtc > b.CreatedUtc) list.Add("'before' was recorded after 'after'. Check the order.");
         double x = sa.DurationSec, y = sb.DurationSec;
-        if (Math.Abs(x - y) > 0.25 * Math.Max(x, y)) list.Add($"The recordings differ in length ({x:0} s and {y:0} s), so they may not cover the same play.");
+        var recA = a.ToTimedTestRecord(); var recB = b.ToTimedTestRecord();
+        list.AddRange(TimedTestRules.CompareCaveats(recA, recB));
+        if (!TimedTestRules.HasDifferentTestLengths(recA, recB) && Math.Abs(x - y) > 0.25 * Math.Max(x, y))
+            list.Add($"The recordings differ in length ({x:0} s and {y:0} s), so they may not cover the same play.");
         if (Math.Min(x, y) < 60) list.Add("A recording is shorter than a minute, so its numbers, the 1% low most of all, can easily be chance.");
         if (sa.System.Resolution is { } r1 && sb.System.Resolution is { } r2 && r1 != r2) list.Add($"The display resolution differs ({r1} and {r2}).");
         if (sa.Limiter.Verdict == "cap" || sb.Limiter.Verdict == "cap")

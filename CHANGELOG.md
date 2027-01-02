@@ -2,6 +2,16 @@
 
 All notable changes to GameHitch are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Timed test mode with a second global shortcut (**Ctrl+Shift+F10**, changeable in Settings) and selectable lengths of 30, 60 (default) or 120 seconds.
+- 5 second countdown notice before recording starts, sounds at the start and end, and a live countdown (or elapsed time for manual recordings when the notice stays up). One toggle in Settings (**Timer on notice**) turns the timer off.
+- Pressing either shortcut during the countdown cancels; pressing either during the run keeps the data and marks it **incomplete**.
+- After-test notice showing average FPS, 1% low, stutter count and, when an earlier completed test of the same game and length exists, the difference from it without claiming causation.
+- Recordings, summaries, `index.json`, `report.md`, lists and MCP tools now label timed tests (with length, completed/incomplete state and whether the timer was shown). Compare suggests the previous completed test of the same game and length and warns when lengths differ or a run is incomplete.
+
 ## [0.2.0] - 2026-12-27
 
 ### Changed
