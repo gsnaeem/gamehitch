@@ -24,6 +24,9 @@ public static class McpHost
         The limiter (gpu, cpu, cap, mixed, unknown) is an estimate from how busy the graphics card was, with a confidence. 'cap'
         means a frame limit or V-Sync held the frame rate. Say it is an estimate.
         Recordings can include menus, loading and different scenes. Two runs are only comparable if the play was similar.
+        Timed tests (recordingType "timed test" or "timed test (incomplete)") have a planned testSeconds length (30, 60 or 120),
+        a testCompleted flag, and timerShown (whether the on-screen timer was shown). Manual recordings have testSeconds null.
+        Incomplete tests or tests with different lengths should not be treated as direct comparisons.
         To test a setting, ask the player to change one thing at a time and record the same kind of play again. Suggest tests; do not
         promise a frame rate gain. A field that is missing or null was not captured: do not guess it.
 
@@ -75,7 +78,7 @@ public sealed class McpTools(RecordingQueries queries)
     private const string GameText = "Only with \"latest\": part of a game's name, to get the newest recording of that game.";
 
     [McpServerTool(Name = "list_recordings", Title = "List recordings", ReadOnly = true, Idempotent = true, OpenWorld = false, Destructive = false)]
-    [Description("Start here. Lists saved recordings, newest first: id, game, start time, length (seconds), average FPS, 1% low (FPS), stutters per minute, what limited the frame rate (an estimate) with its confidence, and the player's note.")]
+    [Description("Start here. Lists saved recordings, newest first: id, game, start time, length (seconds), whether it is a timed test (and completed/incomplete), average FPS, 1% low (FPS), stutters per minute, what limited the frame rate (an estimate) with its confidence, and the player's note.")]
     public string ListRecordings(
         [Description("Part of a game or program name. Leave out for all games.")] string? game = null,
         [Description("Only recordings from this date on, e.g. 2026-01-31 (this PC's local time).")] string? since = null,
@@ -88,9 +91,9 @@ public sealed class McpTools(RecordingQueries queries)
         [Description(GameText)] string? game = null) => Run(() => queries.Get(id, game));
 
     [McpServerTool(Name = "compare_recordings", Title = "Compare two recordings", ReadOnly = true, Idempotent = true, OpenWorld = false, Destructive = false)]
-    [Description("Use to judge whether a change helped. Gives both runs, the differences in FPS, 1% low and stutters per minute (change and percent), limiter, hardware use, the game settings and PC changes with values before and after, and caveats. Always pass the caveats on.")]
+    [Description("Use to judge whether a change helped. Gives both runs (including whether each is a timed test), the differences in FPS, 1% low and stutters per minute (change and percent), limiter, hardware use, the game settings and PC changes with values before and after, and caveats. Always pass the caveats on.")]
     public string CompareRecordings(
-        [Description("Id of the earlier run, \"previous\" for the run of the same game before 'after', or \"latest\".")] string before = "previous",
+        [Description("Id of the earlier run, \"previous\" for the previous completed timed test of the same game and length (or the run before 'after' for manual recordings), or \"latest\".")] string before = "previous",
         [Description("Id of the later run, or \"latest\".")] string after = "latest",
         [Description("Part of a game's name, used by \"latest\".")] string? game = null) => Run(() => queries.Compare(before, after, game));
 

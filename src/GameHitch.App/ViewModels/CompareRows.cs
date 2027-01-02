@@ -63,9 +63,17 @@ internal static class CompareRows
         var rows = new List<CompareStatRow>
         {
             new("Measured app", Words.AppName(a.Capture.Name), Words.AppName(b.Capture.Name)),
+            new("Recording type",
+                GameHitch.Core.TimedTestRules.DetailLabel(a.Meta.TestSeconds, a.Meta.TestCompleted),
+                GameHitch.Core.TimedTestRules.DetailLabel(b.Meta.TestSeconds, b.Meta.TestCompleted)),
             new("Recorded", Words.Duration(a.Meta.DurationSec), Words.Duration(b.Meta.DurationSec)),
             new("Time measured", Words.Duration(a.Analysis.AnalysedSec), Words.Duration(b.Analysis.AnalysedSec)),
         };
+        if (a.Meta.TimerShown is not null || b.Meta.TimerShown is not null)
+        {
+            static string Timer(bool? shown) => shown switch { true => "Shown", false => "Hidden", _ => "Not recorded" };
+            rows.Add(new("Notice timer", Timer(a.Meta.TimerShown), Timer(b.Meta.TimerShown)));
+        }
         if (a.Meta.RangeFrom > 0 || a.Meta.RangeTo > 0 || b.Meta.RangeFrom > 0 || b.Meta.RangeTo > 0)
             rows.Add(new("Trimmed to", Range(a), Range(b)));
         if (a.Analysis.Excluded.Ranges.Count > 0 || b.Analysis.Excluded.Ranges.Count > 0)

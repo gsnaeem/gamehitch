@@ -30,6 +30,7 @@ internal static class Screenshot
     }
     private sealed class Silent : ISounds { public void Play(Cue cue, int volume) { } }
     private sealed class NoStartup : IStartup { public bool Enabled { get; private set; } = true; public void Set(bool on) => Enabled = on; }
+    private sealed class NoTicks : GameHitch.Core.ITickSource { public event Action? Tick { add { } remove { } } public void Start(TimeSpan interval) { } public void Stop() { } public void Dispose() { } }
 
     private sealed class Offline : System.Net.Http.HttpMessageHandler
     {
@@ -46,6 +47,7 @@ internal static class Screenshot
         "compare", "compare-all", "compare-nochange", "compare-legacy", "compare-diffgames", "compare-missingframes", "compare-empty", "settings", "settings-advanced",
         "find-start", "find-forget", "find-change", "find-working", "find-results", "find-none", "find-file", "find-problem", "find-done", "find-recording",
         "settings-check", "dialog-delete", "dialog-quit", "dialog-tray", "tray", "overlay-recording", "overlay-saved", "overlay-error",
+        "overlay-countdown", "overlay-timed-running", "overlay-manual-elapsed", "overlay-timed-done", "overlay-timed-incomplete",
     };
 
     public static async Task RunAsync(string outDir, string[] args)
@@ -65,7 +67,8 @@ internal static class Screenshot
             var hotkey = new FakeHotkey();
             var outside = new Outside
             {
-                Hotkey = () => hotkey, Sounds = () => new Silent(), Startup = () => new NoStartup(),
+                Hotkey = () => hotkey, TimedTestHotkey = () => new FakeHotkey(), TickSource = () => new NoTicks(),
+                Sounds = () => new Silent(), Startup = () => new NoStartup(),
                 Hardware = () => new HardwareInfo(new GpuInfo("NVIDIA GeForce RTX 3080 Ti", "NVIDIA", 12L << 30, ""), "AMD Ryzen 7 5800X", 32,
                                                   new DisplayInfo(2560, 1440, 165, 165, "demo")),
                 Direct = () => true, PendingSignOut = () => false,
@@ -112,11 +115,45 @@ internal static class Screenshot
     {
         if (screen.StartsWith("overlay-"))
         {
-            var kind = screen.EndsWith("recording") ? NoticeKind.Recording : screen.EndsWith("saved") ? NoticeKind.Saved : NoticeKind.Failed;
             var pill = new NoticePill { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            pill.Set(kind, kind == NoticeKind.Recording ? "Ctrl+Shift+F9 to stop" : kind == NoticeKind.Saved ? "Battlefield 6" : "Open GameHitch");
+            int canvasWidth = 420;
+            switch (screen)
+            {
+                case "overlay-recording":
+                    pill.Set(NoticeKind.Recording, "Ctrl+Shift+F9 to stop");
+                    break;
+                case "overlay-saved":
+                    pill.Set(NoticeKind.Saved, "Battlefield 6");
+                    break;
+                case "overlay-countdown":
+                    pill.Set(NoticeKind.Countdown, GameHitch.Core.TimedTestRules.FormatCountdown(4, 60));
+                    break;
+                case "overlay-timed-running":
+                    pill.Set(NoticeKind.Recording, GameHitch.Core.TimedTestRules.FormatTimeLeft(42));
+                    break;
+                case "overlay-manual-elapsed":
+                    pill.Set(NoticeKind.Recording, "1:23 · Ctrl+Shift+F9 to stop");
+                    break;
+                case "overlay-timed-done":
+                {
+                    var text = GameHitch.Core.TimedTestRules.FormatResultNotice(60, true, new(128, 94, 2), new(122, 96, 3));
+                    pill.Set(NoticeKind.Saved, text.Detail, text.SubDetail);
+                    canvasWidth = 520;
+                    break;
+                }
+                case "overlay-timed-incomplete":
+                {
+                    var text = GameHitch.Core.TimedTestRules.FormatResultNotice(60, false, new(118, 86, 4), null);
+                    pill.Set(NoticeKind.Incomplete, text.Detail, text.SubDetail);
+                    canvasWidth = 520;
+                    break;
+                }
+                default:
+                    pill.Set(NoticeKind.Failed, "Open GameHitch");
+                    break;
+            }
             var game = new Border { Background = new SolidColorBrush(Color.FromRgb(0x5B, 0x66, 0x72)), Child = pill };
-            return await Capture(game, 420, 100, scale);
+            return await Capture(game, canvasWidth, 100, scale);
         }
 
         var cacheFile = Path.Combine(Path.GetTempPath(), "gb-cache-" + Guid.NewGuid().ToString("N")[..8] + ".json");

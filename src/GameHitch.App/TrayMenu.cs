@@ -10,13 +10,15 @@ public static class TrayMenu
     {
         var home = shell.Home;
         var menu = new ContextMenu { MinWidth = 240 };
-        string status = home.State == RecorderState.Recording ? "Recording" : shell.RailStatus;
+        bool recording = home.State == RecorderState.Recording;
+        bool counting = home.IsCountingDown;
+        string status = recording ? "Recording" : counting ? "Starting test" : shell.RailStatus;
         menu.Items.Add(new MenuItem { Header = $"{status} · {home.HotkeyText}", IsEnabled = false });
         menu.Items.Add(new Separator());
 
-        bool recording = home.State == RecorderState.Recording;
-        var toggle = Menus.Item(recording ? "Stop recording" : "Start recording", () => _ = home.ToggleAsync(), home.HotkeyText);
-        toggle.IsEnabled = home.State is RecorderState.Ready or RecorderState.Recording;
+        var toggle = Menus.Item(counting ? "Cancel timed test" : recording ? "Stop recording" : "Start recording",
+                                () => _ = home.ToggleAsync(), home.HotkeyText);
+        toggle.IsEnabled = counting || home.State is RecorderState.Ready or RecorderState.Recording;
         menu.Items.Add(toggle);
         var last = Menus.Item("Latest result", latest);
         last.IsEnabled = shell.Library.Latest is not null;

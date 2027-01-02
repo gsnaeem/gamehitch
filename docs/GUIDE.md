@@ -5,8 +5,9 @@
 1. Open GameHitch and wait for **Ready to record** on the Home page. GameHitch can stay in the tray while you play.
 2. Start your game however you like. GameHitch does not launch games.
 3. In the scene you want to measure, press **Ctrl+Shift+F9**. You hear a sound and a small notice appears in a corner of the screen. Press it again to stop. The report is then ready in GameHitch. You can change the hotkey in Settings. A recording stops by itself after 2 hours unless you stop it sooner.
-4. Open **Recordings** and pick a recording to read its report. The buttons at the top compare it, copy it for an AI assistant or delete it.
-5. To compare two settings, change one setting, record the same kind of play again, then open **Compare** and choose the two recordings.
+4. For a repeatable run of a fixed length, press **Ctrl+Shift+F10** (changeable in Settings). You get a 5 second countdown in the notice, then recording starts for 30, 60 (default) or 120 seconds, with a sound at the start and end. Press either shortcut during the countdown to cancel, or during the run to stop early and keep the data as **incomplete**.
+5. Open **Recordings** and pick a recording to read its report. Timed tests are labelled with their length (and **incomplete** if stopped early). The buttons at the top compare it, copy it for an AI assistant or delete it.
+6. To compare two settings, change one setting, record the same kind of play again, then open **Compare** and choose the two recordings. For a timed test, Compare suggests the previous completed test of the same game and length, and warns if lengths differ or a run is incomplete.
 
 **Games with strict anti-cheat** (Battlefield 6, for example): start GameHitch and wait for **Ready to record** *before* you start the game. Some anti-cheat systems stop Windows from starting a frame-timing session once the game is running. If the game opened before GameHitch was ready, GameHitch shows a message saying so.
 
@@ -45,7 +46,7 @@
 GameHitch reads frame timing from Windows' own event tracing (ETW), through Intel **PresentMon** 2.6.0, which is bundled with it and runs as a separate program.
 
 - GameHitch does not inject code into a game or hook it. It does not change game files, and it installs no driver.
-- The "Recording" and "Saved" notice is an ordinary small window of GameHitch's own (clicks pass through it and it never takes focus). It is not drawn by the game. In Settings you can set it to **Off**, **Briefly** (default, about a second and a half), or **While recording** (stays up until you stop, which may slightly affect frame pacing on some games).
+- The "Recording" and "Saved" notice is an ordinary small window of GameHitch's own (clicks pass through it and it never takes focus). It is not drawn by the game. In Settings you can set it to **Off**, **Briefly** (default, about a second and a half), or **While recording** (stays up until you stop, which may slightly affect frame pacing on some games). **Timer on notice** shows the time left during timed tests, or the time elapsed during manual recordings when the notice stays up; turn it off to hide both timers.
 - GameHitch reads the game's settings files, read-only, when a recording starts, when it stops, and after the game closes. It keeps the graphics values.
 - To know where games keep their settings, GameHitch downloads a public list from GitHub about once a week: the [Ludusavi Manifest](https://github.com/mtkennerly/ludusavi-manifest). Your games are looked up in it on your PC. The request says nothing about you or your games, though GitHub sees your IP address, as with any download. You can turn this off in Settings, under Advanced, which also deletes the downloaded copy.
 - No anti-cheat company has reviewed or approved GameHitch, and we have not verified how PresentMon behaves alongside anti-cheat software. Do not treat GameHitch as guaranteed safe. If you are unsure whether a game's anti-cheat allows it, check with the game's publisher before you use it.

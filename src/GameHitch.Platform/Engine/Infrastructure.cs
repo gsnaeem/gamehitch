@@ -36,6 +36,10 @@ public sealed class AppSettings
 {
     /// <summary>One hotkey starts AND stops a recording.</summary>
     public string Hotkey { get; set; } = "CTRL+SHIFT+F9";
+    /// <summary>Second global shortcut that runs a timed test (5 s lead-in, fixed length).</summary>
+    public string TimedTestHotkey { get; set; } = "CTRL+SHIFT+F10";
+    /// <summary>Timed test length in seconds: 30, 60 (default) or 120.</summary>
+    public int TimedTestSeconds { get; set; } = TimedTestMachine.DefaultTestSeconds;
     /// <summary>Safety stop for a forgotten recording (a 2 h recording is ~250 MB).</summary>
     public int MaxRecordMinutes { get; set; } = 120;
     /// <summary>Goal the analysis is judged against: Visuals (60), Balanced (90), Performance (monitor Hz).</summary>
@@ -48,6 +52,8 @@ public sealed class AppSettings
     public bool NoticeEnabled { get; set; } = true;
     /// <summary>Keep the click-through "Recording" notice on screen until recording stops.</summary>
     public bool KeepNoticeWhileRecording { get; set; }
+    /// <summary>Show the countdown during timed tests and the elapsed time when the notice stays up.</summary>
+    public bool ShowNoticeTimer { get; set; } = true;
     /// <summary>"TopLeft", "TopRight", "BottomLeft" or "BottomRight".</summary>
     public string NoticeCorner { get; set; } = "TopRight";
     public bool SoundsEnabled { get; set; } = true;

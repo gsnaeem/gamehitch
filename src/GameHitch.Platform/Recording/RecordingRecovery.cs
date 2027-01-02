@@ -9,7 +9,8 @@ namespace GameHitch.Platform.Recording;
 internal static class RecordingBuilder
 {
     public static RecordingMeta Build(string id, DateTime createdUtc, CaptureSet set, Func<IReadOnlyList<GameRecord>> games, Func<HardwareInfo> hardware,
-                                      Action<string> log, bool captureMachine = false)
+                                      Action<string> log, bool captureMachine = false,
+                                      int? testSeconds = null, bool? testCompleted = null, bool? timerShown = null)
     {
         T? Optional<T>(string what, Func<T> get)
         {
@@ -26,6 +27,9 @@ internal static class RecordingBuilder
             DurationSec = pick.DurationSec, Frames = pick.Frames.Count, RefreshHz = hw?.Display.MaxHzAtResolution ?? 0, Gpu = hw?.Gpu.Name ?? "", Cpu = hw?.Cpu ?? "",
             Processes = set.Processes.Select(p => new ProcessInfo { Name = p.Name, Pid = p.Pid, Swap = p.Swap, Frames = p.Frames.Count, DurationSec = p.DurationSec }).ToList(),
             Machine = captureMachine ? Optional("system details", () => MachineInfo.Capture(hw)) : null,
+            TestSeconds = testSeconds,
+            TestCompleted = testSeconds is null ? null : testCompleted == true,
+            TimerShown = timerShown,
         };
         meta.Title = $"{(meta.GameName.Length > 0 ? meta.GameName : meta.Process)} · {meta.CreatedUtc.ToLocalTime():MMM d, HH:mm}";
         try
@@ -81,7 +85,9 @@ public static class RecordingRecovery
 
             if (!PresentMonCsv.HasFrameRows(csv)) { log($"Unfinished recording {id} has no frames; left in {dir}."); return false; }
             var set = PresentMonCsv.ReadAll(csv);                       // tolerates a truncated last line
-            var meta = RecordingBuilder.Build(id, StartTime(id, hold, csv), set, () => games, hardware, log);
+            var started = StartInfo(id, hold, csv);
+            var meta = RecordingBuilder.Build(id, started.CreatedUtc, set, () => games, hardware, log,
+                                              testSeconds: started.TestSeconds, testCompleted: started.TestSeconds is null ? null : false, timerShown: started.TimerShown);
             store.Save(meta);
             store.DeleteMarker(id);
             log($"Recovered unfinished recording {id}: {meta.Process}, {meta.Frames:N0} frames, {meta.DurationSec:0} s.");
@@ -91,15 +97,16 @@ public static class RecordingRecovery
     }
 
     /// <summary>From the marker, else from the folder name (local time), else from the file.</summary>
-    private static DateTime StartTime(string id, FileStream? marker, string csv)
+    private static (DateTime CreatedUtc, int? TestSeconds, bool? TimerShown) StartInfo(string id, FileStream? marker, string csv)
     {
         if (marker is not null)
         {
-            try { if (System.Text.Json.JsonSerializer.Deserialize<RecordingMeta>(marker) is { CreatedUtc.Year: > 1 } m) return m.CreatedUtc; }
+            try { if (System.Text.Json.JsonSerializer.Deserialize<RecordingMeta>(marker) is { CreatedUtc.Year: > 1 } m) return (m.CreatedUtc, m.TestSeconds, m.TimerShown); }
             catch (System.Text.Json.JsonException) { /* cut off by the crash */ }
         }
-        return DateTime.TryParseExact(id, "yyyyMMdd-HHmmss-fff", System.Globalization.CultureInfo.InvariantCulture,
-                                      System.Globalization.DateTimeStyles.AssumeLocal | System.Globalization.DateTimeStyles.AdjustToUniversal, out var t)
+        var created = DateTime.TryParseExact(id, "yyyyMMdd-HHmmss-fff", System.Globalization.CultureInfo.InvariantCulture,
+                                             System.Globalization.DateTimeStyles.AssumeLocal | System.Globalization.DateTimeStyles.AdjustToUniversal, out var t)
             ? t : File.GetCreationTimeUtc(csv);
+        return (created, null, null);
     }
 }

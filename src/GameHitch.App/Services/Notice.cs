@@ -4,12 +4,14 @@ using System.Windows.Threading;
 
 namespace GameHitch.App;
 
-public enum NoticeKind { Recording, Saved, Failed, NoFrames }
+public enum NoticeKind { Recording, Saved, Failed, NoFrames, Countdown, Incomplete }
 
 public interface INotice
 {
     /// <summary>Shows the pill for <see cref="Notice.Dwell"/> and closes it; completes once it is gone.</summary>
     Task ShowAsync(NoticeKind kind, string detail, NoticeCorner corner);
+    /// <summary>Shows the pill with an optional second line for <paramref name="dwell"/> and closes it; completes once it is gone.</summary>
+    Task ShowAsync(NoticeKind kind, string detail, string? subDetail, TimeSpan dwell, NoticeCorner corner);
     /// <summary>Shows the pill until <see cref="Close"/> or another show call replaces it.</summary>
     void ShowPersistent(NoticeKind kind, string detail, NoticeCorner corner);
     /// <summary>Updates the currently open pill in place without closing or reopening its window.</summary>
@@ -20,6 +22,7 @@ public interface INotice
 public sealed class NoNotice : INotice
 {
     public Task ShowAsync(NoticeKind kind, string detail, NoticeCorner corner) => Task.CompletedTask;
+    public Task ShowAsync(NoticeKind kind, string detail, string? subDetail, TimeSpan dwell, NoticeCorner corner) => Task.CompletedTask;
     public void ShowPersistent(NoticeKind kind, string detail, NoticeCorner corner) { }
     public void Update(NoticeKind kind, string detail) { }
     public void Close() { }
@@ -32,6 +35,7 @@ public sealed class NoNotice : INotice
 public sealed class Notice : INotice
 {
     public static readonly TimeSpan Dwell = TimeSpan.FromSeconds(1.5);
+    public static readonly TimeSpan ResultDwell = TimeSpan.FromSeconds(6);
     private const int GWL_EXSTYLE = -20;
     private const long WS_EX_TRANSPARENT = 0x20, WS_EX_TOOLWINDOW = 0x80, WS_EX_LAYERED = 0x80000, WS_EX_NOACTIVATE = 0x08000000;
     private const uint SWP_NOACTIVATE = 0x10, SWP_SHOWWINDOW = 0x40;
@@ -43,10 +47,12 @@ public sealed class Notice : INotice
     private double _scale;
     private TaskCompletionSource? _gone;
 
-    public Task ShowAsync(NoticeKind kind, string detail, NoticeCorner corner)
+    public Task ShowAsync(NoticeKind kind, string detail, NoticeCorner corner) => ShowAsync(kind, detail, null, Dwell, corner);
+
+    public Task ShowAsync(NoticeKind kind, string detail, string? subDetail, TimeSpan dwell, NoticeCorner corner)
     {
-        var (window, gone) = Open(kind, detail, corner);
-        var timer = new DispatcherTimer { Interval = Dwell };
+        var (window, gone) = Open(kind, detail, corner, subDetail);
+        var timer = new DispatcherTimer { Interval = dwell };
         timer.Tick += (_, _) => { timer.Stop(); if (ReferenceEquals(_window, window)) Close(); };
         timer.Start();
         return gone.Task;
@@ -61,11 +67,11 @@ public sealed class Notice : INotice
         Position();
     }
 
-    private (Window Window, TaskCompletionSource Gone) Open(NoticeKind kind, string detail, NoticeCorner corner)
+    private (Window Window, TaskCompletionSource Gone) Open(NoticeKind kind, string detail, NoticeCorner corner, string? subDetail = null)
     {
         Close();
         var pill = new NoticePill();
-        pill.Set(kind, detail);
+        pill.Set(kind, detail, subDetail);
         var (area, scale) = Native.ForegroundMonitor();
         var window = new Window
         {

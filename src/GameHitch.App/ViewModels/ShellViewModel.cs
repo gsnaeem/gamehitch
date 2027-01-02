@@ -1,4 +1,5 @@
 using System.Windows.Input;
+using GameHitch.Core;
 using GameHitch.Platform.Recording;
 
 namespace GameHitch.App;
@@ -36,6 +37,8 @@ public sealed class ShellViewModel : Observable
         Analyser = new Analyser(s);
         Library = new LibraryViewModel(s, Analyser, cache);
         Home = new HomeViewModel(s, Library, notice);
+        Home.MeasureStats = MeasureTimedTestAsync;
+        Home.FindPreviousStats = FindPreviousTimedTestStatsAsync;
         Library.Busy = () => s.Recorder.State is RecorderState.Starting or RecorderState.Recording or RecorderState.Saving or RecorderState.Testing;
         Report = new ReportViewModel(s, Analyser, Library);
         Compare = new CompareViewModel(s, Analyser, Library);
@@ -90,7 +93,11 @@ public sealed class ShellViewModel : Observable
 
     public void Go(Page p)
     {
-        if (Page == Page.Settings && p != Page.Settings) Settings.CancelCapture();
+        if (Page == Page.Settings && p != Page.Settings)
+        {
+            Settings.CancelCapture();
+            Settings.CancelTimedTestCapture();
+        }
         Page = p;
         if (p == Page.Settings) _ = Settings.RefreshAgentsAsync();
     }
@@ -106,6 +113,24 @@ public sealed class ShellViewModel : Observable
         // never takes focus: the report is simply waiting when the user comes back
         if (!WindowActive() || Page is Page.Home or Page.Recordings) OpenReport(m);
         else ShowToast($"Saved your {Words.GameName(m)} recording. It's in Recordings.");
+    }
+
+    private async Task<TimedTestStats?> MeasureTimedTestAsync(RecordingMeta m)
+    {
+        var analysed = await Analyser.Run(m);
+        return new TimedTestStats(analysed.Analysis.Summary.AvgFps, analysed.Analysis.Summary.P1Fps, analysed.Analysis.Hitches.Count);
+    }
+
+    private async Task<TimedTestStats?> FindPreviousTimedTestStatsAsync(RecordingMeta m)
+    {
+        var all = await Task.Run(() => Services.Store.List());
+        var prev = TimedTestRules.FindPreviousCompletedSameLength(m.ToTimedTestRecord(), all.Select(x => x.ToTimedTestRecord()));
+        if (prev is null) return null;
+        if (Library.Rows.FirstOrDefault(r => r.Meta.Id == prev.Id)?.Facts is { } cached)
+            return new TimedTestStats(cached.Avg, cached.P1, cached.Stutters);
+        var prevMeta = all.First(x => x.Id == prev.Id);
+        var analysed = await Analyser.Run(prevMeta, keep: false);
+        return new TimedTestStats(analysed.Analysis.Summary.AvgFps, analysed.Analysis.Summary.P1Fps, analysed.Analysis.Hitches.Count);
     }
 
     /// <summary>The game's settings arrive a moment after a recording is saved, and again after the game closes.</summary>
@@ -130,7 +155,7 @@ public sealed class ShellViewModel : Observable
     // ---- rail -------------------------------------------------------------------------------------------------------
     public bool IsRecording => Home.State == RecorderState.Recording;
     public bool NeedsAttention => Home.HasProblem;
-    public string RailStatus => IsRecording ? "Recording" : Home.State == RecorderState.Saving ? "Saving" : Home.HasProblem ? "Needs attention" : Home.IsStarting ? "Starting" : "Ready";
+    public string RailStatus => IsRecording ? "Recording" : Home.IsCountingDown ? "Starting test" : Home.State == RecorderState.Saving ? "Saving" : Home.HasProblem ? "Needs attention" : Home.IsStarting ? "Starting" : "Ready";
     public string RailTone => IsRecording ? "Bad" : NeedsAttention ? "Warn" : "Good";
     public string Gpu => Services.Hardware is { } h ? h.Gpu.Name.Replace("NVIDIA ", "").Replace("AMD ", "").Replace("(R)", "").Replace("(TM)", "") : "Reading your PC…";
     public string Cpu => Services.Hardware?.Cpu.Replace("AMD ", "").Replace("Intel(R) ", "").Replace("Intel ", "").Replace("(R)", "").Replace("(TM)", "").Split(" @")[0].Replace(" 8-Core Processor", "").Trim() ?? "";

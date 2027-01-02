@@ -43,8 +43,15 @@ public sealed class RecordingMeta
     public SettingsSnapshot? Settings { get; set; }
     /// <summary>The PC when the recording was saved; null for older and recovered recordings.</summary>
     public MachineInfo? Machine { get; set; }
+    /// <summary>Planned timed test length in seconds (30, 60 or 120); null for a manual recording.</summary>
+    public int? TestSeconds { get; set; }
+    /// <summary>For a timed test: true when it ran to completion, false when stopped early or interrupted; null for manual.</summary>
+    public bool? TestCompleted { get; set; }
+    /// <summary>Whether the on-screen timer was shown during the recording; null for older recordings.</summary>
+    public bool? TimerShown { get; set; }
 
     public string DisplayName => string.IsNullOrWhiteSpace(Title) ? $"{(GameName.Length > 0 ? GameName : Process)} · {CreatedUtc.ToLocalTime():MMM d, HH:mm}" : Title;
+    public TimedTestRecord ToTimedTestRecord() => new(Id, CreatedUtc, GameId, Process, DurationSec, TestSeconds, TestCompleted);
 }
 
 public sealed class RecordingStore
@@ -98,11 +105,20 @@ public sealed class RecordingStore
     /// Marks a recording as started. The returned handle is held while recording: Windows releases it if the app dies, which is
     /// how recovery tells an unfinished recording from one in progress. Close it, then call <see cref="DeleteMarker"/> once saved.
     /// </summary>
-    public FileStream WriteMarker(string id, DateTime createdUtc)
+    public FileStream WriteMarker(string id, DateTime createdUtc, int? testSeconds = null, bool? timerShown = null)
     {
         Dir(id);
         var fs = new FileStream(MarkerPath(id), FileMode.Create, FileAccess.Write, FileShare.Read);
-        try { JsonSerializer.Serialize(fs, new RecordingMeta { Id = id, CreatedUtc = createdUtc }, Json); fs.Flush(flushToDisk: true); }
+        try
+        {
+            var marker = new RecordingMeta
+            {
+                Id = id, CreatedUtc = createdUtc, TestSeconds = testSeconds,
+                TestCompleted = testSeconds is null ? null : false, TimerShown = timerShown,
+            };
+            JsonSerializer.Serialize(fs, marker, Json);
+            fs.Flush(flushToDisk: true);
+        }
         catch { fs.Dispose(); throw; }
         return fs;
     }

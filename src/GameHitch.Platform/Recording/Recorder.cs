@@ -8,6 +8,9 @@ namespace GameHitch.Platform.Recording;
 
 public enum RecorderState { NotArmed, Arming, Ready, Starting, Recording, Saving, Testing }
 
+/// <summary>Optional metadata recorded with a capture run.</summary>
+public sealed record RecordingOptions(int? TestSeconds = null, bool? TimerShown = null);
+
 /// <summary>
 /// Records PresentMon frame data for ALL processes from one hotkey press until the next (or a safety timeout), then picks the game's
 /// process, saves the recording and raises <see cref="Saved"/>. It never launches, hooks, or opens a handle to any game:
@@ -35,6 +38,10 @@ public sealed class Recorder : IAsyncDisposable
     private CancellationTokenSource? _safetyCts;
     private FileStream? _marker;                    // held while a recording is unfinished (see RecordingStore.WriteMarker)
     private string? _writeError;                    // the recording's file could not be written completely
+    private int? _testSeconds;                      // planned timed test length; null for a manual recording
+    private bool? _timerShown;                      // whether the on-screen timer was shown during this recording
+    private bool _testCompletedRequested;           // true only when the timed test stopped at full length
+    private bool _standbyLost;                      // true when the always-on capture died during the recording
     private TaskCompletionSource? _starting;
     private volatile bool _disposed;
 
@@ -305,7 +312,7 @@ public sealed class Recorder : IAsyncDisposable
         finally { Interlocked.Exchange(ref _restarting, 0); }
     }
 
-    public async Task StartAsync(AppSettings settings)
+    public async Task StartAsync(AppSettings settings, RecordingOptions? options = null)
     {
         var starting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         lock (_gate)
@@ -318,6 +325,10 @@ public sealed class Recorder : IAsyncDisposable
             _done = new TaskCompletionSource<RecordingMeta?>(TaskCreationOptions.RunContinuationsAsynchronously);
             _stopping = 0;
             _captureLost = _endedEarly = null;
+            _testSeconds = options?.TestSeconds;
+            _timerShown = options?.TimerShown;
+            _testCompletedRequested = false;
+            _standbyLost = false;
         }
         Notify();
         try
@@ -329,9 +340,11 @@ public sealed class Recorder : IAsyncDisposable
                 _session = null;
                 Settings(() => _session = _settings?.Begin());                             // reads in the background
                 _writeError = null;
-                try { _marker = _store.WriteMarker(_id, _startedUtc); }
+                try { _marker = _store.WriteMarker(_id, _startedUtc, _testSeconds, _timerShown); }
                 catch (Exception ex) { Log?.Invoke("Could not write the recording marker: " + ex.Message); }
                 maxMinutes = Math.Clamp(settings.MaxRecordMinutes, 1, 360);
+                if (_testSeconds is int testSec)
+                    maxMinutes = Math.Clamp(Math.Max(maxMinutes, (int)Math.Ceiling(testSec / 60.0) + 1), 1, 360);
 
                 _segment = await TryStandbyAsync();
                 if (_segment)
@@ -453,6 +466,7 @@ public sealed class Recorder : IAsyncDisposable
                 if (_segment && _host is { StandbyAlive: false })
                 {
                     Log?.Invoke("The always-on capture stopped unexpectedly; saving what was recorded.");
+                    _standbyLost = true;
                     _ = StopAsync();
                     return;
                 }
@@ -495,7 +509,7 @@ public sealed class Recorder : IAsyncDisposable
     }
 
     /// <summary>Stops the recording and returns it once saved (or null if nothing was recorded).</summary>
-    public async Task<RecordingMeta?> StopAsync()
+    public async Task<RecordingMeta?> StopAsync(bool? testCompleted = null)
     {
         TaskCompletionSource<RecordingMeta?> done; bool first;
         lock (_gate)
@@ -503,7 +517,12 @@ public sealed class Recorder : IAsyncDisposable
             if (_done is null || State is not (RecorderState.Recording or RecorderState.Saving)) return null;
             done = _done;
             first = State == RecorderState.Recording && _stopping == 0;                  // else: hotkey + safety stop, or already saving
-            if (first) { _stopping = 1; State = RecorderState.Saving; }
+            if (first)
+            {
+                _stopping = 1;
+                State = RecorderState.Saving;
+                if (_testSeconds is not null) _testCompletedRequested = testCompleted == true;
+            }
         }
         if (!first) return await done.Task.WaitAsync(TimeSpan.FromMinutes(5));
         Notify();
@@ -570,7 +589,10 @@ public sealed class Recorder : IAsyncDisposable
             }
 
             var set = await Task.Run(() => PresentMonCsv.ReadAll(_csv));
-            var built = RecordingBuilder.Build(_id, _startedUtc, set, _games, _hardware, m => Log?.Invoke(m), captureMachine: true);
+            bool? testCompleted = _testSeconds is null ? null
+                : (_testCompletedRequested && _endedEarly is null && _writeError is null && _captureLost is null && !_standbyLost);
+            var built = RecordingBuilder.Build(_id, _startedUtc, set, _games, _hardware, m => Log?.Invoke(m), captureMachine: true,
+                                               testSeconds: _testSeconds, testCompleted: testCompleted, timerShown: _timerShown);
             _store.Save(built);
             meta = built;
             ReleaseMarker();
