@@ -29,7 +29,12 @@ internal static class GuardedFile
     }
 
     /// <summary>Whether the file may be read (and written): inside its folder, no link below it, not in the cloud only.</summary>
-    public static ChangeProblem Check(SourceFile source, bool forWriting)
+    public static ChangeProblem Check(SourceFile source, bool forWriting) => Check(source, forWriting, missing: false);
+
+    /// <summary>Whether a file that is gone may be made again in its place: nothing is there, and its folder is sound.</summary>
+    public static ChangeProblem CheckMissing(SourceFile source) => Check(source, forWriting: true, missing: true);
+
+    private static ChangeProblem Check(SourceFile source, bool forWriting, bool missing)
     {
         try
         {
@@ -39,6 +44,17 @@ internal static class GuardedFile
                 || !System.IO.Path.GetFullPath(path).Equals(path, StringComparison.OrdinalIgnoreCase)
                 || !path.StartsWith(root + @"\", StringComparison.OrdinalIgnoreCase)) return ChangeProblem.UnsafePath;
             if (System.IO.Path.GetFileName(path).Equals("Engine.ini", StringComparison.OrdinalIgnoreCase)) return ChangeProblem.ProtectedFile;
+
+            if (missing)
+            {
+                var folder = new DirectoryInfo(System.IO.Path.GetDirectoryName(path)!);
+                if (File.Exists(path) || Directory.Exists(path) || !folder.Exists) return ChangeProblem.NoFile;
+                var relative = folder.FullName.Length > root.Length ? folder.FullName[root.Length..] : "";
+                return (folder.Attributes & Cloud) == 0 && FinalPath(folder.FullName) is { } at && FinalPath(root) is { } top
+                       && !top.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase)
+                       && at.TrimEnd('\\').Equals(top.TrimEnd('\\') + relative, StringComparison.OrdinalIgnoreCase)
+                    ? ChangeProblem.None : ChangeProblem.UnsafePath;
+            }
 
             var info = new FileInfo(path);
             if (!info.Exists) return ChangeProblem.NoFile;

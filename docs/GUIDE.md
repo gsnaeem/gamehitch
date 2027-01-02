@@ -63,16 +63,16 @@ A connected AI app can suggest a change to a game's graphics settings. This is o
 1. Ask the AI app for a change. It saves one suggestion, and no game file changes. A **Changes** page appears in GameHitch.
 2. **Changes** shows the setting, the old and new value, the full path of the file, and why it can't be applied right now, if it can't.
 3. Close the game, then click **Apply** or **Dismiss**. A suggestion expires after 24 hours.
-4. To go back, click **Undo**. It puts only that one value back, and keeps whatever else was saved since. It works even after you turn changes off.
+4. To go back, click **Undo**. It puts only that one value back, and keeps whatever else was saved since. It works even after you turn changes off. If the settings file has gone missing, Undo puts the copy from before the change back.
 5. Record the game again. After the game closes, GameHitch says whether the file still holds the new value.
 
 What it will change:
 
-- Only one value at a time, only for settings GameHitch knows about, only to a value it knows the setting accepts, and only where the setting already appears exactly once in the file.
-- Never while the game is running, and never if GameHitch can't tell.
+- Only one value at a time, only for settings GameHitch knows about, only to a value it knows the setting accepts, only from one it knows (a resolution scale of 0, the game's default, is left alone), and only where the setting already appears exactly once in the file.
+- Never while the game is running, and never if GameHitch can't tell. Any program running from the game's install folder counts as the game, so close its launcher and helpers too.
 - Never `Engine.ini`, the registry, read-only files, or files in the install folder of a game with anti-cheat.
 
-Before writing, GameHitch saves a copy of the whole settings file in `%LOCALAPPDATA%\GameHitch\changes`. It reads the file back after writing and restores the copy if anything else differs. The copies are unfiltered and stay on your PC; the MCP server never reads them out.
+Before writing, GameHitch saves a copy of the whole settings file in `%LOCALAPPDATA%\GameHitch\changes`. It reads the file back after writing and restores the copy if anything else differs. If another program saved the file just then, its save is left in place, or kept in that folder before anything is put over it. If the file can't be read back, the change is listed as **not checked** and can still be undone. Copies for changes that failed or weren't checked are never cleared out. The copies are unfiltered and stay on your PC; the MCP server never reads them out.
 
 A game may overwrite the change, or keep the setting somewhere else too. **No anti-cheat company has approved editing its files.** If you are unsure, change the setting in the game's own menu.
 

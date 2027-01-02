@@ -1,6 +1,8 @@
 using System.Text;
 using GameHitch.Core.Settings.Changes;
 using GameHitch.Platform.Recording;
+using GameHitch.Platform.SettingsCapture;
+using GameHitch.Core.Settings;
 
 namespace GameHitch.Platform.Changes;
 
@@ -85,16 +87,56 @@ public sealed class ChangeStore(string dataDirectory)
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 
-    /// <summary>Keeps the newest changes that can still be undone, and as many others; older ones go with their backups.</summary>
+    /// <summary>Where the changed file is, so that it can be made again if it goes missing. A path: it never leaves this PC.</summary>
+    internal void SaveTarget(string id, SourceFile file)
+    {
+        Directory.CreateDirectory(_folder);
+        var bytes = new UTF8Encoding(false).GetBytes(string.Join('\n', file.Path, file.Engine, file.Format));
+        RecordingStore.WriteAtomic(TargetPath(id), fs => fs.Write(bytes));
+    }
+
+    internal (string Path, string Engine, SettingsFormat Format)? ReadTarget(string id)
+    {
+        try
+        {
+            var info = new FileInfo(TargetPath(id));
+            if (!info.Exists || info.Length > ChangeJson.MaxBytes) return null;
+            var lines = File.ReadAllText(info.FullName).Split('\n');
+            return lines.Length == 3 && Enum.TryParse<SettingsFormat>(lines[2], out var format) ? (lines[0], lines[1], format) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    private string TargetPath(string id) => System.IO.Path.ChangeExtension(BackupPath(id), ".target");
+
+    /// <summary>Keeps a copy of something a restore is about to overwrite; throws unless it reads back.</summary>
+    internal void Keep(string id, byte[] bytes)
+    {
+        Directory.CreateDirectory(_folder);
+        var stem = System.IO.Path.ChangeExtension(BackupPath(id), ".overwritten");
+        var path = stem;
+        for (int n = 2; File.Exists(path); n++) path = $"{stem}-{n}";
+        RecordingStore.WriteAtomic(path, fs => fs.Write(bytes));
+        if (!File.ReadAllBytes(path).AsSpan().SequenceEqual(bytes)) throw new IOException("The copy did not read back.");
+    }
+
+    /// <summary>
+    /// Keeps the newest changes that can still be undone, and as many others; older ones go with their backups. Never one
+    /// whose copy may be all that is left: a write that failed, was not checked or was cut short, or had to keep a file it
+    /// overwrote.
+    /// </summary>
     internal void Prune()
     {
-        foreach (var group in All().GroupBy(r => r.State is ChangeState.Applied or ChangeState.Applying))
+        var ordinary = All().Where(r => r.State is not (ChangeState.Failed or ChangeState.Unverified or ChangeState.Applying));
+        foreach (var group in ordinary.GroupBy(r => r.State == ChangeState.Applied))
             foreach (var old in group.Skip(KeepEach))
                 try
                 {
                     var id = old.Proposal.Id;
+                    if (Directory.EnumerateFiles(_folder, id + ".overwritten*").Any()) continue;
                     File.Delete(BackupPath(id));
                     File.Delete(BackupPath(id, beforeUndo: true));
+                    File.Delete(TargetPath(id));
                     File.Delete(RecordPath(id));
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }

@@ -133,12 +133,12 @@ public sealed class ChangesViewModel : Observable
     private (PendingChange?, IReadOnlyList<PastChange>) Read()
     {
         var games = _s.Games;
-        GameRecord? Find(string id) => games.FirstOrDefault(g => g.Id == id);
+        GameRecord? Find(ChangeProposal p) => games.FirstOrDefault(g => SettingChanges.IsFor(p, g));
 
         PendingChange? pending = null;
         if (_s.Changes.Pending() is { } proposal)
         {
-            var game = Find(proposal.GameId);
+            var game = Find(proposal);
             pending = Card(game is null ? null : _s.Changes.Preview(proposal, game), proposal, game);
         }
 
@@ -148,13 +148,13 @@ public sealed class ChangesViewModel : Observable
             foreach (var group in records.Where(r => !_described.TryGetValue(r.Proposal.Id, out var d) || d.Item1 != r.State || d.Item2 != r.Kept)
                          .GroupBy(r => r.Proposal.GameId))
             {
-                if (Find(group.Key) is not { } game) continue;
                 var list = group.ToList();
+                if (Find(list[0].Proposal) is not { } game) continue;
                 foreach (var (record, description) in list.Zip(_s.Changes.Describe(list, game)))
                     _described[record.Proposal.Id] = (record.State, record.Kept, description);
             }
             return (pending, records.Select(r => Row(r,
-                _described.TryGetValue(r.Proposal.Id, out var d) ? d.Item3 : null, Find(r.Proposal.GameId))).ToList());
+                _described.TryGetValue(r.Proposal.Id, out var d) ? d.Item3 : null, Find(r.Proposal))).ToList());
         }
     }
 
@@ -175,7 +175,7 @@ public sealed class ChangesViewModel : Observable
     internal static PastChange Row(ChangeRecord r, ChangeDescription? d, GameRecord? game)
     {
         var p = r.Proposal;
-        bool undoable = r.State is ChangeState.Applied or ChangeState.Applying;
+        bool undoable = r.State is ChangeState.Applied or ChangeState.Applying or ChangeState.Unverified;
         var (state, note, tone) = r.State switch
         {
             ChangeState.Applied => ($"Applied {When(r.AppliedUtc)}", r.Kept switch
@@ -186,6 +186,8 @@ public sealed class ChangesViewModel : Observable
                 _ => "Record the game again to see whether it keeps this.",
             }, r.Kept switch { KeptState.Kept => "Good", KeptState.NotKept => "Warn", _ => "" }),
             ChangeState.Applying => ("Not finished", "GameHitch stopped while writing this. Undo puts the old value back if it was written.", "Warn"),
+            ChangeState.Unverified => ($"Applied {When(r.AppliedUtc)}, not checked",
+                "GameHitch saved the file but couldn't read it back to check it. Undo puts the old value back.", "Warn"),
             ChangeState.Undone => ($"Undone {When(r.UndoneUtc)}", "", ""),
             ChangeState.Failed => ("Failed", "The file didn't come out as expected. GameHitch kept a copy of it from before.", "Bad"),
             _ => ("Dismissed", "Nothing was written.", ""),
@@ -247,12 +249,13 @@ public sealed class ChangesViewModel : Observable
         {
             await Task.Run(() =>
             {
-                var open = _s.Changes.History().Where(r => r.State == ChangeState.Applied && r.Kept == KeptState.NotChecked).ToList();
+                var open = _s.Changes.History()
+                    .Where(r => r.State is ChangeState.Applied or ChangeState.Unverified && r.Kept == KeptState.NotChecked).ToList();
                 if (open.Count == 0) return;
                 var recordings = _s.Store.List().Where(m => recordingId is null || m.Id == recordingId).ToList();
-                foreach (var gameId in open.Select(r => r.Proposal.GameId).Distinct())
-                    if (_s.Games.FirstOrDefault(g => g.Id == gameId) is { } game
-                        && recordings.Where(m => m.GameId == gameId).Select(m => (DateTime?)m.CreatedUtc).Max() is { } newest)
+                foreach (var change in open.Select(r => r.Proposal).DistinctBy(p => p.GameId))
+                    if (_s.Games.FirstOrDefault(g => SettingChanges.IsFor(change, g)) is { } game
+                        && recordings.Where(m => m.GameId == game.Id).Select(m => (DateTime?)m.CreatedUtc).Max() is { } newest)
                         _s.Changes.CheckKept(game, newest);
             });
         }

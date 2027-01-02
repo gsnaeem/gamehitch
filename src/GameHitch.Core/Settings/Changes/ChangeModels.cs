@@ -24,6 +24,8 @@ public enum ChangeState
     Dismissed,
     Undone,
     Failed,
+    /// <summary>The file was replaced, but could not be read back to check it. It can still be undone.</summary>
+    Unverified,
 }
 
 /// <summary>What the game did with an applied change, looked at after the next recording.</summary>
@@ -51,7 +53,7 @@ public enum ChangeProblem
     NoFile, MoreThanOneFile, SettingMissing, SettingNotOnce, UnsupportedFile,
     ProtectedFile, ReadOnlyFile, UnsafePath,
     GameRunning, CannotTellIfRunning, ChangedSince, NotApplied, NoBackup,
-    WriteFailed, Restored, RestoreFailed,
+    WriteFailed, Restored, RestoreFailed, NotReadBack,
 }
 
 /// <summary>What happened. <paramref name="Message"/> is plain text without any path, so it may be shown to an AI app.</summary>
@@ -92,6 +94,7 @@ public sealed record ChangeResult(ChangeProblem Problem, string Message, ChangeR
         ChangeProblem.WriteFailed => "GameHitch couldn't save the settings file. It is unchanged.",
         ChangeProblem.Restored => "The file didn't come out as expected, so the backup was put back.",
         ChangeProblem.RestoreFailed => "The file didn't come out as expected and the backup couldn't be put back. Restore it from GameHitch's backup.",
+        ChangeProblem.NotReadBack => "GameHitch saved the file but couldn't read it back to check it. Undo is still available.",
         _ => "That didn't work.",
     };
 }

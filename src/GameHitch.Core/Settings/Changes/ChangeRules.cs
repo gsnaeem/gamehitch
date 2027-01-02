@@ -13,6 +13,15 @@ public static partial class ChangeRules
     [GeneratedRegex("^-?[0-9]{1,9}(?:\\.(?<d>[0-9]{1,8}))?\\z")]
     private static partial Regex Plain();
 
+    /// <summary>Whether the table knows this as a value of the setting: a listed one, or a number in its range.</summary>
+    public static bool Allows(TuningEntry entry, string raw)
+    {
+        if (entry.Values.Count > 0) return entry.Values.Any(v => SettingsComparer.SameValue(raw, v.Raw));
+        if (entry.Min is not { } min || entry.Max is not { } max || !Plain().IsMatch(raw)) return false;
+        var value = (double)decimal.Parse(raw, CultureInfo.InvariantCulture);
+        return value >= min && value <= max;
+    }
+
     public static ValueCheck Check(TuningEntry entry, string current, string requested)
     {
         var inv = CultureInfo.InvariantCulture;
@@ -24,8 +33,7 @@ public static partial class ChangeRules
         {
             var detail = "Allowed: " + string.Join(", ", entry.Values.Select(v => $"{v.Raw} ({v.Label})")) + ".";
             if (entry.Values.FirstOrDefault(v => v.Raw == requested) is not { } wanted) return Fail(ChangeProblem.ValueNotAllowed, detail);
-            if (!number.Success && !entry.Values.Any(v => v.Raw.Equals(current, StringComparison.OrdinalIgnoreCase)))
-                return Fail(ChangeProblem.UnknownCurrentValue);
+            if (!Allows(entry, current)) return Fail(ChangeProblem.UnknownCurrentValue);
             return SettingsComparer.SameValue(current, wanted.Raw)
                 ? Fail(ChangeProblem.AlreadySet)
                 : new ValueCheck(ChangeProblem.None, wanted.Raw, Label(current), wanted.Label);
@@ -38,7 +46,8 @@ public static partial class ChangeRules
         if (!asked.Success) return Fail(ChangeProblem.ValueNotAllowed, range);
         var value = decimal.Parse(requested, inv);
         if ((double)value < min || (double)value > max) return Fail(ChangeProblem.ValueNotAllowed, range);
-        if (!number.Success) return Fail(ChangeProblem.UnknownCurrentValue);
+        // Outside the range is not a value to change from: 0 for a resolution scale means the game's default.
+        if (!Allows(entry, current)) return Fail(ChangeProblem.UnknownCurrentValue);
 
         // Written the way the game writes it: "75" replaces "100.000000" as "75.000000"; a whole number stays whole.
         int places = number.Groups["d"].Length;

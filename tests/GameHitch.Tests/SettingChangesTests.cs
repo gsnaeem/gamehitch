@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using GameHitch.Core;
+using GameHitch.App;
 using GameHitch.Core.Profiles;
 using GameHitch.Core.Settings;
 using GameHitch.Core.Settings.Changes;
@@ -330,6 +331,65 @@ public class SettingChangesTests : TempDirTest
         s.BeforeReplace = path => File.WriteAllBytes(path, Bytes(Original + "New=1\r\n"));
         Assert.Equal(ChangeProblem.ChangedSince, s.Apply(proposal, _game).Problem);
         Untouched(Original + "New=1\r\n");
+    }
+
+    [Fact]
+    public void ASaveThatLandsJustBeforeTheReplaceIsPutBack()
+    {
+        var s = Service();
+        var proposal = Propose(s, _game);
+        s.Replacing = path => File.WriteAllBytes(path, Bytes(Original + "New=1\r\n"));
+
+        Assert.Equal(ChangeProblem.ChangedSince, s.Apply(proposal, _game).Problem);
+
+        Untouched(Original + "New=1\r\n");
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(Video)!, "*.old"));
+        Assert.Equal(proposal, s.Pending());
+    }
+
+    [Fact]
+    public void AWriteThatCouldNotBeCheckedIsShownAsSuchAndSettledByTheNextLook()
+    {
+        var s = Service();
+        var proposal = Propose(s, _game);
+        FileStream? held = null;
+        s.AfterReplace = path => held = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
+        ChangeResult applied;
+        try { applied = s.Apply(proposal, _game); }
+        finally { held?.Dispose(); }
+
+        Assert.Equal((ChangeProblem.NotReadBack, ChangeState.Unverified), (applied.Problem, applied.Record!.State));
+        var row = ChangesViewModel.Row(Assert.Single(s.History()), null, _game);
+        Assert.True(row.CanUndo);
+        Assert.EndsWith("not checked", row.State);
+
+        var kept = Assert.Single(s.CheckKept(_game, _clock + TimeSpan.FromMinutes(1)));
+        Assert.Equal((ChangeState.Applied, KeptState.Kept), (kept.State, kept.Kept));
+    }
+
+    [Fact]
+    public void AMissingFileIsOnlyMadeAgainWhereItWasAndWhileTheGameIsClosed()
+    {
+        var s = Service();
+        var proposal = Propose(s, _game);
+        Assert.True(s.Apply(proposal, _game).Ok);
+        File.Delete(Video);
+
+        _running.Add("racer");
+        Assert.Equal(ChangeProblem.GameRunning, s.Undo(proposal.Id, _game).Problem);
+        _running.Clear();
+
+        var target = Path.Combine(Changes, proposal.Id + ".target");
+        var real = File.ReadAllText(target);
+        var elsewhere = Path.Combine(Documents, "elsewhere.ini");
+        File.WriteAllText(target, real.Replace(Video, elsewhere));
+        Assert.Equal(ChangeProblem.NoFile, s.Undo(proposal.Id, _game).Problem);
+        Assert.False(File.Exists(elsewhere));
+        Assert.False(File.Exists(Video));
+
+        File.WriteAllText(target, real);
+        Assert.True(s.Undo(proposal.Id, _game).Ok);
+        Untouched();
     }
 
     [Fact]
