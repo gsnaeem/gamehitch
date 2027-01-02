@@ -252,6 +252,56 @@ public class HomeCompareTests : IDisposable
     }
 
     [Fact]
+    public async Task ThePickedTargetIsPlannedFromTheGamesTimedTestsAndNextAgreesWithTheList()
+    {
+        var services = Services();
+        var now = DateTime.UtcNow;
+        var game = "Planned " + Guid.NewGuid().ToString("N")[..8];
+        static GameSettingsSnapshot Settings(string shadows) => new()
+        {
+            Files =
+            {
+                new SettingsFile
+                {
+                    Label = "{LocalAppData}/Game/Saved/Config/Windows/GameUserSettings.ini", Engine = "unreal", Status = SettingsFileStatus.Read,
+                    Entries = { new SettingEntry("ScalabilityGroups", "sg.ShadowQuality", shadows), new SettingEntry("ScalabilityGroups", "sg.GlobalIlluminationQuality", "3") },
+                },
+            },
+        };
+        RecordingMeta Test(int minutesAgo, string shadows, double gpuMs)
+        {
+            var meta = SaveRun(services.Store, game, now.AddMinutes(-minutesAgo), gpuMs: gpuMs, settings: Settings(shadows));
+            meta.TestSeconds = 60;
+            meta.TestCompleted = true;
+            services.Store.Save(meta);
+            return meta;
+        }
+        Test(20, "0", 14);
+        var latest = Test(10, "3", 20);
+
+        var shell = new ShellViewModel(services, new NoNotice(), new FactsCache(_cache));
+        await shell.Library.ReloadAsync();
+        var report = shell.Report;
+        await report.Open(latest);
+
+        Assert.False(report.HasTarget);
+        Assert.Contains(report.Easing[0].Name, report.TryTitle);
+        Assert.Contains($"Lower only {report.Easing[0].Name} one step", Sharing.ForAi(services.Store, latest.Id, services.Tuning, _ => { }));
+
+        report.Target = report.Targets.Single(t => t.Fps == 60);
+        await report.PlanPending;
+        Assert.True(report.HasTarget);
+        Assert.StartsWith("Estimate", report.Plan!.Headline);
+        Assert.Contains("if the processor keeps up", report.Plan.Headline);
+        Assert.Contains(report.Plan.Changes, c => c.Name == "Shadows" && c.Tags.Contains("Half from your timed tests (1 pair)"));
+
+        report.Target = report.Targets[0];
+        await report.PlanPending;
+        Assert.False(report.HasTarget);
+        Assert.Null(report.Plan);
+    }
+
+    [Fact]
     public async Task CompareBuildsPairedSharesForPcAndStutters()
     {
         var services = Services();

@@ -16,10 +16,16 @@ public sealed class TuningTable : ITuningTable
 
     private TuningTable(IReadOnlyList<TuningEntry> entries) => Entries = entries;
 
-    public TuningEntry? Find(string engine, string section, string key) => Entries.FirstOrDefault(e =>
-        e.Engine.Equals(engine, StringComparison.OrdinalIgnoreCase)
-        && e.Key.Equals(key, StringComparison.OrdinalIgnoreCase)
-        && (e.Section is null || e.Section.Equals(section, StringComparison.OrdinalIgnoreCase)));
+    public TuningEntry? Find(string engine, string section, string key)
+    {
+        // A file the player picked, or one found through the public list, may come with no engine. Unreal 4 and 5's own
+        // scalability group names it all the same. Unreal 3's "SystemSettings" is too common a name to do that for.
+        if (engine.Length == 0 && section.Equals("ScalabilityGroups", StringComparison.OrdinalIgnoreCase)
+            && key.StartsWith("sg.", StringComparison.OrdinalIgnoreCase)) engine = "unreal";
+        return Entries.FirstOrDefault(e => e.Engine.Equals(engine, StringComparison.OrdinalIgnoreCase)
+            && e.Key.Equals(key, StringComparison.OrdinalIgnoreCase)
+            && (e.Section is null || e.Section.Equals(section, StringComparison.OrdinalIgnoreCase)));
+    }
 
     private static TuningTable Load()
     {

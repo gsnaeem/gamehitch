@@ -3,6 +3,7 @@ using System.Net.Http;
 using System.Text;
 using GameHitch.Core;
 using GameHitch.Core.Settings.Tuning;
+using GameHitch.Core.Solver;
 using GameHitch.Platform;
 using GameHitch.Platform.Config;
 using GameHitch.Platform.Discovery;
@@ -63,6 +64,8 @@ public sealed class AppServices
 
     public Outside Outside { get; }
     public ITuningTable Tuning => Outside.Tuning;
+    /// <summary>What timed tests have measured for each game, for the target frame rate plan.</summary>
+    public CalibrationStore Calibration { get; }
     public AppSettings Settings { get; } = AppSettings.Load();
     public ProfileRepository Profiles { get; } = new(AppPaths.BundledProfiles, AppPaths.UserProfiles);
     public RecordingStore Store { get; } = new();
@@ -106,6 +109,7 @@ public sealed class AppServices
         var data = Outside.SettingsData ?? AppPaths.Root;
         Catalogue = new LudusaviCatalogue(data, Outside.CatalogueHandler, Outside.CatalogueLimits);
         Choices = new UserChoiceStore(data);
+        Calibration = new CalibrationStore(Path.Combine(data, "calibration"));
         SettingsRecorder = new SettingsRecorder(Store, () => Games, g => Capturer(g).Capture(g), ProfileFor, () => Measuring,
                                                 Outside.RunningPrograms, Outside.SettingsTiming);
         Recorder = new Recorder((Outside.Capture ?? Recorder.DefaultConnector)(Log), () => Games, () => _hardware.GetAwaiter().GetResult(), Store,

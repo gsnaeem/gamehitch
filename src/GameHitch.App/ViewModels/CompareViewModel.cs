@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Input;
 using GameHitch.Core;
 using GameHitch.Core.Analysis;
+using GameHitch.Core.Settings.Tuning;
 using GameHitch.Core.Settings;
 using GameHitch.Platform.Recording;
 
@@ -97,6 +98,10 @@ public sealed class CompareViewModel : Observable
     private readonly LibraryViewModel _library;
     private int _version;
     private readonly TimeRange _range = new();
+
+    /// <summary>The same report the Limit tab shows, so that "Next" agrees with it.</summary>
+    private LimitReport LimitFor(Analysed d) => LimitReport.Assess(d.Analysis.Limiter, PcReadings.Summarize(d),
+        SettingLines.Read(_s, d.Meta).Captured?.Primary, _s.Tuning);
 
     public CompareViewModel(AppServices s, Analyser analyser, LibraryViewModel library)
     {
@@ -323,8 +328,8 @@ public sealed class CompareViewModel : Observable
 
             _range.Load(Math.Max(a.Analysis.TotalSec, b.Analysis.TotalSec));
             _range.All();
-            Before = new CompareRun(a, true, _range.Total, UpdateStrips);
-            After = new CompareRun(b, false, _range.Total, UpdateStrips);
+            Before = new CompareRun(a, true, _range.Total, UpdateStrips, LimitFor(a));
+            After = new CompareRun(b, false, _range.Total, UpdateStrips, LimitFor(b));
             Build();
             UpdateStrips();
             RaiseAll();

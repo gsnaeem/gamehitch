@@ -57,7 +57,7 @@ public partial class ReportView : UserControl
         {
             var services = shell.Services;
             var id = data.Meta.Id;
-            Clipboard.SetText(await Task.Run(() => Sharing.ForAi(services.Store, id, services.Log)));
+            Clipboard.SetText(await Task.Run(() => Sharing.ForAi(services.Store, id, services.Tuning, services.Log)));
             shell.ShowToast("Copied. Paste it into your chat assistant.");
         }
         catch (Exception ex)

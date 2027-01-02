@@ -39,7 +39,11 @@ public sealed record FrameFigures(int Frames, double Seconds, double MeanMs, dou
 /// <summary>The part of the PC a saving applies to.</summary>
 public enum CostPart { Graphics, Processor }
 
-/// <summary>A saving per step measured on this PC, which replaces the table's estimate for that setting and part.</summary>
+/// <summary>
+/// A saving per step measured on this PC, for one setting and part. With fewer than <see cref="TargetPlanner.PairsToTrust"/>
+/// pairs the planner limits it to twice the table's estimate and blends the two half and half; with that many it replaces
+/// the estimate.
+/// </summary>
 /// <param name="Pairs">How many pairs of timed tests it is the median of.</param>
 public sealed record MeasuredSaving(string Engine, string Section, string Key, CostPart Part, double StepSaving, int Pairs);
 
@@ -92,7 +96,7 @@ public enum CannotTellReason
 /// <param name="GraphicsSaving">Estimated share of graphics time saved by this change alone, 0..1.</param>
 /// <param name="ProcessorSaving">Estimated share of processor time saved by this change alone, 0..1.</param>
 /// <param name="MeasuredPairs">0 when both savings are the table's estimates; otherwise how many test pairs on this PC are behind
-/// the measured one.</param>
+/// the measured one. Below <see cref="TargetPlanner.PairsToTrust"/> the saving is half the table's.</param>
 public sealed record PlannedChange(
     string File, string Engine, string Section, string Key, string Name,
     string FromRaw, string FromLabel, string ToRaw, string ToLabel, double Steps,
