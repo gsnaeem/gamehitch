@@ -10,6 +10,7 @@ All notable changes to GameHitch are listed here. The format follows [Keep a Cha
 - 5 second countdown notice before recording starts, sounds at the start and end, and a live countdown (or elapsed time for manual recordings when the notice stays up). One toggle in Settings (**Timer on notice**) turns the timer off.
 - Pressing either shortcut during the countdown cancels; pressing either during the run keeps the data and marks it **incomplete**.
 - After-test notice showing average FPS, 1% low, stutter count and, when an earlier completed test of the same game and length exists, the difference from it without claiming causation.
+- Groundwork for changing a setting an AI app suggests: one value at a time, off by default, only with the player's approval and while the game is closed, with backup and undo. Nothing in the app or the MCP server uses it yet.
 - Recordings, summaries, `index.json`, `report.md`, lists and MCP tools now label timed tests (with length, completed/incomplete state and whether the timer was shown). Compare suggests the previous completed test of the same game and length and warns when lengths differ or a run is incomplete.
 
 ## [0.2.0] - 2026-12-27
