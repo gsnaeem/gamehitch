@@ -49,9 +49,12 @@ Other checks:
 ## Things to keep true
 
 - `GameHitch.Core` holds the analysis. Keep it free of device, registry and UI code.
-- GameHitch's own code must not inject into, hook or write to a game process or its files. The notice shown over a game
+- GameHitch's own code must not inject into or hook a game, or write to a game process. The notice shown over a game
   stays an ordinary window that ignores the mouse and never takes focus. Reading a
   game's settings files is allowed when it is read-only.
+- The one write to a game's files is a settings change the player asked for. It is off by default, needs the player's
+  approval for each change, and goes through `Platform/Changes/SettingChanges.cs`. The MCP server may only save a
+  suggestion; it never writes a game file.
 - Do not add usage tracking or uploads. The README says recordings never leave the PC. The only
   network call is the weekly download of the public settings-location list, which the user can turn off. Open an issue before adding any
   other network call.

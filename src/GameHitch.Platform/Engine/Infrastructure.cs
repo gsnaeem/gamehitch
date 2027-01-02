@@ -68,6 +68,8 @@ public sealed class AppSettings
     public bool FirstRunDone { get; set; }
     /// <summary>Download the public list of where games keep their settings (about once a week).</summary>
     public bool LookUpSettingsLocations { get; set; } = true;
+    /// <summary>Lets an approved suggestion be written to a game's settings file. Off until the player turns it on.</summary>
+    public bool AllowSettingChanges { get; set; }
 
     public static AppSettings Load()
     {

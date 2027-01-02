@@ -81,6 +81,7 @@ public sealed partial class SettingsCapturer
             {
                 var examined = _examiner.Examine(file.Path, _resolver.Generalise(chosen.Path), ConfigFileExaminer.EngineHint(chosen.Path), chosen.Format).file;
                 examined.Rank = rank;
+                _located.AddOrUpdate(examined, file.Path);
                 Add(snapshot, examined);
             }
             rank++;
@@ -124,6 +125,7 @@ public sealed partial class SettingsCapturer
                     var label = hit.IsFolder ? _resolver.LabelBelow(hit.Label, hit.Path, full, game) : hit.Label;
                     var (file, problem) = _examiner.Examine(full, label, ConfigFileExaminer.EngineHint(token));
                     bytes += new FileInfo(full).Length;
+                    _located.AddOrUpdate(file, full);
                     candidates.Add((file, problem, hit.IsFolder ? 3 : 2));
                 }
             }
@@ -167,6 +169,7 @@ public sealed partial class SettingsCapturer
                 for (int n = 2; snapshot.Files.Any(f => f.Label == label); n++) label = $"{file.Label} #{n}";
                 var read = Read(file, label);
                 read.Rank = rank;
+                _located.AddOrUpdate(read, file.Path);
                 snapshot.Files.Add(read);
             }
         }
