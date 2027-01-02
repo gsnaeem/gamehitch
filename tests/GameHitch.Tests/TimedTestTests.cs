@@ -395,7 +395,10 @@ public sealed class TimedTestFlowTests : IDisposable
         _clock.Advance(TimeSpan.FromSeconds(5));
         _ticks.Fire();
         await Wait.Until(() => services.Recorder.State == RecorderState.Recording);
-        Assert.Contains(pill.Updated, u => u.Kind == NoticeKind.Recording && u.Detail == "30 s test");
+        // with no timer to show, nothing stays over the game while it is measured
+        Assert.Contains(pill.Shown, n => n.Kind == NoticeKind.Recording && n.Detail == "30 s test");
+        Assert.DoesNotContain(pill.Persistent, n => n.Kind == NoticeKind.Recording);
+        Assert.DoesNotContain(pill.Updated, n => n.Kind == NoticeKind.Recording);
 
         _clock.Advance(TimeSpan.FromSeconds(30));
         _ticks.Fire();

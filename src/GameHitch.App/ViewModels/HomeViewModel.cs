@@ -412,9 +412,9 @@ public sealed class HomeViewModel : Observable
         {
             _timedTest.CaptureFailed();
             StopTimers();
-            _persistentNotice = false;
-            _activeTimerShown = false;
-            _notice.Close();
+            _s.Play(Cue.Error);
+            _s.Log($"Timed test not started: GameHitch stopped being ready during the countdown (state {State}).");
+            await ShowNotice(NoticeKind.Failed, "Open GameHitch");
             Refresh();
             return;
         }
@@ -425,11 +425,9 @@ public sealed class HomeViewModel : Observable
             LiveFpsHistory.Clear(); Live = null; _noFrames = false;
             _activeTimerShown = _s.Settings.NoticeEnabled && _s.Settings.ShowNoticeTimer;
             _s.Play(Cue.Started);
-            if (_s.Settings.NoticeEnabled)
+            var detail = _activeTimerShown ? TimedTestRules.FormatTimeLeft(testSeconds) : $"{testSeconds} s test";
+            if (_s.Settings.NoticeEnabled && (_activeTimerShown || _s.Settings.KeepNoticeWhileRecording))
             {
-                var detail = _activeTimerShown
-                    ? TimedTestRules.FormatTimeLeft(testSeconds)
-                    : $"{testSeconds} s test";
                 if (_persistentNotice) _notice.Update(NoticeKind.Recording, detail);
                 else
                 {
@@ -437,6 +435,9 @@ public sealed class HomeViewModel : Observable
                     _notice.ShowPersistent(NoticeKind.Recording, detail, Placement.Corner(_s.Settings.NoticeCorner));
                 }
             }
+            else
+                // nothing to count down, so the notice is gone before the first frame is kept, as for a manual recording
+                await ShowNotice(NoticeKind.Recording, detail);
             await _s.Recorder.StartAsync(_s.Settings, new RecordingOptions(TestSeconds: testSeconds, TimerShown: _activeTimerShown));
             var started = _timedTest.CaptureStarted(_clock.UtcNow);
             if (started.Action == TimedTestActionKind.StopIncomplete)

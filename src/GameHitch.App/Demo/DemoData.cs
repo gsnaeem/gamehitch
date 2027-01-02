@@ -32,15 +32,12 @@ internal static class DemoData
         var today = DateTime.Today;
         Make(store, today.AddHours(21).AddMinutes(10), "Battlefield 6", "bf6.exe", 5150, "High preset, DLSS Balanced, ray tracing off",
              new[] { new Seg(8, 5.0, 2.4, Gap: 12), new Seg(190, 7.0, 7.9, 14, 58), new Seg(220, 8.3, 6.0, 17, 52), new Seg(170, 6.2, 7.8, 12, 66) },
-             settings: Battlefield(today.AddHours(21).AddMinutes(10), "1", "2", "2", "1", "2", "0", "0", "1", "240", "67", "2", "1", "2", "1"), driver: "566.36",
-             testSeconds: 60, testCompleted: true, timerShown: true);
+             settings: Battlefield(today.AddHours(21).AddMinutes(10), "1", "2", "2", "1", "2", "0", "0", "1", "240", "67", "2", "1", "2", "1"), driver: "566.36");
         Make(store, today.AddHours(20).AddMinutes(15), "Battlefield 6", "bf6.exe", 4242, "Ultra preset, DLSS Quality, ray tracing on",
              new[] { new Seg(25, 5.5, 2.5, Gap: 10), new Seg(200, 10.8, 6.0, 45, 85), new Seg(180, 9.1, 7.2, 60, 70), new Seg(160, 11.2, 7.0, 40, 90) },
-             settings: Battlefield(today.AddHours(20).AddMinutes(15), "3", "4", "4", "3", "3", "1", "1", "0", "0", "100", "3", "0", "4", "0"), driver: "565.90",
-             testSeconds: 60, testCompleted: true, timerShown: true);
+             settings: Battlefield(today.AddHours(20).AddMinutes(15), "3", "4", "4", "3", "3", "1", "1", "0", "0", "100", "3", "0", "4", "0"), driver: "565.90");
         Make(store, today.AddDays(-1).AddHours(19), "Rocket League", "RocketLeague.exe", 3100, "",
-             new[] { new Seg(300, 3.2, 2.9, 120, 30, Cap: 1000.0 / 144) }, old: Labels(("Resolution", "2560x1440"), ("Frame rate limit", "144 FPS"), ("Render quality", "High")),
-             testSeconds: 30, testCompleted: false, timerShown: true);
+             new[] { new Seg(300, 3.2, 2.9, 120, 30, Cap: 1000.0 / 144) }, old: Labels(("Resolution", "2560x1440"), ("Frame rate limit", "144 FPS"), ("Render quality", "High")));
         Make(store, today.AddDays(-6).AddHours(19), "Rocket League", "RocketLeague.exe", 3050, "",
              new[] { new Seg(280, 3.6, 3.0, 90, 34) }, old: Labels(("Resolution", "2560x1440"), ("Frame rate limit", "250 FPS"), ("Render quality", "High Quality")),
              readings: false);
@@ -111,7 +108,7 @@ internal static class DemoData
 
     private static void Make(RecordingStore store, DateTime when, string game, string exe, int pid, string notes, Seg[] segs,
                              GameSettingsSnapshot? settings = null, SettingsSnapshot? old = null, string driver = "566.36",
-                             bool readings = true, int? testSeconds = null, bool? testCompleted = null, bool? timerShown = null)
+                             bool readings = true)
     {
         var id = when.ToString("yyyyMMdd-HHmmss-000", CultureInfo.InvariantCulture);
         var rng = new Random(pid);
@@ -151,7 +148,6 @@ internal static class DemoData
         {
             Id = id, CreatedUtc = when.ToUniversalTime(), GameId = "demo:" + game, GameName = game, Process = exe, Pid = pid, Swap = "0x1", DurationSec = total, Frames = frames,
             RefreshHz = 165, Gpu = "NVIDIA GeForce RTX 3080 Ti", Cpu = "AMD Ryzen 7 5800X", Notes = notes, Settings = old,
-            TestSeconds = testSeconds, TestCompleted = testCompleted, TimerShown = timerShown,
             Machine = new MachineInfo { Width = 2560, Height = 1440, CurrentHz = 165, Driver = driver, GameMode = true, GpuScheduling = true },
             Title = $"{game} · {when:MMM d, HH:mm}",
             AvgFps = 1000 * times.Count / times.Sum(), P1Fps = 1000 / times[(int)(times.Count * 0.99)],
